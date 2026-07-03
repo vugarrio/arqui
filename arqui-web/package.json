@@ -1,0 +1,26 @@
+{
+  "name": "arqui-web",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev:web": "npm run dev -w @arqui/web",
+    "dev:cms": "npm run dev -w @arqui/cms",
+    "build": "npm run build -ws --if-present",
+    "test": "npm run test:run -ws --if-present",
+    "type-check": "npm run type-check -ws --if-present",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.3.3"
+  }
+}

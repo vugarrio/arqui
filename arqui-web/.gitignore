@@ -1,0 +1,26 @@
+# Dependencias
+node_modules/
+
+# Builds
+dist/
+coverage/
+
+# Entorno — nunca commitear secretos; usar .env.example como plantilla
+.env
+.env.local
+.env.*.local
+
+# Generados
+*.tsbuildinfo
+**/src/routeTree.gen.ts
+
+# Sistema / IDE
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Logs
+*.log
+npm-debug.log*
+node_modules
