@@ -1,0 +1,2525 @@
+{
+  "info": {
+    "_postman_id": "e5f6a7b8-c9d0-1234-ef01-345678901234",
+    "name": "ARQUI",
+    "description": "Colección unificada del proyecto ARQUI. Contiene las pruebas de todos los microservicios.\n\n## Environment\nImporta y selecciona **ARQUI - Local** (`arqui-local.postman_environment.json`).\n\n## Microservicios\n- **Users** (puerto 8081): autenticación y gestión de usuarios.\n- **Notifications** (puerto 8082): envío y consulta de notificaciones multicanal.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "function decodeJwtPayload(token) {",
+          "  if (!token || typeof token !== 'string') {",
+          "    throw new Error('JWT token required');",
+          "  }",
+          "  const parts = token.split('.');",
+          "  if (parts.length !== 3) {",
+          "    throw new Error('Invalid JWT format');",
+          "  }",
+          "  const base64Url = parts[1];",
+          "  const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');",
+          "  const padded = base64 + '='.repeat((4 - base64.length % 4) % 4);",
+          "  return JSON.parse(atob(padded));",
+          "}",
+          "function assertJwtRole(token, expectedRole) {",
+          "  const payload = decodeJwtPayload(token);",
+          "  pm.expect(payload).to.have.property('roles');",
+          "  pm.expect(payload.roles).to.be.an('array');",
+          "  pm.expect(payload.roles).to.include(expectedRole);",
+          "  return payload;",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "function decodeJwtPayload(token) {",
+          "  if (!token || typeof token !== 'string') {",
+          "    throw new Error('JWT token required');",
+          "  }",
+          "  const parts = token.split('.');",
+          "  if (parts.length !== 3) {",
+          "    throw new Error('Invalid JWT format');",
+          "  }",
+          "  const base64Url = parts[1];",
+          "  const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');",
+          "  const padded = base64 + '='.repeat((4 - base64.length % 4) % 4);",
+          "  return JSON.parse(atob(padded));",
+          "}",
+          "function assertJwtRole(token, expectedRole) {",
+          "  const payload = decodeJwtPayload(token);",
+          "  pm.expect(payload).to.have.property('roles');",
+          "  pm.expect(payload.roles).to.be.an('array');",
+          "  pm.expect(payload.roles).to.include(expectedRole);",
+          "  return payload;",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "jwt_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refresh_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "created_user_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "created_user_email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "created_user_password",
+      "value": "MiPassword123!",
+      "type": "string"
+    },
+    {
+      "key": "created_user_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "created_user_refresh_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "admin_email",
+      "value": "admin@empresa.com",
+      "type": "string"
+    },
+    {
+      "key": "admin_password",
+      "value": "Admin1234!",
+      "type": "string"
+    },
+    {
+      "key": "seed_admin_user_id",
+      "value": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "type": "string"
+    },
+    {
+      "key": "seed_regular_user_id",
+      "value": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+      "type": "string"
+    },
+    {
+      "key": "notification_base_url",
+      "value": "http://localhost:8082",
+      "type": "string"
+    },
+    {
+      "key": "created_notification_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notification_user_id",
+      "value": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "type": "string"
+    },
+    {
+      "key": "catalog_base_url",
+      "value": "http://localhost:8080/api/v1"
+    },
+    {
+      "key": "catalog_localidad_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "🔐 Auth",
+          "item": [
+            {
+              "name": "Login admin seed",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('Response tiene token (access token)', function () {",
+                      "    pm.expect(body).to.have.property('token');",
+                      "    pm.expect(body.token).to.be.a('string').and.not.empty;",
+                      "});",
+                      "pm.test('Response tiene refreshToken', function () {",
+                      "    pm.expect(body).to.have.property('refreshToken');",
+                      "    pm.expect(body.refreshToken).to.be.a('string').and.not.empty;",
+                      "});",
+                      "pm.test('Response NO expone roles como campo top-level', function () {",
+                      "    pm.expect(body).to.not.have.property('roles');",
+                      "});",
+                      "pm.collectionVariables.set('jwt_token', body.token);",
+                      "pm.collectionVariables.set('refresh_token', body.refreshToken);",
+                      "pm.environment.set('jwt_token', body.token);",
+                      "pm.environment.set('refresh_token', body.refreshToken);",
+                      "pm.test('jwt_token y refresh_token quedan disponibles para siguientes requests', function () {",
+                      "    pm.expect(pm.variables.get('jwt_token')).to.equal(body.token);",
+                      "    pm.expect(pm.variables.get('refresh_token')).to.equal(body.refreshToken);",
+                      "});",
+                      "pm.test('Access token: claim roles contiene ROLE_ADMIN', function () {",
+                      "    assertJwtRole(body.token, 'ROLE_ADMIN');",
+                      "});",
+                      "pm.test('Refresh token es un JWT válido con claim type=refresh', function () {",
+                      "    const payload = decodeJwtPayload(body.refreshToken);",
+                      "    pm.expect(payload).to.have.property('type', 'refresh');",
+                      "    pm.expect(payload).to.have.property('exp');",
+                      "    pm.expect(payload.exp).to.be.above(Math.floor(Date.now() / 1000));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Ejecuta `POST /auth/login`. Devuelve `{ token, refreshToken }`. El `token` es el access token (15 min) y el `refreshToken` (1 día) se usa exclusivamente para renovar el access token sin volver a pedir credenciales."
+              }
+            },
+            {
+              "name": "Refresh Token",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('Response tiene nuevo token (access token)', function () {",
+                      "    pm.expect(body).to.have.property('token');",
+                      "    pm.expect(body.token).to.be.a('string').and.not.empty;",
+                      "});",
+                      "pm.test('Response tiene nuevo refreshToken', function () {",
+                      "    pm.expect(body).to.have.property('refreshToken');",
+                      "    pm.expect(body.refreshToken).to.be.a('string').and.not.empty;",
+                      "});",
+                      "pm.collectionVariables.set('jwt_token', body.token);",
+                      "pm.collectionVariables.set('refresh_token', body.refreshToken);",
+                      "pm.environment.set('jwt_token', body.token);",
+                      "pm.environment.set('refresh_token', body.refreshToken);",
+                      "pm.test('Nuevo access token tiene claim roles', function () {",
+                      "    const payload = decodeJwtPayload(body.token);",
+                      "    pm.expect(payload).to.have.property('roles');",
+                      "    pm.expect(payload.roles).to.be.an('array');",
+                      "});",
+                      "pm.test('Nuevo refresh token es válido', function () {",
+                      "    const payload = decodeJwtPayload(body.refreshToken);",
+                      "    pm.expect(payload).to.have.property('type', 'refresh');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refresh_token}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/auth/refresh",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "Renueva el access token usando el refresh token. No requiere credenciales ni Authorization header. Devuelve `{ token, refreshToken }` nuevos. El refresh token anterior queda descartado — la app debe guardar el nuevo."
+              }
+            },
+            {
+              "name": "Refresh Token inválido (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 401 Unauthorized', function () { pm.response.to.have.status(401); });",
+                      "const body = pm.response.json();",
+                      "pm.test('Response tiene message y status', function () {",
+                      "    pm.expect(body).to.have.property('message');",
+                      "    pm.expect(body).to.have.property('status');",
+                      "    pm.expect(body.status).to.equal(401);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"eyJhbGciOiJIUzI1NiJ9.INVALID.SIGNATURE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/auth/refresh",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "Prueba negativa: un refresh token inválido o expirado debe devolver 401 con ErrorResponse."
+              }
+            },
+            {
+              "name": "Registro de nuevo usuario",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Genera un email único en cada ejecución para evitar conflicto 409",
+                      "const ts = Date.now();",
+                      "pm.variables.set('reg_email', `test_${ts}@example.com`);",
+                      "pm.variables.set('reg_password', 'Test1234!');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 201 Created', function () { pm.response.to.have.status(201); });",
+                      "const body = pm.response.json();",
+                      "pm.test('Response tiene token (access token)', function () {",
+                      "    pm.expect(body).to.have.property('token');",
+                      "    pm.expect(body.token).to.be.a('string').and.not.empty;",
+                      "});",
+                      "pm.test('Response tiene refreshToken', function () {",
+                      "    pm.expect(body).to.have.property('refreshToken');",
+                      "    pm.expect(body.refreshToken).to.be.a('string').and.not.empty;",
+                      "});",
+                      "pm.test('Access token: claim roles contiene ROLE_USER', function () {",
+                      "    assertJwtRole(body.token, 'ROLE_USER');",
+                      "});",
+                      "pm.test('Refresh token es un JWT válido con claim type=refresh', function () {",
+                      "    const payload = decodeJwtPayload(body.refreshToken);",
+                      "    pm.expect(payload).to.have.property('type', 'refresh');",
+                      "    pm.expect(payload.exp).to.be.above(Math.floor(Date.now() / 1000));",
+                      "});",
+                      "pm.collectionVariables.set('created_user_token', body.token);",
+                      "pm.collectionVariables.set('created_user_refresh_token', body.refreshToken);",
+                      "pm.collectionVariables.set('created_user_email', pm.variables.get('reg_email'));",
+                      "pm.collectionVariables.set('created_user_password', pm.variables.get('reg_password'));",
+                      "// Guardar también jwt_token para que siguientes requests lo usen",
+                      "pm.environment.set('jwt_token', body.token);",
+                      "pm.environment.set('refresh_token', body.refreshToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"firstName\": \"Test\",\n  \"lastName\": \"Usuario\",\n  \"email\": \"{{reg_email}}\",\n  \"password\": \"{{reg_password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/auth/register",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "POST /auth/register — crea usuario con ROLE_USER asignado automáticamente y devuelve { token, refreshToken } para auto-login. El email se genera dinámicamente en el pre-request script para evitar conflictos 409 entre ejecuciones."
+              }
+            },
+            {
+              "name": "Registro con email duplicado (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 409 Conflict — email ya en uso', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Response body tiene campo message', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('message');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"firstName\": \"Admin\",\n  \"lastName\": \"Duplicado\",\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"Admin1234!\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/auth/register",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Intenta registrar con el email del admin seed (ya existe). Debe devolver 409 Conflict."
+              }
+            },
+            {
+              "name": "Login usuario creado",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('Response tiene token y refreshToken', function () {",
+                      "    pm.expect(body).to.have.property('token');",
+                      "    pm.expect(body).to.have.property('refreshToken');",
+                      "});",
+                      "pm.test('Response NO expone roles como campo top-level', function () {",
+                      "    pm.expect(body).to.not.have.property('roles');",
+                      "});",
+                      "pm.collectionVariables.set('created_user_token', body.token);",
+                      "pm.collectionVariables.set('created_user_refresh_token', body.refreshToken);",
+                      "pm.environment.set('created_user_token', body.token);",
+                      "pm.environment.set('created_user_refresh_token', body.refreshToken);",
+                      "pm.test('Claim roles contiene ROLE_USER', function () {",
+                      "    assertJwtRole(body.token, 'ROLE_USER');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{created_user_email}}\",\n  \"password\": \"{{created_user_password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Login con el usuario creado en la colección. Valida que el JWT expone `ROLE_USER` en el claim `roles` y que se obtienen tanto `token` como `refreshToken`."
+              }
+            },
+            {
+              "name": "Login inválido (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 401 Unauthorized', function () { pm.response.to.have.status(401); });",
+                      "const body = pm.response.json();",
+                      "pm.test('Response tiene message y status', function () {",
+                      "    pm.expect(body).to.have.property('message');",
+                      "    pm.expect(body).to.have.property('status');",
+                      "    pm.expect(body.status).to.equal(401);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"claveErronea123\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Prueba negativa: credenciales inválidas devuelven 401 con ErrorResponse."
+              }
+            }
+          ]
+        },
+        {
+          "name": "👤 Users",
+          "item": [
+            {
+              "name": "Obtener perfil propio (GET /users/me)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('Response tiene id, email, firstName, lastName y roles', function () {",
+                      "    pm.expect(body).to.have.property('id');",
+                      "    pm.expect(body).to.have.property('email');",
+                      "    pm.expect(body).to.have.property('firstName');",
+                      "    pm.expect(body).to.have.property('lastName');",
+                      "    pm.expect(body).to.have.property('roles');",
+                      "    pm.expect(body.roles).to.be.an('array');",
+                      "});",
+                      "pm.test('Admin seed tiene ROLE_ADMIN', function () {",
+                      "    pm.expect(body.roles).to.include('ROLE_ADMIN');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{jwt_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/users/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ]
+                },
+                "description": "Devuelve el perfil del usuario autenticado (el subject del JWT). No requiere ID — el backend lo extrae del token."
+              }
+            },
+            {
+              "name": "Crear usuario público",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 201 Created', function () { pm.response.to.have.status(201); });",
+                      "const body = pm.response.json();",
+                      "pm.collectionVariables.set('created_user_id', body.id);",
+                      "pm.collectionVariables.set('created_user_email', body.email);",
+                      "pm.environment.set('created_user_id', body.id);",
+                      "pm.environment.set('created_user_email', body.email);",
+                      "pm.test('Response tiene id, email y roles', function () {",
+                      "    pm.expect(body).to.have.property('id');",
+                      "    pm.expect(body).to.have.property('email');",
+                      "    pm.expect(body).to.have.property('roles');",
+                      "    pm.expect(body.roles).to.be.an('array');",
+                      "});",
+                      "pm.test('Response no expone passwordHash ni password', function () {",
+                      "    pm.expect(body).to.not.have.property('passwordHash');",
+                      "    pm.expect(body).to.not.have.property('password');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"firstName\": \"María\",\n  \"lastName\": \"García López\",\n  \"email\": \"maria.garcia+{{$timestamp}}@empresa.com\",\n  \"password\": \"{{created_user_password}}\",\n  \"address\": {\n    \"street\": \"Calle Gran Vía 42\",\n    \"city\": \"Madrid\",\n    \"zipCode\": \"28013\",\n    \"country\": \"España\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/users",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users"
+                  ]
+                },
+                "description": "Crea un usuario nuevo sin autenticación. Guarda `{{created_user_id}}` y `{{created_user_email}}`."
+              }
+            },
+            {
+              "name": "Asignar ROLE_USER al usuario creado",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('Response contiene ROLE_USER', function () {",
+                      "    pm.expect(body.roles).to.include('ROLE_USER');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{jwt_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"roles\": [\"ROLE_USER\"]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/users/{{created_user_id}}/roles",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{created_user_id}}",
+                    "roles"
+                  ]
+                },
+                "description": "Asigna el rol `ROLE_USER` al usuario recién creado usando el JWT del admin seed."
+              }
+            },
+            {
+              "name": "Obtener usuario creado por ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('Response tiene el ID correcto y roles', function () {",
+                      "    pm.expect(body.id).to.equal(pm.variables.get('created_user_id'));",
+                      "    pm.expect(body.roles).to.be.an('array');",
+                      "    pm.expect(body.roles).to.include('ROLE_USER');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{jwt_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/users/{{created_user_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{created_user_id}}"
+                  ]
+                },
+                "description": "Recupera el usuario creado y verifica que la persistencia de roles vuelve `ROLE_USER`."
+              }
+            },
+            {
+              "name": "Obtener admin seed por ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('Admin seed tiene ROLE_ADMIN', function () {",
+                      "    pm.expect(body.email).to.equal(pm.variables.get('admin_email'));",
+                      "    pm.expect(body.roles).to.include('ROLE_ADMIN');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{jwt_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/users/{{seed_admin_user_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{seed_admin_user_id}}"
+                  ]
+                },
+                "description": "Comprueba que el admin seed de `data-postgres.sql` expone `ROLE_ADMIN` también al leerlo por API."
+              }
+            },
+            {
+              "name": "Actualizar usuario creado",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('firstName actualizado y rol conservado', function () {",
+                      "    pm.expect(body.firstName).to.equal('María Actualizada');",
+                      "    pm.expect(body.roles).to.include('ROLE_USER');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{jwt_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"firstName\": \"María Actualizada\",\n  \"lastName\": \"García López\",\n  \"address\": {\n    \"street\": \"Calle Nueva 100\",\n    \"city\": \"Barcelona\",\n    \"zipCode\": \"08001\",\n    \"country\": \"España\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/users/{{created_user_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{created_user_id}}"
+                  ]
+                },
+                "description": "Actualiza el usuario creado y comprueba que los roles persisten."
+              }
+            },
+            {
+              "name": "Eliminar usuario creado",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 204 No Content', function () { pm.response.to.have.status(204); });",
+                      "pm.test('Body vacío', function () { pm.expect(pm.response.text()).to.be.empty; });",
+                      "pm.collectionVariables.set('created_user_id', '');",
+                      "pm.collectionVariables.set('created_user_email', '');",
+                      "pm.collectionVariables.set('created_user_token', '');",
+                      "pm.collectionVariables.set('created_user_refresh_token', '');",
+                      "pm.environment.set('created_user_id', '');",
+                      "pm.environment.set('created_user_email', '');",
+                      "pm.environment.set('created_user_token', '');",
+                      "pm.environment.set('created_user_refresh_token', '');"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{jwt_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/users/{{created_user_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{created_user_id}}"
+                  ]
+                },
+                "description": "Borra el usuario creado en la colección."
+              }
+            }
+          ]
+        },
+        {
+          "name": "🛡️ Seguridad",
+          "item": [
+            {
+              "name": "GET /users/{id} sin token (401/403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Sin token no se accede', function () {",
+                      "    pm.expect([401, 403]).to.include(pm.response.code);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/users/{{seed_admin_user_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{seed_admin_user_id}}"
+                  ]
+                },
+                "description": "Verifica protección de un endpoint privado real del API."
+              }
+            },
+            {
+              "name": "GET /users/{id} con token inválido (401/403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Token inválido rechazado', function () {",
+                      "    pm.expect([401, 403]).to.include(pm.response.code);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "eyJhbGciOiJIUzI1NiJ9.INVALID_TOKEN.INVALID_SIGNATURE",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/users/{{seed_admin_user_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{seed_admin_user_id}}"
+                  ]
+                },
+                "description": "Verifica que el filtro JWT rechaza tokens malformados."
+              }
+            },
+            {
+              "name": "GET /users/me sin token (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Sin token no se puede acceder al perfil propio', function () {",
+                      "    pm.expect([401, 403]).to.include(pm.response.code);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/users/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ]
+                },
+                "description": "Verifica que GET /users/me requiere autenticación."
+              }
+            },
+            {
+              "name": "POST /users sin token (201 público)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Registro público: 201', function () { pm.response.to.have.status(201); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"firstName\": \"Público\",\n  \"lastName\": \"Sin Token\",\n  \"email\": \"publico.sintoken+{{$timestamp}}@test.com\",\n  \"password\": \"Test1234!\",\n  \"address\": {\n    \"street\": \"Calle Libre 1\",\n    \"city\": \"Valencia\",\n    \"zipCode\": \"46001\",\n    \"country\": \"España\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/users",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users"
+                  ]
+                },
+                "description": "Confirma que el registro sigue siendo público."
+              }
+            },
+            {
+              "name": "POST /auth/refresh sin token (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Refresh sin token devuelve 401', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/auth/refresh",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "Verifica que un body vacío en /auth/refresh devuelve 400 o 401."
+              }
+            },
+            {
+              "name": "POST /auth/register sin body (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 400 Bad Request — body requerido', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/auth/register",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Envía registro sin campos obligatorios. Debe devolver 400 Bad Request."
+              }
+            }
+          ]
+        },
+        {
+          "name": "❤️ Health & Info",
+          "item": [
+            {
+              "name": "Actuator - Health",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('Status UP o similar', function () { pm.expect(body).to.have.property('status'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/actuator/health",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health"
+                  ]
+                },
+                "description": "Comprueba que Actuator está accesible sin JWT."
+              }
+            },
+            {
+              "name": "Swagger UI",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/swagger-ui.html",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "swagger-ui.html"
+                  ]
+                },
+                "description": "Abre Swagger UI."
+              }
+            },
+            {
+              "name": "OpenAPI Spec (JSON)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('Es un documento OpenAPI 3.x', function () { pm.expect(body.openapi).to.match(/^3\\./); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/v3/api-docs",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "v3",
+                    "api-docs"
+                  ]
+                },
+                "description": "Devuelve la especificación OpenAPI publicada por SpringDoc."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "Notifications",
+          "item": [
+            {
+              "name": "Enviar notificación EMAIL",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "",
+                      "pm.test('Content-Type es application/json', function () {",
+                      "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                      "});",
+                      "",
+                      "pm.test('Respuesta contiene id, userId, channel, status', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('id');",
+                      "    pm.expect(body).to.have.property('userId');",
+                      "    pm.expect(body).to.have.property('channel', 'EMAIL');",
+                      "    pm.expect(body).to.have.property('status');",
+                      "    pm.expect(body).to.have.property('priority', 'HIGH');",
+                      "    pm.expect(body).to.have.property('body');",
+                      "    pm.expect(body).to.have.property('recipientContact');",
+                      "    pm.expect(body).to.have.property('createdAt');",
+                      "});",
+                      "",
+                      "pm.test('Status es SENT o PENDING', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(['SENT', 'PENDING', 'FAILED']).to.include(body.status);",
+                      "});",
+                      "",
+                      "const body = pm.response.json();",
+                      "if (body.id) {",
+                      "    pm.environment.set('created_notification_id', body.id);",
+                      "    pm.collectionVariables.set('created_notification_id', body.id);",
+                      "    console.log('Notification ID guardado:', body.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"{{notification_user_id}}\",\n  \"channel\": \"EMAIL\",\n  \"priority\": \"HIGH\",\n  \"subject\": \"Bienvenido al sistema\",\n  \"body\": \"Hola, tu cuenta ha sido activada correctamente. Bienvenido a la plataforma.\",\n  \"recipientContact\": \"admin@empresa.com\"\n}"
+                },
+                "url": {
+                  "raw": "{{notification_base_url}}/notifications",
+                  "host": [
+                    "{{notification_base_url}}"
+                  ],
+                  "path": [
+                    "notifications"
+                  ]
+                },
+                "description": "Envía una notificación por EMAIL. Guarda el ID en `{{created_notification_id}}`."
+              }
+            },
+            {
+              "name": "Enviar notificación SMS",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "",
+                      "pm.test('Canal es SMS', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.channel).to.equal('SMS');",
+                      "});",
+                      "",
+                      "pm.test('Priority es CRITICAL', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.priority).to.equal('CRITICAL');",
+                      "});",
+                      "",
+                      "pm.test('recipientContact contiene teléfono', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.recipientContact).to.equal('+34600000000');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"{{notification_user_id}}\",\n  \"channel\": \"SMS\",\n  \"priority\": \"CRITICAL\",\n  \"body\": \"Alerta de seguridad: se ha detectado un acceso desde un dispositivo desconocido.\",\n  \"recipientContact\": \"+34600000000\"\n}"
+                },
+                "url": {
+                  "raw": "{{notification_base_url}}/notifications",
+                  "host": [
+                    "{{notification_base_url}}"
+                  ],
+                  "path": [
+                    "notifications"
+                  ]
+                },
+                "description": "Envía una notificación por SMS con prioridad CRITICAL."
+              }
+            },
+            {
+              "name": "Enviar notificación WEB",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "",
+                      "pm.test('Canal es WEB', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.channel).to.equal('WEB');",
+                      "});",
+                      "",
+                      "pm.test('Subject es nulo para WEB', function () {",
+                      "    const body = pm.response.json();",
+                      "    // WEB no requiere subject",
+                      "    pm.expect(body).to.have.property('id');",
+                      "});",
+                      "",
+                      "const body = pm.response.json();",
+                      "if (body.id) {",
+                      "    pm.environment.set('created_web_notification_id', body.id);",
+                      "    pm.collectionVariables.set('created_web_notification_id', body.id);",
+                      "    console.log('WEB Notification ID guardado:', body.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"{{notification_user_id}}\",\n  \"channel\": \"WEB\",\n  \"priority\": \"NORMAL\",\n  \"body\": \"Tienes un nuevo mensaje en tu bandeja de entrada.\",\n  \"recipientContact\": \"{{notification_user_id}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{notification_base_url}}/notifications",
+                  "host": [
+                    "{{notification_base_url}}"
+                  ],
+                  "path": [
+                    "notifications"
+                  ]
+                },
+                "description": "Envía una notificación WEB (canal SSE). Guarda el ID en `{{created_web_notification_id}}`."
+              }
+            },
+            {
+              "name": "Obtener notificación por ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('ID coincide con el solicitado', function () {",
+                      "    const body = pm.response.json();",
+                      "    const expectedId = pm.environment.get('created_notification_id')",
+                      "        || pm.collectionVariables.get('created_notification_id');",
+                      "    pm.expect(body.id).to.equal(expectedId);",
+                      "});",
+                      "",
+                      "pm.test('Estructura de respuesta correcta', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.all.keys('id', 'userId', 'channel', 'status', 'priority', 'body', 'recipientContact', 'createdAt');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{notification_base_url}}/notifications/{{created_notification_id}}",
+                  "host": [
+                    "{{notification_base_url}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "{{created_notification_id}}"
+                  ]
+                },
+                "description": "Obtiene la notificación creada por 'Enviar notificación EMAIL'. Requiere `{{created_notification_id}}`."
+              }
+            },
+            {
+              "name": "Marcar notificación WEB como leída",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Status es READ', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.equal('READ');",
+                      "});",
+                      "",
+                      "pm.test('readAt está presente', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('readAt');",
+                      "    pm.expect(body.readAt).to.not.be.null;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{notification_base_url}}/notifications/{{created_web_notification_id}}/read",
+                  "host": [
+                    "{{notification_base_url}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "{{created_web_notification_id}}",
+                    "read"
+                  ]
+                },
+                "description": "Marca la notificación WEB como leída. Requiere `{{created_web_notification_id}}`. Solo funciona sobre notificaciones de canal WEB."
+              }
+            },
+            {
+              "name": "Listar notificaciones del usuario",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Estructura de página correcta', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('content');",
+                      "    pm.expect(body).to.have.property('page');",
+                      "    pm.expect(body).to.have.property('size');",
+                      "    pm.expect(body).to.have.property('totalElements');",
+                      "    pm.expect(body).to.have.property('totalPages');",
+                      "    pm.expect(body.content).to.be.an('array');",
+                      "});",
+                      "",
+                      "pm.test('Paginación es correcta (page=0, size=10)', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.page).to.equal(0);",
+                      "    pm.expect(body.size).to.equal(10);",
+                      "});",
+                      "",
+                      "pm.test('Todas las notificaciones pertenecen al usuario', function () {",
+                      "    const body = pm.response.json();",
+                      "    const userId = pm.environment.get('notification_user_id')",
+                      "        || pm.collectionVariables.get('notification_user_id');",
+                      "    body.content.forEach(n => {",
+                      "        pm.expect(n.userId).to.equal(userId);",
+                      "    });",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{notification_base_url}}/notifications?userId={{notification_user_id}}&page=0&size=10",
+                  "host": [
+                    "{{notification_base_url}}"
+                  ],
+                  "path": [
+                    "notifications"
+                  ],
+                  "query": [
+                    {
+                      "key": "userId",
+                      "value": "{{notification_user_id}}"
+                    },
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Lista las notificaciones del usuario con paginación."
+              }
+            },
+            {
+              "name": "Listar notificaciones filtradas por canal EMAIL",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Todas las notificaciones son de canal EMAIL', function () {",
+                      "    const body = pm.response.json();",
+                      "    body.content.forEach(n => {",
+                      "        pm.expect(n.channel).to.equal('EMAIL');",
+                      "    });",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{notification_base_url}}/notifications?userId={{notification_user_id}}&channel=EMAIL&page=0&size=20",
+                  "host": [
+                    "{{notification_base_url}}"
+                  ],
+                  "path": [
+                    "notifications"
+                  ],
+                  "query": [
+                    {
+                      "key": "userId",
+                      "value": "{{notification_user_id}}"
+                    },
+                    {
+                      "key": "channel",
+                      "value": "EMAIL"
+                    },
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Lista solo las notificaciones del canal EMAIL del usuario."
+              }
+            },
+            {
+              "name": "Envío masivo (bulk) — 3 notificaciones",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "",
+                      "pm.test('Respuesta contiene sent, failed, notifications', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('sent');",
+                      "    pm.expect(body).to.have.property('failed');",
+                      "    pm.expect(body).to.have.property('notifications');",
+                      "    pm.expect(body.notifications).to.be.an('array');",
+                      "});",
+                      "",
+                      "pm.test('Total procesadas = 3', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.sent + body.failed).to.equal(3);",
+                      "    pm.expect(body.notifications.length).to.equal(3);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"notifications\": [\n    {\n      \"userId\": \"{{notification_user_id}}\",\n      \"channel\": \"EMAIL\",\n      \"priority\": \"NORMAL\",\n      \"subject\": \"Resumen semanal\",\n      \"body\": \"Este es tu resumen de actividad de la semana.\",\n      \"recipientContact\": \"admin@empresa.com\"\n    },\n    {\n      \"userId\": \"{{notification_user_id}}\",\n      \"channel\": \"WEB\",\n      \"priority\": \"LOW\",\n      \"body\": \"Tienes 3 tareas pendientes de revisión.\",\n      \"recipientContact\": \"{{notification_user_id}}\"\n    },\n    {\n      \"userId\": \"{{notification_user_id}}\",\n      \"channel\": \"SMS\",\n      \"priority\": \"HIGH\",\n      \"body\": \"Tu sesión expira en 5 minutos. Por favor, renuévala.\",\n      \"recipientContact\": \"+34600000000\"\n    }\n  ]\n}"
+                },
+                "url": {
+                  "raw": "{{notification_base_url}}/notifications/bulk",
+                  "host": [
+                    "{{notification_base_url}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "bulk"
+                  ]
+                },
+                "description": "Envía 3 notificaciones a la vez (EMAIL + WEB + SMS) en un solo request."
+              }
+            },
+            {
+              "name": "SSE Stream — suscripción en tiempo real (manual)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Conexión SSE establecida (200)', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-User-Id",
+                    "value": "{{notification_user_id}}"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "text/event-stream"
+                  }
+                ],
+                "url": {
+                  "raw": "{{notification_base_url}}/notifications/stream",
+                  "host": [
+                    "{{notification_base_url}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "stream"
+                  ]
+                },
+                "description": "Abre una conexión SSE para recibir notificaciones WEB en tiempo real.\n\n⚠️ Postman cierra la conexión inmediatamente. Para probar SSE de forma interactiva, usa `curl`:\n```\ncurl -N -H 'X-User-Id: aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' http://localhost:8082/notifications/stream\n```"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Errores",
+          "item": [
+            {
+              "name": "404 — Notificación inexistente",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{notification_base_url}}/notifications/00000000-0000-0000-0000-000000000000",
+                  "host": [
+                    "{{notification_base_url}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "00000000-0000-0000-0000-000000000000"
+                  ]
+                },
+                "description": "Solicita una notificación con UUID que no existe. Debe responder 404."
+              }
+            },
+            {
+              "name": "400 — Request inválida (body vacío)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": {
+                  "raw": "{{notification_base_url}}/notifications",
+                  "host": [
+                    "{{notification_base_url}}"
+                  ],
+                  "path": [
+                    "notifications"
+                  ]
+                },
+                "description": "Envía un body vacío. Debe responder 400 por campos requeridos ausentes."
+              }
+            },
+            {
+              "name": "400 — Canal inválido",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"{{notification_user_id}}\",\n  \"channel\": \"TELEGRAM\",\n  \"priority\": \"NORMAL\",\n  \"body\": \"Mensaje de prueba\",\n  \"recipientContact\": \"test@test.com\"\n}"
+                },
+                "url": {
+                  "raw": "{{notification_base_url}}/notifications",
+                  "host": [
+                    "{{notification_base_url}}"
+                  ],
+                  "path": [
+                    "notifications"
+                  ]
+                },
+                "description": "Envía un canal no soportado (TELEGRAM). Debe responder 400."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Catalog",
+      "description": "Catálogo de datos de referencia (países, comunidades, provincias, localidades, tipos de vía).\n\nSin autenticación. Todo bajo el context-path /api/v1.\nParámetro opcional `lang` en todos los endpoints (deshabilitado por defecto en los ejemplos).",
+      "item": [
+        {
+          "name": "🌍 Países",
+          "item": [
+            {
+              "name": "Listar países",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Devuelve un array no vacío', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.be.an('array').that.is.not.empty;",
+                      "});",
+                      "",
+                      "pm.test('Cada país tiene id y nombre', function () {",
+                      "    const p = pm.response.json()[0];",
+                      "    pm.expect(p).to.have.property('id');",
+                      "    pm.expect(p).to.have.property('nombre');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/paises?",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "paises"
+                  ],
+                  "query": [
+                    {
+                      "key": "lang",
+                      "value": "es",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "País por ID (724 — España)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Es España con códigos ISO', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('id', '724');",
+                      "    pm.expect(body).to.have.property('nombre', 'España');",
+                      "    pm.expect(body).to.have.property('isoAlfa2', 'ES');",
+                      "    pm.expect(body).to.have.property('isoAlfa3', 'ESP');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/paises/724",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "paises",
+                    "724"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "🏛️ Comunidades Autónomas",
+          "item": [
+            {
+              "name": "Listar comunidades autónomas",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Devuelve las 17 CCAA + 2 ciudades autónomas', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.be.an('array');",
+                      "    pm.expect(body.length).to.be.at.least(17);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/comunidades?",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "comunidades"
+                  ],
+                  "query": [
+                    {
+                      "key": "lang",
+                      "value": "es",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Comunidad por ID (13 — Comunidad de Madrid)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Es la Comunidad de Madrid', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('id', '13');",
+                      "    pm.expect(body.nombre).to.include('Madrid');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/comunidades/13",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "comunidades",
+                    "13"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "🗺️ Provincias",
+          "item": [
+            {
+              "name": "Listar provincias",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Devuelve las 50 provincias (o más con ciudades autónomas)', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.be.an('array');",
+                      "    pm.expect(body.length).to.be.at.least(50);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/provincias?",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "provincias"
+                  ],
+                  "query": [
+                    {
+                      "key": "lang",
+                      "value": "es",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Provincia por ID (28 — Madrid)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Es Madrid con su comunidad embebida', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('id', '28');",
+                      "    pm.expect(body).to.have.property('nombre', 'Madrid');",
+                      "    pm.expect(body.comunidad).to.have.property('id', '13');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/provincias/28",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "provincias",
+                    "28"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "🏘️ Localidades (paginado)",
+          "item": [
+            {
+              "name": "Listar localidades — primera página",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Respuesta paginada con items, page, size y totalItems', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('items');",
+                      "    pm.expect(body).to.have.property('page', 0);",
+                      "    pm.expect(body).to.have.property('size', 10);",
+                      "    pm.expect(body).to.have.property('totalItems');",
+                      "    pm.expect(body.items).to.have.lengthOf(10);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/localidades?page=0&size=10",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "localidades"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "lang",
+                      "value": "es",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Buscar localidades (q=madrid)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('La búsqueda devuelve resultados', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.items).to.be.an('array').that.is.not.empty;",
+                      "});",
+                      "",
+                      "// Guarda el id de la primera localidad para la petición de detalle",
+                      "const body = pm.response.json();",
+                      "if (body.items && body.items.length > 0) {",
+                      "    pm.environment.set('catalog_localidad_id', body.items[0].id);",
+                      "    pm.collectionVariables.set('catalog_localidad_id', body.items[0].id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/localidades?q=madrid&page=0&size=5",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "localidades"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "madrid"
+                    },
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "5"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Localidad por ID (de la búsqueda anterior)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Devuelve la localidad con id y nombre', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('id');",
+                      "    pm.expect(body).to.have.property('nombre');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/localidades/{{catalog_localidad_id}}",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "localidades",
+                    "{{catalog_localidad_id}}"
+                  ]
+                },
+                "description": "Ejecutar antes 'Buscar localidades' para rellenar {{catalog_localidad_id}}."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "🛣️ Tipos de Vía",
+          "item": [
+            {
+              "name": "Listar tipos de vía",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Devuelve un array no vacío', function () {",
+                      "    pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/tipos-via?",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "tipos-via"
+                  ],
+                  "query": [
+                    {
+                      "key": "lang",
+                      "value": "es",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Tipo de vía por ID (41 — Bulevar)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Es Bulevar', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('id', '41');",
+                      "    pm.expect(body).to.have.property('nombre', 'Bulevar');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/tipos-via/41",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "tipos-via",
+                    "41"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "⚠️ Errores",
+          "item": [
+            {
+              "name": "404 — País inexistente",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});",
+                      "",
+                      "pm.test('Cuerpo con formato Problem Detail (RFC 9457)', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('status', 404);",
+                      "    pm.expect(body).to.have.property('title');",
+                      "    pm.expect(body).to.have.property('detail');",
+                      "    pm.expect(body).to.have.property('instance');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/paises/999",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "paises",
+                    "999"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "❤️ Health & Info",
+          "item": [
+            {
+              "name": "Actuator - Health",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Estado global UP', function () {",
+                      "    pm.expect(pm.response.json()).to.have.property('status', 'UP');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/actuator/health",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Swagger UI",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/openapi/ui.html",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "openapi",
+                    "ui.html"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

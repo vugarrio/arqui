@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    # Usar variables de entorno inyectadas por K8s (ConfigMaps/Secrets)
+    url: jdbc:postgresql://${DB_HOST:user-db}:${DB_PORT:5432}/${DB_NAME:userdb}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  # 'cloud' ejecuta solo DDL y datos de referencia (roles).
+  # Los seeds marcados context="local" (usuarios de prueba, mocks) NO se aplican.
+  liquibase:
+    contexts: cloud
+
+  jpa:
+    hibernate:
+      ddl-auto: validate # El esquema lo gestiona Liquibase; Hibernate solo verifica
+    show-sql: false
+
+# Configuración específica para Cloud/K8s
+management:
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true # Habilita liveness y readiness probes vitales en Kubernetes

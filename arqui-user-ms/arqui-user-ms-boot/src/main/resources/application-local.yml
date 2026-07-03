@@ -1,0 +1,34 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/userdb
+    username: arqui_owner
+    password: arqui_password
+    driver-class-name: org.postgresql.Driver
+
+  # 'local' ejecuta también los seeds de desarrollo (usuarios de prueba y mocks)
+  liquibase:
+    contexts: local
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate  # El esquema lo gestiona Liquibase; Hibernate solo verifica
+    show-sql: false       # Desactivado: emitía por System.out, sin formato de logger
+    properties:
+      hibernate:
+        format_sql: false # Desactivado: causaba queries multilínea ilegibles en los logs
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+
+logging:
+  level:
+    root: INFO
+    com.empresa.user.infrastructure.adapter.in.rest.security: DEBUG
+    com.empresa.user: DEBUG
+    # Queries SQL en una sola línea, enrutadas por el logger (no por System.out)
+    "[org.hibernate.SQL]": DEBUG
+    # "[org.hibernate.orm.jdbc.bind]": TRACE  # descomentar para ver valores de parámetros SQL

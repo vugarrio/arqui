@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+# ================================================================
+# Arranque de desarrollo: micros + web SIN contenedores.
+# Cada servicio se abre en SU PROPIA ventana de Terminal.app:
+#   - logs en vivo en la ventana (y copia en .logs/<servicio>.log)
+#   - Ctrl+C en esa ventana cancela SOLO ese servicio
+#
+# La infraestructura (postgres, redis, mailpit) sí va en Docker:
+# si no está levantada, este script la arranca automáticamente.
+#
+# Servicios:
+#   catalog-ms       :8080  (Java 25, gRPC :9090)
+#   user-ms          :8081  (Java 21)
+#   notification-ms  :8082  (Java 25)
+#   web (Vite)       :5174
+#   cms (Vite)       :5175
+#
+# Al final abre en el navegador la web y los Swagger de los micros
+# que hayan arrancado bien; si alguno falla, muestra su error.
+# ================================================================
+set -uo pipefail
+
+WORKSPACE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LOGS_DIR="$WORKSPACE_DIR/.logs"
+mkdir -p "$LOGS_DIR"
+
+JAVA21=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
+JAVA25=/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home
+
+BOLD=$(tput bold 2>/dev/null || true); RESET=$(tput sgr0 2>/dev/null || true)
+GREEN=$(tput setaf 2 2>/dev/null || true); RED=$(tput setaf 1 2>/dev/null || true)
+
+ok()   { echo "  ${GREEN}✓${RESET} $*"; }
+fail() { echo "  ${RED}✗${RESET} $*"; }
+info() { echo "${BOLD}$*${RESET}"; }
+
+RESULT=0
+
+# ─── 1. Infraestructura (Docker): postgres, redis, mailpit ──────────────────
+info "[infra] Levantando infraestructura Docker (idempotente: si ya está, no hace nada)..."
+if ! docker compose -f "$WORKSPACE_DIR/docker/docker-compose.yml" up -d > /dev/null 2>&1; then
+  fail "No se pudo levantar la infraestructura. ¿Está Docker arrancado?"
+  exit 1
+fi
+printf "  Esperando a PostgreSQL"
+for _ in $(seq 1 30); do
+  docker exec arqui_postgres pg_isready -U arqui_owner -d userdb > /dev/null 2>&1 && break
+  printf "."; sleep 1
+done
+echo ""
+ok "Infraestructura lista (postgres :5432, redis :6379, mailpit :1025/:8025)"
+
+# ─── 2. Builds (rápido fallar aquí, con el error a la vista) ─────────────────
+build() {
+  local name="$1" dir="$2" java_home="$3"
+  local log="$LOGS_DIR/build-${name}.log"
+  info "[${name}] Compilando..."
+  # Quality gates (spotbugs, checkstyle, pmd, jacoco) desactivados: este script
+  # es para arrancar en desarrollo, no para validar — eso es trabajo del CI
+  if JAVA_HOME="$java_home" mvn -f "$dir/pom.xml" install -DskipTests -q \
+      -Dspotbugs.skip=true -Dcheckstyle.skip=true -Dpmd.skip=true -Djacoco.skip=true \
+      > "$log" 2>&1; then
+    ok "Build OK"
+  else
+    fail "BUILD FALLIDO — últimas líneas de $log:"
+    grep -E "ERROR|BUILD FAILURE" "$log" | head -10 | sed 's/^/      /'
+    exit 1
+  fi
+}
+
+build "catalog-ms"      "$WORKSPACE_DIR/arqui-catalog-ms"      "$JAVA25"
+build "user-ms"         "$WORKSPACE_DIR/arqui-user-ms"         "$JAVA21"
+build "notification-ms" "$WORKSPACE_DIR/arqui-notification-ms" "$JAVA25"
+
+if [ ! -d "$WORKSPACE_DIR/arqui-web/node_modules" ]; then
+  info "[web] node_modules no existe. Ejecutando npm install..."
+  (cd "$WORKSPACE_DIR/arqui-web" && npm install --silent) || { fail "npm install falló"; exit 1; }
+fi
+
+# ─── 3. Lanzar cada servicio en su propia ventana de Terminal ────────────────
+
+# Si el puerto está ocupado, muestra quién lo ocupa y cómo liberarlo
+port_free() {
+  local name="$1" port="$2"
+  local pids
+  pids=$(lsof -ti tcp:"$port" -sTCP:LISTEN 2>/dev/null | tr '\n' ' ')
+  if [ -n "$pids" ]; then
+    fail "${name}: el puerto :${port} ya está ocupado por:"
+    lsof -i tcp:"$port" -sTCP:LISTEN -P 2>/dev/null | tail -n +2 \
+      | awk '{print "      PID "$2"  ("$1")"}' | sort -u
+    echo "      Libéralo con:  kill ${pids}"
+    return 1
+  fi
+}
+
+# El servicio corre EN la ventana (tee duplica el log a .logs/ para que este
+# orquestador pueda diagnosticar errores). Ctrl+C en la ventana lo cancela.
+# Las llaves { } agrupan el comando: si el cd falla, el error también va al log.
+launch_terminal() {
+  local name="$1" cmd="$2"
+  local log="$LOGS_DIR/${name}.log"
+  : > "$log"   # limpiar log anterior
+  osascript > /dev/null <<EOF
+tell application "Terminal"
+  do script "printf '\\\\e]1;${name}\\\\a'; echo '═══ ${name} ═══  (Ctrl+C para detener)'; { ${cmd}; } 2>&1 | tee '${log}'"
+end tell
+EOF
+}
+
+# launch <name> <port> <cmd> → solo lanza si el puerto está libre
+LAUNCHED=""
+launch() {
+  local name="$1" port="$2" cmd="$3"
+  if port_free "$name" "$port"; then
+    launch_terminal "$name" "$cmd"
+    LAUNCHED="$LAUNCHED $name"
+    sleep 1   # margen para que Terminal procese cada do script en su ventana
+  else
+    RESULT=1
+  fi
+}
+
+info ""
+info "Abriendo una ventana de Terminal por servicio..."
+
+launch "catalog-ms" 8080 \
+  "cd '$WORKSPACE_DIR/arqui-catalog-ms/catalog-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+
+launch "user-ms" 8081 \
+  "cd '$WORKSPACE_DIR/arqui-user-ms/arqui-user-ms-boot' && JAVA_HOME='$JAVA21' mvn spring-boot:run"
+
+launch "notification-ms" 8082 \
+  "cd '$WORKSPACE_DIR/arqui-notification-ms/arqui-notification-ms-boot' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+
+# --strictPort: si el 5174 está ocupado Vite falla con error claro
+# en lugar de saltar a otro puerto en silencio
+launch "web" 5174 \
+  "cd '$WORKSPACE_DIR/arqui-web' && npm run dev:web"
+
+launch "cms" 5175 \
+  "cd '$WORKSPACE_DIR/arqui-web' && npm run dev:cms"
+
+# ─── 4. Esperar readiness, informar y abrir navegador ────────────────────────
+# Devuelve 0 si el health responde antes del timeout; si detecta un fallo en
+# el log o se agota el tiempo, muestra el error y devuelve 1.
+wait_ready() {
+  local name="$1" url="$2" timeout="$3"
+  local log="$LOGS_DIR/${name}.log"
+  local elapsed=0
+  while [ "$elapsed" -lt "$timeout" ]; do
+    if curl -sf "$url" > /dev/null 2>&1; then
+      return 0
+    fi
+    if grep -qE "APPLICATION FAILED TO START|BUILD FAILURE|EADDRINUSE|is already in use|npm ERR" "$log" 2>/dev/null; then
+      return 1
+    fi
+    sleep 2; elapsed=$((elapsed + 2))
+  done
+  return 1
+}
+
+show_error() {
+  local name="$1"
+  local log="$LOGS_DIR/${name}.log"
+  fail "${name} NO arrancó — diagnóstico de ${log}:"
+  # Primero las causas raíz típicas; si no hay, las últimas líneas con ERROR
+  if grep -qE "Port .* was already in use|EADDRINUSE|is already in use" "$log" 2>/dev/null; then
+    grep -E "Port .* was already in use|EADDRINUSE|is already in use" "$log" | head -2 | sed 's/^/      /'
+  elif grep -q "APPLICATION FAILED TO START" "$log" 2>/dev/null; then
+    grep -A 12 "APPLICATION FAILED TO START" "$log" | head -15 | sed 's/^/      /'
+  else
+    grep -E "ERROR|Caused by|npm ERR" "$log" | tail -8 | sed 's/^/      /'
+    [ -s "$log" ] || echo "      (log vacío: el proceso no llegó a escribir)"
+  fi
+}
+
+info ""
+info "Esperando a que los servicios estén listos (los Spring tardan ~20-40s)..."
+
+OPEN_URLS=()
+
+check_service() {
+  local name="$1" health="$2" timeout="$3"; shift 3
+  case " $LAUNCHED " in
+    *" $name "*) ;;
+    *) echo "  - ${name} no se lanzó (puerto ocupado, ver arriba)"; return ;;
+  esac
+  if wait_ready "$name" "$health" "$timeout"; then
+    ok "$name listo"
+    local u
+    for u in "$@"; do echo "      $u"; OPEN_URLS+=("$u"); done
+  else
+    show_error "$name"
+    RESULT=1
+  fi
+}
+
+# catalog sirve TODO bajo el context-path /api/v1 (también actuator y swagger)
+check_service "catalog-ms"      "http://localhost:8080/api/v1/actuator/health" 150 \
+  "http://localhost:8080/api/v1/openapi/ui.html"
+check_service "user-ms"         "http://localhost:8081/actuator/health" 120 \
+  "http://localhost:8081/swagger-ui/index.html"
+check_service "notification-ms" "http://localhost:8082/actuator/health" 120 \
+  "http://localhost:8082/swagger-ui/index.html"
+check_service "web"             "http://localhost:5174/" 60 \
+  "http://localhost:5174"
+check_service "cms"             "http://localhost:5175/" 60 \
+  "http://localhost:5175"
+
+# ─── 5. Abrir navegador con lo que haya arrancado bien ───────────────────────
+if [ "${#OPEN_URLS[@]}" -gt 0 ]; then
+  info ""
+  info "Abriendo navegador..."
+  for u in "${OPEN_URLS[@]}"; do open "$u"; done
+fi
+
+info ""
+if [ "$RESULT" -eq 0 ]; then
+  ok "Todo arrancado. Cada servicio tiene su ventana de Terminal (Ctrl+C para pararlo)."
+else
+  fail "Algún servicio falló (detalle arriba). Los demás siguen corriendo en sus ventanas."
+fi
+echo "  Logs persistentes en .logs/  ·  Mailpit UI: http://localhost:8025  ·  pgAdmin: http://localhost:5050"
+exit "$RESULT"

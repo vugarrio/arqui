@@ -1,0 +1,244 @@
+# ================================================================
+# Entorno local unificado del monorepo (infra + micros opcionales)
+#
+# ── QUÉ PASA AL EJECUTARLO ──────────────────────────────────────
+# `docker compose up -d` SIN profiles arranca SOLO la infraestructura:
+#   - postgres  → PostgreSQL 16 con 3 BDs lógicas: userdb, notificationdb,
+#                 catalogdb (las dos últimas las crea el script de
+#                 ./postgres/init SOLO en el primer arranque del volumen)
+#   - pgadmin   → http://localhost:5050  (admin@admin.com / admin)
+#   - redis     → localhost:6379 (caché de catalog)
+#   - mailpit   → SMTP localhost:1025 · UI http://localhost:8025
+#                 (captura los emails que envía notification)
+# Los backends NO arrancan: en el día a día se lanzan desde el IDE/Maven
+# contra esta infra (todas las configs 'local' ya apuntan a localhost).
+#
+# ── MODOS DE EJECUCIÓN ──────────────────────────────────────────
+#   docker compose up -d                          → solo infraestructura
+#   docker compose --profile catalog up -d        → infra + catalog (8080, gRPC 9091)
+#   docker compose --profile user up -d           → infra + user (8081)
+#   docker compose --profile notification up -d   → infra + notification (8082)
+#   docker compose --profile all up -d            → sistema completo
+#   docker compose --profile all up -d --build    → ídem, reconstruyendo imágenes
+#   docker compose --profile all down             → para TODO (con profiles activos)
+#   docker compose down -v                        → además borra volúmenes
+#                                                   (reset total de las BDs;
+#                                                   los init scripts se re-ejecutan)
+#
+# ── REQUISITO PREVIO para los profiles de backends ──────────────
+# Los Dockerfiles copian el JAR desde target/, así que antes de construir:
+#   mvn -f ../arqui-catalog-ms/pom.xml clean package -DskipTests
+#   mvn -f ../arqui-user-ms/pom.xml clean package -DskipTests
+#   mvn -f ../arqui-notification-ms/pom.xml clean package -DskipTests
+#
+# ── PUERTOS PUBLICADOS ──────────────────────────────────────────
+#   5432 postgres · 5050 pgadmin · 6379 redis · 1025/8025 mailpit
+#   8080 catalog REST · 9091 catalog gRPC · 8081 user · 8082 notification
+#
+# Usuario único de BD: arqui_owner (local dev). La separación por
+# bounded context la dan las BDs lógicas, no los usuarios.
+# ================================================================
+
+name: arqui
+
+services:
+
+  # ── BASES DE DATOS ────────────────────────────────────────────
+  # Una sola instancia PostgreSQL, un usuario, múltiples bases de datos.
+  # POSTGRES_DB crea la BD por defecto; el script de init crea las demás.
+  postgres:
+    image: postgres:16-alpine
+    container_name: arqui_postgres
+    environment:
+      POSTGRES_DB: userdb
+      POSTGRES_USER: arqui_owner
+      POSTGRES_PASSWORD: arqui_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U arqui_owner -d userdb" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - arqui-network
+
+  # ── TOOLING ───────────────────────────────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: arqui_pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"       # http://localhost:5050
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - arqui-network
+
+  # ── CACHÉ ─────────────────────────────────────────────────────
+  redis:
+    image: redis:8.0-alpine
+    container_name: arqui_redis
+    ports:
+      - "6379:6379"
+    command: >
+      redis-server
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    networks:
+      - arqui-network
+
+  # ── SMTP de desarrollo ────────────────────────────────────────
+  # Captura todos los emails salientes de notification sin enviarlos.
+  mailpit:
+    image: axllent/mailpit
+    container_name: arqui_mailpit
+    ports:
+      - "1025:1025"     # SMTP
+      - "8025:8025"     # UI web: http://localhost:8025
+    networks:
+      - arqui-network
+
+  # ════════════════════════════════════════════════════════════════
+  # BACKENDS — solo arrancan con --profile <micro> o --profile all
+  # ════════════════════════════════════════════════════════════════
+
+  catalog-backend:
+    profiles: ["catalog", "all"]
+    build:
+      context: ../arqui-catalog-ms
+      dockerfile: Dockerfile
+    container_name: arqui_catalog
+    mem_limit: 1g
+    ports:
+      - "8080:8080"
+      - "9091:9090"     # gRPC; host 9091 deja el 9090 libre para Prometheus futuro
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/catalogdb
+      DATABASE_USERNAME: arqui_owner
+      DATABASE_PASSWORD: arqui_password
+      REDIS_HOST: redis
+      GRPC_SERVER_PORT: "9090"
+      VIRTUAL_THREADS_ENABLED: "true"
+      JACKSON_BLACKBIRD_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - arqui-network
+
+  user-backend:
+    profiles: ["user", "all"]
+    build:
+      context: ../arqui-user-ms
+      dockerfile: Dockerfile
+    container_name: arqui_user
+    mem_limit: 1g
+    ports:
+      - "8081:8081"
+    environment:
+      # Profile 'local': ddl-auto update + carga de data-postgres.sql
+      # (user-ms no tiene migraciones; 'cloud' con validate fallaría en BD vacía).
+      # Las vars SPRING_DATASOURCE_* tienen precedencia sobre el localhost
+      # hardcodeado en application-local.yml.
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/userdb
+      SPRING_DATASOURCE_USERNAME: arqui_owner
+      SPRING_DATASOURCE_PASSWORD: arqui_password
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - arqui-network
+
+  notification-backend:
+    profiles: ["notification", "all"]
+    build:
+      context: ../arqui-notification-ms
+      dockerfile: Dockerfile
+    container_name: arqui_notification
+    mem_limit: 1g
+    ports:
+      - "8082:8082"
+    environment:
+      # Profile 'default': lee BD_URL/BD_USER/BD_PD y MAIL_* del entorno
+      # y ejecuta Liquibase (changelog-dev) al arrancar.
+      SPRING_PROFILES_ACTIVE: default
+      BD_URL: jdbc:postgresql://postgres:5432/notificationdb
+      BD_USER: arqui_owner
+      BD_PD: arqui_password
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    networks:
+      - arqui-network
+
+  # ── MENSAJERÍA ────────────────────────────────────────────────
+  # Descomentar cuando se implemente comunicación asíncrona entre servicios.
+  # (Recordar añadir `networks: [arqui-network]` a cada servicio.)
+  #
+  # kafka:
+  #   image: confluentinc/cp-kafka:7.5.0
+  #   container_name: arqui_kafka
+  #   ports:
+  #     - "9092:9092"
+  #   ...
+  #
+  # kafka-ui:
+  #   image: provectuslabs/kafka-ui:latest
+  #   container_name: arqui_kafka_ui
+  #   ports:
+  #     - "8090:8080"   # http://localhost:8090
+  #   ...
+
+  # ── OBSERVABILIDAD ────────────────────────────────────────────
+  # Descomentar cuando se configure Micrometer + OpenTelemetry.
+  #
+  # prometheus:
+  #   image: prom/prometheus:latest
+  #   ports:
+  #     - "9090:9090"   # http://localhost:9090
+  #
+  # grafana:
+  #   image: grafana/grafana:latest
+  #   ports:
+  #     - "3000:3000"   # http://localhost:3000  admin/admin
+  #
+  # zipkin:
+  #   image: openzipkin/zipkin:latest
+  #   ports:
+  #     - "9411:9411"   # http://localhost:9411
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  arqui-network:
+    name: arqui-network   # nombre fijo: otros composes pueden unirse como external
+    driver: bridge
+
+# ── CÓMO CONECTAR pgAdmin ─────────────────────────────────────
+# 1. Abrir http://localhost:5050  →  admin@admin.com / admin
+# 2. Registrar servidor:
+#      General  → Name: Arqui DB
+#      Connection:
+#        Host:     postgres          (nombre del servicio Docker)
+#        Port:     5432
+#        Database: userdb
+#        Username: arqui_owner
+#        Password: arqui_password

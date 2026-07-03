@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: arqui-user-ms
+  
+  # Habilitando Java 21 Virtual Threads (Loom)
+  threads:
+    virtual:
+      enabled: true
+
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+
+  # Migraciones de BD: Liquibase es la única fuente de verdad del esquema.
+  # Los changelogs viven en arqui-user-ms-infrastructure-jpa (db/changelog/).
+  # Cada profile define spring.liquibase.contexts para filtrar los seeds.
+  liquibase:
+    enabled: ${LIQUIBASE_ENABLED:true}
+    change-log: classpath:db/changelog/db.changelog-master.xml
+
+server:
+  port: 8081
+
+# Configuración de Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics
+  tracing:
+    sampling:
+      probability: 1.0  # 100% en dev/test, reducir en producción (0.1 = 10%)
+    propagation:
+      type: w3c          # W3C Trace Context (estándar)
+
+# OpenTelemetry OTLP Exporter — descomentar cuando haya un collector (Tempo/Jaeger)
+# management.otlp.tracing:
+#   endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+
+# Swagger-UI / OpenAPI 
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+  api-docs:
+    path: /v3/api-docs
+
+# JWT Configuration
+# WARNING: Override jwt.secret with an environment variable in production!
+# The secret must be at least 32 characters for HMAC-SHA256.
+jwt:
+  secret: ${JWT_SECRET:arqui-user-ms-secret-key-dev-32-chars!!}
+  expiration-ms: 900000            # 15 minutos (access token)
+  refresh-expiration-ms: 86400000  # 1 día      (refresh token)

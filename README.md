@@ -1,0 +1,159 @@
+# Arqui — Monorepo de microservicios
+
+Workspace de referencia con arquitectura hexagonal multi-módulo (Java 21/25 + Spring Boot 3/4) y frontend React 19.
+
+## Estructura
+
+| Directorio | Descripción | Stack |
+|---|---|---|
+| `arqui-catalog-ms/` | Catálogo de datos de referencia (países, provincias, localidades...) — REST + gRPC | Java 25 · Boot 4 |
+| `arqui-user-ms/` | Gestión de usuarios, roles y autenticación JWT | Java 21 · Boot 3.5 |
+| `arqui-notification-ms/` | Notificaciones por email, SMS y web (SSE) | Java 25 · Boot 4 |
+| `arqui-web/` | Frontend (React 19 + Vite + TanStack Router + shadcn/ui) | Node |
+| `arqui-web-vue/` | Frontend legado (Vue 3 + PrimeVue) — reemplazado por `arqui-web/` | Node |
+| `docker/` | Entorno local unificado (compose con profiles) | — |
+| `docs/` | Documentación transversal del workspace | — |
+
+Cada micro sigue el patrón multi-módulo Maven: `domain` (Java puro) → `application` → `infrastructure` → `boot`.
+
+## Documentación
+
+**Convención oficial del monorepo:** cada proyecto tiene un `AGENTS.md` en su raíz (ancla de
+contexto para agentes de IA y punto de entrada humano) que enruta a su `docs/` propio. El nivel
+producto vive en `AGENTS.md` (raíz) + `docs/`; el `CLAUDE.md` raíz es solo el puente de
+auto-carga para Claude Code.
+
+- [AGENTS.md](AGENTS.md) — mapa de los 4 proyectos y reglas de oro del producto.
+- [docs/index.md](docs/index.md) — router: "¿qué buscas? → dónde está".
+- [docs/architecture.md](docs/architecture.md) — topología real (puertos, REST/gRPC, estado de Kafka).
+- [docs/conventions.md](docs/conventions.md) — convenciones comunes a todos los proyectos.
+- `docs/liquibase.md` — cómo funcionan las migraciones de BD: configuración por micro, ejecución y recetario de cambios.
+- `docs/plans/` — planes de implementación que afectan a varios proyectos o al workspace.
+- `docs/postman/` — colección Postman del sistema (`ARQUI`) + environment local. Importar ambos en Postman para probar las APIs.
+- La documentación **específica de un micro vive con el micro** (`<micro>/AGENTS.md` + `<micro>/docs/`), para que viaje con él si algún día se extrae a su propio repo. Ejemplo: [arqui-user-ms/docs/](arqui-user-ms/docs/) (diseño de seguridad, guidelines hexagonales, planes propios).
+
+## Arranque rápido para desarrollo: `start-all.sh` (recomendado)
+
+Un solo comando arranca todo el entorno de desarrollo con los micros y la web
+**en nativo** (sin contenedores) y la infraestructura en Docker:
+
+```bash
+./start-all.sh
+```
+
+Qué hace, en orden:
+
+1. **Infraestructura**: levanta postgres, redis y mailpit con Docker Compose
+   (idempotente: si ya están, no hace nada) y espera a que PostgreSQL responda.
+2. **Builds**: compila los 3 micros con su JDK correcto (catalog/notification
+   con Java 25, user con Java 21) y hace `npm install` si falta. Los quality
+   gates (SpotBugs, Checkstyle...) se saltan — eso es trabajo del CI. Si un
+   build falla, muestra el error y para.
+3. **Una ventana de Terminal por servicio**: catalog, user, notification y web
+   corren cada uno en su propia ventana con los logs en vivo. **Ctrl+C en una
+   ventana cancela solo ese servicio.** Cada log se duplica en `.logs/`.
+4. **Verificación de arranque**: comprueba los puertos antes de lanzar (si uno
+   está ocupado, dice qué proceso lo ocupa y el `kill` exacto para liberarlo) y
+   espera al health de cada servicio. Si alguno falla, extrae del log la causa
+   raíz (puerto en uso, `APPLICATION FAILED TO START`, error de npm...).
+5. **Navegador**: abre la web y los Swagger de los micros que arrancaron bien.
+
+```
+  ✓ catalog-ms listo        http://localhost:8080/api/v1/openapi/ui.html
+  ✓ user-ms listo           http://localhost:8081/swagger-ui/index.html
+  ✓ notification-ms listo   http://localhost:8082/swagger-ui/index.html
+  ✓ web listo               http://localhost:5174
+```
+
+> Requisitos: macOS (usa Terminal.app vía AppleScript — la primera ejecución
+> pide permiso de automatización), Docker arrancado, y los JDK Temurin 21 y 25
+> en `/Library/Java/JavaVirtualMachines/`.
+
+Para **parar un servicio**: Ctrl+C en su ventana. Para parar la infraestructura:
+`cd docker && docker compose down`.
+
+## Arranque alternativo: todo en contenedores
+
+Todo el entorno también puede ir containerizado desde el compose de [`docker/`](docker/docker-compose.yml):
+
+```bash
+cd docker
+
+# Día a día: solo infraestructura (los micros se lanzan desde el IDE/Maven)
+docker compose up -d
+
+# Infra + un micro concreto containerizado
+docker compose --profile catalog up -d
+docker compose --profile user up -d
+docker compose --profile notification up -d
+
+# Sistema completo (demos, pruebas e2e)
+docker compose --profile all up -d
+
+# Reset total (borra volúmenes; las BDs se re-inicializan)
+docker compose down -v
+```
+
+> **Requisito para los profiles de backends:** los Dockerfiles copian el JAR
+> desde `target/`, así que antes compila el micro correspondiente:
+> `mvn clean package -DskipTests`
+
+La infraestructura levanta **un solo PostgreSQL** con una base de datos lógica
+por micro (`userdb`, `notificationdb`, `catalogdb`) — *database per service*
+se mantiene a nivel lógico en local.
+
+### Credenciales (entorno local)
+
+Usuario único de BD para las tres bases lógicas — credenciales de desarrollo,
+no usar en cloud/producción:
+
+| Recurso | Usuario | Password |
+|---|---|---|
+| PostgreSQL (`userdb`, `catalogdb`, `notificationdb`) | `arqui_owner` | `arqui_password` |
+| pgAdmin (http://localhost:5050) | `admin@admin.com` | `admin` |
+
+Para conectar pgAdmin a PostgreSQL: nuevo servidor → Host `postgres` (o
+`localhost` si pgAdmin corre fuera de Docker), Port `5432`, Database `userdb`,
+Username/Password como arriba.
+
+### Usuarios de la aplicación (seed)
+
+Cargados por `data-postgres.sql` en `userdb` — para login en la web
+(http://localhost:5174) o en `POST /auth/login` (user-ms, puerto 8081):
+
+| Usuario | Contraseña | Rol |
+|---|---|---|
+| `admin@empresa.com` | `Admin1234!` | `ROLE_ADMIN` |
+| `user@empresa.com` | `User1234!` | `ROLE_USER` |
+
+Más detalle en [arqui-user-ms/docs/security_design.md](arqui-user-ms/docs/security_design.md).
+
+## Puertos y herramientas
+
+| Servicio | Puerto | Acceso |
+|---|---|---|
+| PostgreSQL 16 | 5432 | `arqui_owner` / `arqui_password` |
+| pgAdmin | 5050 | http://localhost:5050 — `admin@admin.com` / `admin` |
+| Redis (caché catalog) | 6379 | — |
+| Mailpit (SMTP dev) | 1025 / 8025 | UI: http://localhost:8025 |
+| catalog REST / gRPC | 8080 / 9090¹ | http://localhost:8080/api/v1/openapi/ui.html |
+| user | 8081 | http://localhost:8081/swagger-ui/index.html |
+| notification | 8082 | http://localhost:8082/swagger-ui/index.html |
+| web (Vite) | 5174 | http://localhost:5174 |
+
+¹ catalog sirve todo (API, actuator, swagger) bajo el context-path `/api/v1`.
+El gRPC usa el 9090 en nativo; containerizado se publica como 9091.
+
+El detalle completo de cada modo de ejecución, variables de entorno y
+comportamiento en el primer arranque está comentado en el propio
+[`docker/docker-compose.yml`](docker/docker-compose.yml).
+
+## Frontend (suelto, sin el resto)
+
+```bash
+cd arqui-web
+npm install
+npm run dev        # http://localhost:5174
+```
+
+Stack: React 19 · TanStack Router (file-based) · TanStack Query · shadcn/ui · Tailwind CSS v4 · Zustand · TypeScript · Vitest.

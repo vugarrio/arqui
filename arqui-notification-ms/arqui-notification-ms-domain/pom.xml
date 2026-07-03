@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.empresa.notification</groupId>
+        <artifactId>arqui-notification-ms</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-notification-ms-domain</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-notification-ms-domain</name>
+    <description>Dominio puro - sin dependencias de framework ni infraestructura</description>
+
+    <!--
+        RESTRICCION CRITICA: Este modulo NO debe tener dependencias de Spring,
+        Lombok ni ninguna libreria de infraestructura. Solo Java puro.
+        Lombok se excluye explicitamente sobreescribiendo la dependencia heredada
+        con scope provided para que no contamine el bytecode de dominio.
+    -->
+    <dependencies>
+        <!-- Excluir Lombok heredado del parent: el dominio es Java puro -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- UUID v7: librería Java pura, sin dependencias de framework -->
+        <dependency>
+            <groupId>com.github.f4b6a3</groupId>
+            <artifactId>uuid-creator</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <release>${maven.compiler.release}</release>
+                    <parameters>true</parameters>
+                    <!-- Sin annotation processors: dominio Java puro -->
+                    <annotationProcessorPaths/>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

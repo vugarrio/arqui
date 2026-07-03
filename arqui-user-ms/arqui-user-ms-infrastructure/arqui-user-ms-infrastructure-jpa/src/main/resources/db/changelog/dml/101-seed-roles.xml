@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- Sin context: los roles son datos de referencia necesarios en TODOS los entornos -->
+    <changeSet id="101-seed-roles" author="vugarrio" labels="data,dml">
+        <!-- Adopción: si los roles ya existen (BD de la era sql.init), no insertar -->
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM roles WHERE name IN ('ROLE_ADMIN', 'ROLE_USER')</sqlCheck>
+        </preConditions>
+
+        <comment>Roles base del sistema</comment>
+
+        <insert tableName="roles">
+            <column name="id" value="00000000-0000-0000-0000-000000000001"/>
+            <column name="name" value="ROLE_ADMIN"/>
+        </insert>
+        <insert tableName="roles">
+            <column name="id" value="00000000-0000-0000-0000-000000000002"/>
+            <column name="name" value="ROLE_USER"/>
+        </insert>
+
+        <rollback>
+            <delete tableName="roles">
+                <where>name IN ('ROLE_ADMIN', 'ROLE_USER')</where>
+            </delete>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

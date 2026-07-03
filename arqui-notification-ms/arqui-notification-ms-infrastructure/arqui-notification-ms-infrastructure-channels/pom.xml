@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.empresa.notification</groupId>
+        <artifactId>arqui-notification-ms-infrastructure</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-notification-ms-infrastructure-channels</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-notification-ms-infrastructure-channels</name>
+    <description>Adaptadores de canales de envio: Email (JavaMail), SMS (stub Twilio), Web (SSE)</description>
+
+    <dependencies>
+        <!-- Puertos de salida de canales (definidos en application) -->
+        <dependency>
+            <groupId>com.empresa.notification</groupId>
+            <artifactId>arqui-notification-ms-application</artifactId>
+        </dependency>
+
+        <!-- Spring Web (necesario para SseEmitter en WebSseNotificationOutAdapter) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- JavaMail para envio de emails -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

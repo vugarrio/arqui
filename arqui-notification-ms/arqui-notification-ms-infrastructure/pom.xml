@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.empresa.notification</groupId>
+        <artifactId>arqui-notification-ms</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-notification-ms-infrastructure</artifactId>
+    <packaging>pom</packaging>
+    <name>arqui-notification-ms-infrastructure</name>
+    <description>Módulo contenedor de adaptadores de infraestructura</description>
+
+    <modules>
+        <module>arqui-notification-ms-infrastructure-rest</module>
+        <module>arqui-notification-ms-infrastructure-channels</module>
+        <module>arqui-notification-ms-infrastructure-persistence</module>
+    </modules>
+
+</project>

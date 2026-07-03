@@ -1,0 +1,24 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "arqui-web-public",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd arqui-web/apps/web && npx vite --port 5173"
+      ],
+      "port": 5173,
+      "autoPort": false
+    },
+    {
+      "name": "arqui-cms",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd arqui-web && npm run dev:cms"
+      ],
+      "port": 5175
+    }
+  ]
+}

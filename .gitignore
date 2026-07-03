@@ -1,0 +1,61 @@
+HELP.md
+**/target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+**/.apt_generated
+**/.classpath
+**/.factorypath
+**/.project
+**/.settings
+**/.springBeans
+**/.sts4-cache
+
+### IntelliJ IDEA ###
+**/.idea
+**/*.iws
+**/*.iml
+**/*.ipr
+
+### NetBeans ###
+**/nbproject/private/
+**/nbbuild/
+**/dist/
+**/nbdist/
+**/.nb-gradle/
+**/build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+**/.vscode/
+
+**/databasechangelog.csv
+
+### Node ###
+**/node_modules/
+
+### Entorno local ###
+**/.env
+**/.env.local
+!**/.env.example
+
+### macOS ###
+**/.DS_Store
+
+### Logs de build ###
+**/*.log
+
+### Caché de herramientas locales ###
+/.dev-suite-analytics/
+/.kb-cache/
+/.logs/
+
+### Backups y notas personales sueltas (no son fuente del proyecto) ###
+/_otros_/
+/__estado_final_.txt
+
+### arqui-web tiene su propio repo git independiente (no anidar) ###
+/arqui-web/

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>com.empresa.user</groupId>
+        <artifactId>arqui-user-ms</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>arqui-user-ms-application</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-user-ms-application</name>
+
+    <dependencies>
+        <!-- ÚNICA DEPENDENCIA: El modelo de dominio puro -->
+        <dependency>
+            <groupId>com.empresa.user</groupId>
+            <artifactId>arqui-user-ms-domain</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- SLF4J API — fachada de logging sin implementación. La implementación
+             (logback) la provee el módulo boot en runtime. -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

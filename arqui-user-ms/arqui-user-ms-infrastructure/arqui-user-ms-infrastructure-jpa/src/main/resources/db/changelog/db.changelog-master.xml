@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- DDL: estructura del esquema -->
+    <include file="db/changelog/ddl/001-create-users-roles-tables.xml"/>
+
+    <!-- DML: datos -->
+    <include file="db/changelog/dml/101-seed-roles.xml"/>
+    <include file="db/changelog/dml/102-seed-base-users.xml"/>
+    <include file="db/changelog/dml/103-seed-mock-users.xml"/>
+
+</databaseChangeLog>

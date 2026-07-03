@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.empresa.notification</groupId>
+        <artifactId>arqui-notification-ms</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-notification-ms-application</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-notification-ms-application</name>
+    <description>Casos de uso y puertos (ports) - orquesta el dominio sin conocer la infraestructura</description>
+
+    <dependencies>
+        <!-- Dominio: unica dependencia estructural -->
+        <dependency>
+            <groupId>com.empresa.notification</groupId>
+            <artifactId>arqui-notification-ms-domain</artifactId>
+        </dependency>
+
+        <!--
+            Spring Context: solo para @Service, @Component.
+            No se usa Spring Data ni ninguna dependencia de infraestructura.
+        -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+        </dependency>
+
+        <!--
+            SLF4J API: necesaria para @Slf4j de Lombok en las implementaciones.
+            spring-context no la trae transitivamente; spring-boot-starter-logging
+            si, pero no queremos ese starter en application.
+        -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
+
+        <!--
+            spring-webmvc: necesario SOLO para compilar SseEmitterRegistryPort,
+            que referencia SseEmitter (clase de Spring MVC).
+            Scope provided: el runtime lo aporta spring-boot-starter-web
+            declarado en los modulos infra-input-rest e infra-output-channels.
+
+            Trade-off aceptado: introducir SseEmitter en application acopla
+            el modulo a Spring MVC. La alternativa (puerto con tipo generico
+            y conversion en los adaptadores) aumenta la complejidad sin
+            beneficio practico ya que SSE es un concepto HTTP por definicion.
+        -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

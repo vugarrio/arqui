@@ -1,0 +1,9 @@
+# Configuración de producción
+# En producción se deshabilitan los endpoints de documentación API por seguridad
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+

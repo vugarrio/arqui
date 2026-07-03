@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- context="local": usuarios de prueba que NUNCA deben llegar a cloud/pro -->
+    <changeSet id="102-seed-base-users" author="vugarrio" labels="data,dml" context="local">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM users WHERE email IN ('admin@empresa.com', 'user@empresa.com')</sqlCheck>
+        </preConditions>
+
+        <comment>Usuarios de desarrollo: admin@empresa.com (Admin1234!) y user@empresa.com (User1234!)</comment>
+
+        <insert tableName="users">
+            <column name="id" value="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"/>
+            <column name="first_name" value="Admin"/>
+            <column name="last_name" value="Sistema"/>
+            <column name="email" value="admin@empresa.com"/>
+            <column name="address_street" value="Calle Ficticia 1"/>
+            <column name="address_city" value="Madrid"/>
+            <column name="address_zip_code" value="28001"/>
+            <column name="address_country" value="España"/>
+            <column name="password_hash" value="$2a$10$NrGnNs3PBKcGFuKsXt6OAu4vOmbxou8cI7HVmwHNjbRIZVC0kf0ZC"/>
+            <column name="status" value="ACTIVE"/>
+        </insert>
+        <insert tableName="users">
+            <column name="id" value="bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"/>
+            <column name="first_name" value="Usuario"/>
+            <column name="last_name" value="Prueba"/>
+            <column name="email" value="user@empresa.com"/>
+            <column name="address_street" value="Calle Mayor 10"/>
+            <column name="address_city" value="Barcelona"/>
+            <column name="address_zip_code" value="08001"/>
+            <column name="address_country" value="España"/>
+            <column name="password_hash" value="$2a$10$lnXoCU4nXtJOehA/IMTueO.3yzXsHgls20H3tM34RjUXeIQm2X78a"/>
+            <column name="status" value="ACTIVE"/>
+        </insert>
+
+        <insert tableName="user_roles">
+            <column name="user_id" value="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"/>
+            <column name="role_id" value="00000000-0000-0000-0000-000000000001"/>
+        </insert>
+        <insert tableName="user_roles">
+            <column name="user_id" value="bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"/>
+            <column name="role_id" value="00000000-0000-0000-0000-000000000002"/>
+        </insert>
+
+        <rollback>
+            <delete tableName="user_roles">
+                <where>user_id IN ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')</where>
+            </delete>
+            <delete tableName="users">
+                <where>email IN ('admin@empresa.com', 'user@empresa.com')</where>
+            </delete>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

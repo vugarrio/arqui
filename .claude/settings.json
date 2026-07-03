@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -c ' *)",
+      "Bash(python3 -c \"import json,sys; print\\('health global:', json.load\\(sys.stdin\\)['status']\\)\")",
+      "Bash(python3)",
+      "Bash(curl -s \"http://localhost:8080/api/v1/provincias?page=0&size=2\")",
+      "Bash(curl -s \"http://localhost:8080/api/v1/comunidades/01/provincias\" -o /dev/null -w \"comunidades/{id}/provincias → %{http_code}\\\\n\")",
+      "Bash(curl -s \"http://localhost:8080/api/v1/localidades?provinciaId=28&size=2\")",
+      "Bash(python3 -c \"import json; json.load\\(open\\('docs/postman/ARQUI.postman_collection.json'\\)\\); json.load\\(open\\('docs/postman/arqui-local.postman_environment.json'\\)\\); print\\('JSON válidos ✓'\\)\")",
+      "Bash(grep -E \"\\\\.java$|pom\\\\.xml$\")",
+      "Bash(grep -E \"\\\\.java$|pom\\\\.xml$|\\\\.ya?ml$\")",
+      "WebFetch(domain:github.com)",
+      "Bash(rm -rf /tmp/claude-dev-suite && echo \"Temporal eliminado\")",
+      "Bash(find /Users/vugarrio_mnst/Trabajo/Tente/Test/2025-arquitectura-test/02-ia/workspace_arqui_ia/arqui-user-ms -name *.yaml -not -path */target/*)",
+      "Bash(find /Users/vugarrio_mnst/Trabajo/Tente/Test/2025-arquitectura-test/02-ia/workspace_arqui_ia/arqui-user-ms -name *.java -not -path */target/*)",
+      "Bash(find /Users/vugarrio_mnst/Trabajo/Tente/Test/2025-arquitectura-test/02-ia/workspace_arqui_ia/arqui-user-ms -path */generated-sources/* -name *.java)",
+      "Bash(git ls-remote *)",
+      "Bash(git clone *)",
+      "Bash(cat /private/tmp/claude-501/-Users-vugarrio-mnst-Trabajo-Tente-Test-2025-arquitectura-test-02-ia-workspace-arqui-ia/5ba6b585-0f92-4120-88b2-e13854307087/scratchpad/shadcn-admin/src/styles/index.css)",
+      "Bash(cat /private/tmp/claude-501/-Users-vugarrio-mnst-Trabajo-Tente-Test-2025-arquitectura-test-02-ia-workspace-arqui-ia/5ba6b585-0f92-4120-88b2-e13854307087/scratchpad/shadcn-admin/src/styles/theme.css)",
+      "Bash(ls /private/tmp/claude-501/-Users-vugarrio-mnst-Trabajo-Tente-Test-2025-arquitectura-test-02-ia-workspace-arqui-ia/5ba6b585-0f92-4120-88b2-e13854307087/scratchpad/shadcn-admin/src/components/ui/)"
+    ],
+    "additionalDirectories": [
+      "/private/tmp/claude-dev-suite"
+    ]
+  }
+}

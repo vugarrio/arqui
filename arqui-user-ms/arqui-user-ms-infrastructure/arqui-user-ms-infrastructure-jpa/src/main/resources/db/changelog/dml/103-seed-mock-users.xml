@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- context="local": 50 usuarios mock para desarrollo del frontend.
+         Volumen grande → sqlFile en lugar de inserts estructurados.
+         El SQL usa ON CONFLICT (idempotente), por eso no necesita preConditions. -->
+    <changeSet id="103-seed-mock-users" author="vugarrio" labels="data,dml" context="local">
+        <comment>50 usuarios mock (Mok*) con ROLE_USER, password User1234!</comment>
+
+        <sqlFile path="db/changelog/data/mock-users.sql"
+                 dbms="postgresql"
+                 encoding="UTF-8"
+                 splitStatements="true"
+                 stripComments="false"/>
+
+        <rollback>
+            <sql>
+                DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE first_name LIKE 'Mok%');
+                DELETE FROM users WHERE first_name LIKE 'Mok%';
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

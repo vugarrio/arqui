@@ -1,0 +1,18 @@
+package com.empresa.notification.domain.event;
+
+import com.empresa.notification.domain.model.NotificationId;
+
+import java.time.Instant;
+
+/**
+ * Evento de dominio que se produce cuando un usuario lee una notificacion WEB via SSE.
+ */
+public record NotificationReadEvent(
+        NotificationId id,
+        Instant readAt,
+        Instant occurredAt) {
+
+    public NotificationReadEvent(NotificationId id, Instant readAt) {
+        this(id, readAt, Instant.now());
+    }
+}

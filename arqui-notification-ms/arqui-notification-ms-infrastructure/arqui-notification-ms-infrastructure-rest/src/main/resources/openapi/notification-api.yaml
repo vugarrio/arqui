@@ -1,0 +1,340 @@
+openapi: "3.1.0"
+
+info:
+  title: Notification Service API
+  description: |
+    API REST del microservicio de notificaciones.
+    Permite enviar, consultar y gestionar notificaciones multicanal (Email, SMS, Web SSE).
+  version: "1.0.0"
+  contact:
+    name: Equipo de Arquitectura
+    email: arquitectura@example.com
+
+servers:
+  - url: http://localhost:8082/api/v1
+    description: Entorno local de desarrollo
+
+tags:
+  - name: notifications
+    description: Operaciones sobre notificaciones
+
+paths:
+  /notifications:
+    post:
+      tags: [notifications]
+      operationId: sendNotification
+      summary: Envia una notificacion individual
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendNotificationRequest'
+      responses:
+        '201':
+          description: Notificacion creada y procesada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+        '400':
+          description: Solicitud invalida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Error interno del servidor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      tags: [notifications]
+      operationId: listNotifications
+      summary: Lista notificaciones paginadas con filtros opcionales
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: channel
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [EMAIL, SMS, WEB]
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [PENDING, SENT, FAILED, READ]
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Pagina de notificaciones
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPageResponse'
+        '400':
+          description: Parametros invalidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /notifications/bulk:
+    post:
+      tags: [notifications]
+      operationId: sendBulkNotifications
+      summary: Envia multiples notificaciones en bloque
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkNotificationRequest'
+      responses:
+        '201':
+          description: Resultado del envio masivo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkNotificationResponse'
+        '400':
+          description: Solicitud invalida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /notifications/stream:
+    get:
+      tags: [notifications]
+      operationId: streamNotifications
+      summary: Suscripcion a notificaciones en tiempo real via Server-Sent Events
+      description: |
+        Endpoint SSE que entrega notificaciones Web en tiempo real al usuario
+        identificado por el header X-User-Id. La conexion se mantiene abierta
+        hasta que el cliente la cierra o se produce un timeout.
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          description: Identificador del usuario que se suscribe al stream
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Stream de eventos SSE
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  /notifications/{id}:
+    get:
+      tags: [notifications]
+      operationId: getNotification
+      summary: Obtiene una notificacion por su identificador
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Notificacion encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+        '404':
+          description: Notificacion no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /notifications/{id}/read:
+    patch:
+      tags: [notifications]
+      operationId: markNotificationAsRead
+      summary: Marca una notificacion WEB como leida
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Notificacion marcada como leida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+        '404':
+          description: Notificacion no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Estado de la notificacion no permite esta operacion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+
+    SendNotificationRequest:
+      type: object
+      required: [userId, channel, priority, body, recipientContact]
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: Identificador del usuario destinatario
+        channel:
+          type: string
+          enum: [EMAIL, SMS, WEB]
+          description: Canal de envio
+        priority:
+          type: string
+          enum: [CRITICAL, HIGH, NORMAL, LOW]
+          description: Prioridad de la notificacion
+        subject:
+          type: string
+          maxLength: 255
+          description: Asunto (requerido para EMAIL, opcional para otros canales)
+        body:
+          type: string
+          maxLength: 10000
+          description: Cuerpo del mensaje
+        recipientContact:
+          type: string
+          maxLength: 320
+          description: Contacto del destinatario (email, telefono o userId segun canal)
+
+    NotificationResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        channel:
+          type: string
+          enum: [EMAIL, SMS, WEB]
+        status:
+          type: string
+          enum: [PENDING, SENT, FAILED, READ]
+        priority:
+          type: string
+          enum: [CRITICAL, HIGH, NORMAL, LOW]
+        subject:
+          type: string
+          nullable: true
+        body:
+          type: string
+        recipientContact:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          format: date-time
+          nullable: true
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    BulkNotificationRequest:
+      type: object
+      required: [notifications]
+      properties:
+        notifications:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/SendNotificationRequest'
+
+    BulkNotificationResponse:
+      type: object
+      properties:
+        sent:
+          type: integer
+          description: Numero de notificaciones enviadas con exito
+        failed:
+          type: integer
+          description: Numero de notificaciones que fallaron
+        notifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationResponse'
+
+    NotificationPageResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationResponse'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Codigo de error interno
+        message:
+          type: string
+          description: Descripcion legible del error
+        details:
+          type: array
+          items:
+            type: string
+          description: Detalles adicionales (errores de validacion, etc.)
+        traceId:
+          type: string
+          description: Identificador de traza para correlacion de logs

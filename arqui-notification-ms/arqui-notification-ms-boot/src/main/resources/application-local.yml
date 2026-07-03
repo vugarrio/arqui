@@ -1,0 +1,68 @@
+# Configuracion de desarrollo local
+# Sobreescribe los valores de application.yml para entorno dev
+# NO commitar credenciales reales en este fichero
+
+server:
+  servlet:
+    context-path: ""
+
+spring:
+  datasource:
+    # connectTimeout=3: TCP timeout (segundos) al intentar conectar con el servidor
+    # socketTimeout=5: tiempo máximo (segundos) esperando respuesta una vez conectado
+    url: jdbc:postgresql://localhost:5432/notificationdb?connectTimeout=3&socketTimeout=5
+    username: arqui_owner
+    password: arqui_password
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 3000        # ms máx para obtener conexión del pool
+      initialization-fail-timeout: 3000  # ms máx en arranque; -1 = no bloquear startup
+
+  # SMTP local: Mailpit (docker-compose). UI: http://localhost:8025
+  # Mailpit captura todo el correo saliente sin auth ni TLS.
+  mail:
+    host: localhost
+    port: 1025
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+          timeout: 5000
+          connectiontimeout: 5000
+          writetimeout: 5000
+
+  # Alternativa cloud (Mailtrap sandbox). Descomenta para usarla en vez de Mailpit.
+  # OJO: credenciales de prueba expuestas en repo — rota o muevelas a variables de entorno.
+  # mail:
+  #   host: sandbox.smtp.mailtrap.io
+  #   port: 2525
+  #   username: ***REMOVED***
+  #   password: ***REMOVED***
+  #   properties:
+  #     mail:
+  #       smtp:
+  #         auth: true
+  #         starttls:
+  #           enable: true
+  #         timeout: 5000
+  #         connectiontimeout: 5000
+  #         writetimeout: 5000
+
+  liquibase:
+    enabled: false
+
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema.sql
+
+logging:
+  level:
+    com.empresa.notification: DEBUG
+    org.springframework.data.jdbc: DEBUG
+    org.springframework.jdbc.core: DEBUG
+    org.springframework.jdbc.core.StatementCreatorUtils: OFF
+    liquibase: DEBUG
