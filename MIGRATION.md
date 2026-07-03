@@ -44,3 +44,23 @@ Luego adaptar: reemplazar mock data por llamadas reales a los microservicios Jav
 | arqui-catalog-ms | :8080 | Catálogo (países, provincias...) |
 | arqui-user-ms | :8081 | Usuarios, roles, JWT |
 | arqui-notification-ms | :8082 | Email, SMS, SSE |
+
+---
+
+## Reestructuración a monorepo (2026-07-03)
+
+La SPA única se separó en **npm workspaces** para cumplir el objetivo de dos módulos
+independientes con templates y estilos propios:
+
+- `apps/web` — web pública (:5174, tema índigo propio)
+- `apps/cms` — CMS de administración (:5175, tema slate propio, guard token + ROLE_ADMIN)
+- `packages/shared` — `@arqui/shared`: axios + interceptores, authStore, types, schemas Zod
+
+Arreglos incluidos en la reestructuración:
+- Guard del CMS ahora valida `ROLE_ADMIN` (leído del claim `roles` del JWT), no solo el token
+- Eliminadas ~28 clases `*-[hsl(var(--x))]` inválidas (el tema es oklch) → tokens Tailwind (`text-muted-foreground`)
+- Borrado código muerto: `src/index.css` (tema HSL antiguo), `lib/cookies.ts`, `config/fonts.ts`
+- Vitest configurado por app (jsdom + setupFiles); `handle-server-error` conectado al QueryCache del CMS
+- `AuthDebugPanel` solo se renderiza en desarrollo (`import.meta.env.DEV`)
+- Nomenclatura unificada a kebab-case en ficheros de componentes
+- Eliminadas dependencias sin uso: date-fns, msw, postcss, @radix-ui/react-switch
