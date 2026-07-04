@@ -44,10 +44,15 @@ springdoc:
   api-docs:
     path: /v3/api-docs
 
-# JWT Configuration
-# WARNING: Override jwt.secret with an environment variable in production!
-# The secret must be at least 32 characters for HMAC-SHA256.
+# JWT — firma asimétrica RS256. user-ms firma con la clave privada y publica la
+# pública en GET /.well-known/jwks.json; el resto de micros validan como resource
+# servers (jwk-set-uri) sin poder emitir tokens.
+# Sin PEMs configurados se autogenera un par al arrancar (solo local: los tokens
+# caducan al reiniciar). En cloud inyectar ambas variables:
+#   JWT_PRIVATE_KEY_PEM (PKCS#8) · JWT_PUBLIC_KEY_PEM (X.509/SPKI)
 jwt:
-  secret: ${JWT_SECRET:arqui-user-ms-secret-key-dev-32-chars!!}
+  rsa:
+    private-key-pem: ${JWT_PRIVATE_KEY_PEM:}
+    public-key-pem: ${JWT_PUBLIC_KEY_PEM:}
   expiration-ms: 900000            # 15 minutos (access token)
   refresh-expiration-ms: 86400000  # 1 día      (refresh token)

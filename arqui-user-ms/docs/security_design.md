@@ -240,7 +240,12 @@ Devuelve el perfil del usuario autenticado. El backend extrae el UUID del `sub` 
 
 - **Librería**: JJWT 0.12.6
 - **Clase**: `JwtTokenAdapter` (Infraestructura) — implementa el port `TokenGenerator`
-- **Clave**: `jwt.secret` en `application.yml` (mínimo 32 caracteres para HMAC-SHA256)
+- **Firma**: **RS256 (asimétrica)**. La clave privada solo la tiene user-ms; la pública se
+  publica en `GET /.well-known/jwks.json` para que el resto de micros validen tokens como
+  resource servers (`jwk-set-uri`) **sin poder emitirlos**.
+- **Claves**: `RsaKeyProvider` — PEMs por variables `JWT_PRIVATE_KEY_PEM` (PKCS#8) y
+  `JWT_PUBLIC_KEY_PEM` (X.509/SPKI); si faltan (local/test) autogenera un par al arrancar
+  (los tokens caducan al reiniciar).
 - **Expiración**: `jwt.expiration-ms` = 900.000 ms (15 min)
 
 ### B. Refresh Token (JWT de larga duración)
@@ -248,9 +253,16 @@ Devuelve el perfil del usuario autenticado. El backend extrae el UUID del `sub` 
 - **Clase**: `RefreshTokenService` (Infraestructura) — no expone port al dominio (es un artefacto técnico)
 - **Expiración**: `jwt.refresh-expiration-ms` = 86.400.000 ms (1 día)
 - **Identificación**: claim `"type": "refresh"` — el backend lo valida y rechaza si falta
-- **Firma**: misma clave secreta que el access token
+- **Firma**: misma clave privada RSA que el access token
 
-### C. Gestión de Roles (RBAC)
+### C. Endpoint JWKS (federación de validación)
+
+- **Clase**: `JwksController` — `GET /.well-known/jwks.json` (público, formato RFC 7517)
+- Endpoint técnico de infraestructura (como actuator): fuera del contrato OpenAPI de negocio.
+- Consumidores: catalog-ms y notification-ms (y futuros product-ms/order-ms) vía
+  `spring.security.oauth2.resourceserver.jwt.jwk-set-uri: http://localhost:8081/.well-known/jwks.json`
+
+### D. Gestión de Roles (RBAC)
 
 - **Roles**: `ROLE_USER`, `ROLE_ADMIN`
 - **Relación**: muchos a muchos entre Usuario y Rol
@@ -259,6 +271,7 @@ Devuelve el perfil del usuario autenticado. El backend extrae el UUID del `sub` 
   - `POST /auth/register` ← registro público con auto-login
   - `POST /auth/refresh`
   - `POST /users` ← creación administrativa (admin)
+  - `GET /.well-known/jwks.json` ← clave pública para los demás micros
   - `/actuator/**`
 - **Endpoints protegidos**: todo lo demás requiere access token válido
 

@@ -38,14 +38,15 @@ BDs (database-per-service lógico, 3 BDs en un Postgres local):
 
 gRPC solo lo expone catalog-ms (:9090). Ningún módulo del monorepo lo consume todavía.
 
-## Comunicación asíncrona (eventos) — DISEÑADA, NO IMPLEMENTADA
+## Comunicación asíncrona (eventos) — BROKER ACTIVO, SIN PRODUCTORES/CONSUMIDORES
 
-- Los eventos de dominio existen **in-process** (p. ej. `NotificationSentEvent`; ver el paquete
-  `domain/event` del dominio de notification-ms).
-- **No hay broker activo**: Kafka está comentado en [docker/docker-compose.yml](../docker/docker-compose.yml)
-  y ningún micro tiene producer/consumer.
-- Si una tarea pide "publicar a Kafka", implica primero levantar el broker y añadir la
-  infraestructura de mensajería: no existe nada a lo que enchufarse.
+- **Kafka está levantado** en [docker/docker-compose.yml](../docker/docker-compose.yml)
+  (KRaft, un broker): `localhost:9092` desde el host, `kafka:29092` entre contenedores.
+  UI de inspección: kafka-ui en `http://localhost:8090`.
+- **Ningún micro tiene todavía producer/consumer**: los eventos de dominio existen solo
+  **in-process** (p. ej. `NotificationSentEvent` en el dominio de notification-ms).
+- Los primeros topics reales llegarán con la tienda (order-ms/product-ms, ver sección de
+  arquitectura objetivo); hasta entonces el broker está vacío.
 
 ## Persistencia
 
@@ -57,11 +58,14 @@ gRPC solo lo expone catalog-ms (:9090). Ningún módulo del monorepo lo consume 
 
 ## Autenticación (estado real)
 
-- user-ms **emite y valida** JWT (roles en claim `roles`, detalle en
-  [arqui-user-ms/docs/security_design.md](../arqui-user-ms/docs/security_design.md)).
-- catalog-ms y notification-ms **no validan JWT hoy** (sin resource server configurado).
-  Es un gap conocido, no una decisión: no documentes sus endpoints como protegidos.
-  **Para la tienda este gap pasa a bloqueante** (ver fase 0 más abajo).
+- user-ms **emite** JWT firmados con **RS256** (clave privada solo en user-ms) y publica la
+  clave pública en `GET /.well-known/jwks.json`. Roles en claim `roles`; detalle en
+  [arqui-user-ms/docs/security_design.md](../arqui-user-ms/docs/security_design.md).
+- catalog-ms y notification-ms son **resource servers**: validan los tokens contra ese JWKS
+  (`spring.security.oauth2.resourceserver.jwt.jwk-set-uri`, fetch lazy + caché — arrancan
+  aunque user-ms esté caído). Todos sus endpoints exigen token salvo actuator y swagger.
+- Ningún micro salvo user-ms puede emitir tokens: es la razón de RS256 frente a un
+  secreto HMAC compartido.
 
 ## Ampliación tienda — arquitectura objetivo (DISEÑADA, NO IMPLEMENTADA)
 
@@ -132,7 +136,7 @@ según el resultado del pago — todo local a order-ms; solo la notificación vi
 
 | Fase | Entrega | Criterio de hecho |
 |---|---|---|
-| 0 | Kafka en compose + resource server JWT en **todos** los micros | evento de prueba fluye; endpoint sin token → 401 |
+| 0 ✅ | Kafka en compose + resource server JWT en **todos** los micros | **Completada 2026-07**: evento de prueba fluyó; 401 sin token / 200 con token verificados en catalog y notification |
 | 1 | product-ms + gestión de productos en CMS | alta de producto desde CMS visible en web |
 | 2 | order-ms: carrito, checkout, pago mock, outbox | una compra completa (aunque fea) funciona |
 | 3 | notification consume `OrderPaid`; frontend de checkout pulido; entrega digital | email real (mailpit) tras comprar |

@@ -7,6 +7,13 @@ server:
     context-path: ""
 
 spring:
+  # Resource server: JWKS de user-ms (fetch lazy + caché)
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${JWT_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+
   datasource:
     # connectTimeout=3: TCP timeout (segundos) al intentar conectar con el servidor
     # socketTimeout=5: tiempo máximo (segundos) esperando respuesta una vez conectado

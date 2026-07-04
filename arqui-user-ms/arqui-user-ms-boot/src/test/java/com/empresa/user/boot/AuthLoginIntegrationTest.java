@@ -10,19 +10,20 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
+import java.math.BigInteger;
+import java.security.KeyFactory;
+import java.security.interfaces.RSAPublicKey;
+import java.security.spec.RSAPublicKeySpec;
+import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -57,9 +58,6 @@ class AuthLoginIntegrationTest {
 
     @Autowired
     private PasswordEncoderPort passwordEncoderPort;
-
-    @Value("${jwt.secret}")
-    private String jwtSecret;
 
     @BeforeEach
     void setUp() {
@@ -100,8 +98,9 @@ class AuthLoginIntegrationTest {
         JsonNode json = objectMapper.readTree(responseBody);
         String token = json.get("token").asText();
 
+        // Verifica el token igual que lo hará cualquier otro micro: contra el JWKS publicado
         Claims claims = Jwts.parser()
-                .verifyWith(signingKey())
+                .verifyWith(fetchPublicKeyFromJwks())
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
@@ -124,8 +123,21 @@ class AuthLoginIntegrationTest {
                 .andExpect(jsonPath("$.roles[0]").value("ROLE_ADMIN"));
     }
 
-    private SecretKey signingKey() {
-        return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+    private RSAPublicKey fetchPublicKeyFromJwks() throws Exception {
+        String jwksBody = mockMvc.perform(get("/.well-known/jwks.json"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        JsonNode jwk = objectMapper.readTree(jwksBody).get("keys").get(0);
+        assertThat(jwk.get("kty").asText()).isEqualTo("RSA");
+        assertThat(jwk.get("alg").asText()).isEqualTo("RS256");
+
+        BigInteger modulus = new BigInteger(1, Base64.getUrlDecoder().decode(jwk.get("n").asText()));
+        BigInteger exponent = new BigInteger(1, Base64.getUrlDecoder().decode(jwk.get("e").asText()));
+        return (RSAPublicKey) KeyFactory.getInstance("RSA")
+                .generatePublic(new RSAPublicKeySpec(modulus, exponent));
     }
 
     private record LoginBody(String email, String password) {}

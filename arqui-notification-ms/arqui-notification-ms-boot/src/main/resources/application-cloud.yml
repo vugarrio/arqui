@@ -1,0 +1,40 @@
+# Configuración cloud: TODO por variables de entorno, sin valores hardcodeados.
+# Sin BD_URL/BD_USER/BD_PD el arranque falla rápido — mejor que arrancar contra
+# un localhost que no existe. Ver docs/conventions.md#perfiles-de-configuración.
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${JWT_JWKS_URI}
+
+  datasource:
+    url: ${BD_URL}
+    username: ${BD_USER}
+    password: ${BD_PD}
+
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT}
+    username: ${MAIL_USER:}
+    password: ${MAIL_PD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:false}
+
+# En cloud se deshabilita la documentación API por seguridad
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true

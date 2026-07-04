@@ -10,6 +10,8 @@
 #   - redis     → localhost:6379 (caché de catalog)
 #   - mailpit   → SMTP localhost:1025 · UI http://localhost:8025
 #                 (captura los emails que envía notification)
+#   - kafka     → localhost:9092 (KRaft, un broker; interno kafka:29092)
+#   - kafka-ui  → http://localhost:8090
 # Los backends NO arrancan: en el día a día se lanzan desde el IDE/Maven
 # contra esta infra (todas las configs 'local' ya apuntan a localhost).
 #
@@ -33,6 +35,7 @@
 #
 # ── PUERTOS PUBLICADOS ──────────────────────────────────────────
 #   5432 postgres · 5050 pgadmin · 6379 redis · 1025/8025 mailpit
+#   9092 kafka · 8090 kafka-ui
 #   8080 catalog REST · 9091 catalog gRPC · 8081 user · 8082 notification
 #
 # Usuario único de BD: arqui_owner (local dev). La separación por
@@ -129,6 +132,7 @@ services:
       GRPC_SERVER_PORT: "9090"
       VIRTUAL_THREADS_ENABLED: "true"
       JACKSON_BLACKBIRD_ENABLED: "true"
+      JWT_JWKS_URI: http://user-backend:8081/.well-known/jwks.json
     depends_on:
       postgres:
         condition: service_healthy
@@ -171,14 +175,15 @@ services:
     ports:
       - "8082:8082"
     environment:
-      # Profile 'default': lee BD_URL/BD_USER/BD_PD y MAIL_* del entorno
-      # y ejecuta Liquibase (changelog-dev) al arrancar.
-      SPRING_PROFILES_ACTIVE: default
+      # Profile 'cloud': TODO por variables de entorno (BD_URL/BD_USER/BD_PD,
+      # MAIL_*) y ejecuta Liquibase (changelog-dev) al arrancar.
+      SPRING_PROFILES_ACTIVE: cloud
       BD_URL: jdbc:postgresql://postgres:5432/notificationdb
       BD_USER: arqui_owner
       BD_PD: arqui_password
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
+      JWT_JWKS_URI: http://user-backend:8081/.well-known/jwks.json
     depends_on:
       postgres:
         condition: service_healthy
@@ -188,22 +193,51 @@ services:
       - arqui-network
 
   # ── MENSAJERÍA ────────────────────────────────────────────────
-  # Descomentar cuando se implemente comunicación asíncrona entre servicios.
-  # (Recordar añadir `networks: [arqui-network]` a cada servicio.)
-  #
-  # kafka:
-  #   image: confluentinc/cp-kafka:7.5.0
-  #   container_name: arqui_kafka
-  #   ports:
-  #     - "9092:9092"
-  #   ...
-  #
-  # kafka-ui:
-  #   image: provectuslabs/kafka-ui:latest
-  #   container_name: arqui_kafka_ui
-  #   ports:
-  #     - "8090:8080"   # http://localhost:8090
-  #   ...
+  # Kafka en modo KRaft (sin Zookeeper), un solo broker para local.
+  # Dos listeners: los micros en el host usan localhost:9092; los
+  # contenedores del compose usan kafka:29092.
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: arqui_kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: INTERNAL://:29092,CONTROLLER://:9093,EXTERNAL://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # Solo en local: los topics reales se crearán declarados por los micros
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: [ "CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1" ]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    networks:
+      - arqui-network
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: arqui_kafka_ui
+    ports:
+      - "8090:8080"     # http://localhost:8090
+    environment:
+      KAFKA_CLUSTERS_0_NAME: arqui-local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - arqui-network
 
   # ── OBSERVABILIDAD ────────────────────────────────────────────
   # Descomentar cuando se configure Micrometer + OpenTelemetry.
@@ -226,6 +260,7 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  kafka_data:
 
 networks:
   arqui-network:
