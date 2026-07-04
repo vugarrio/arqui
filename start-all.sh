@@ -9,9 +9,9 @@
 # si no está levantada, este script la arranca automáticamente.
 #
 # Servicios:
-#   catalog-ms       :8080  (Java 25, gRPC :9090)
 #   user-ms          :8081  (Java 21)
 #   notification-ms  :8082  (Java 25)
+#   catalog-ms       :8083  (Java 25, gRPC :9090)
 #   web (Vite)       :5174
 #   cms (Vite)       :5175
 #
@@ -123,14 +123,14 @@ launch() {
 info ""
 info "Abriendo una ventana de Terminal por servicio..."
 
-launch "catalog-ms" 8080 \
-  "cd '$WORKSPACE_DIR/arqui-catalog-ms/catalog-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
-
 launch "user-ms" 8081 \
   "cd '$WORKSPACE_DIR/arqui-user-ms/arqui-user-ms-boot' && JAVA_HOME='$JAVA21' mvn spring-boot:run"
 
 launch "notification-ms" 8082 \
   "cd '$WORKSPACE_DIR/arqui-notification-ms/arqui-notification-ms-boot' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+
+launch "catalog-ms" 8083 \
+  "cd '$WORKSPACE_DIR/arqui-catalog-ms/catalog-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
 
 # --strictPort: si el 5174 está ocupado Vite falla con error claro
 # en lugar de saltar a otro puerto en silencio
@@ -195,13 +195,14 @@ check_service() {
   fi
 }
 
-# catalog sirve TODO bajo el context-path /api/v1 (también actuator y swagger)
-check_service "catalog-ms"      "http://localhost:8080/api/v1/actuator/health" 150 \
-  "http://localhost:8080/api/v1/openapi/ui.html"
+
 check_service "user-ms"         "http://localhost:8081/actuator/health" 120 \
   "http://localhost:8081/swagger-ui/index.html"
 check_service "notification-ms" "http://localhost:8082/actuator/health" 120 \
   "http://localhost:8082/swagger-ui/index.html"
+# catalog sirve TODO bajo el context-path /api/v1 (también actuator y swagger)
+check_service "catalog-ms"      "http://localhost:8083/api/v1/actuator/health" 150 \
+  "http://localhost:8083/api/v1/openapi/ui.html"
 check_service "web"             "http://localhost:5174/" 60 \
   "http://localhost:5174"
 check_service "cms"             "http://localhost:5175/" 60 \
