@@ -63,7 +63,9 @@ Cada micro estructura su configuración en tres capas de Spring profiles:
 ## Otras convenciones transversales
 
 - **Virtual Threads activados en los 3 micros** (`spring.threads.virtual.enabled: true`):
-  servicios I/O-bound con modelo imperativo, sin WebFlux.
+  servicios I/O-bound con modelo imperativo, sin WebFlux. **Excepción documentada**: el
+  gateway (diseñado, fase 1) usa Spring Cloud Gateway clásico (reactivo) — decisión y
+  porqué en [architecture.md](architecture.md#reparto-de-responsabilidades).
 - **Liquibase** en los 3 micros para migraciones → política y comandos en [liquibase.md](liquibase.md).
 - **Database-per-service**: ver [architecture.md](architecture.md#persistencia).
 - **Lombok**: catalog-ms lo usa (`lombok.config`); user-ms y notification-ms prefieren

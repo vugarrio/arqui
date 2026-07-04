@@ -44,7 +44,7 @@ flowchart TB
 
     subgraph TIENDA["Tienda — diseñada, fases 1-3"]
         GW(["gateway :8080 — punto único de entrada
-        Spring Cloud Gateway Server MVC"])
+        Spring Cloud Gateway (reactivo)"])
         PROD["product-ms :8085
         fichas y precios · productdb"]
         ORDER["order-ms :8084

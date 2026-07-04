@@ -101,7 +101,7 @@ gRPC solo lo expone catalog-ms (:9090). Ningún módulo del monorepo lo consume 
 
 | Servicio | Rol en la tienda | Estado |
 |---|---|---|
-| gateway :8080 | **Nuevo.** Punto único de entrada (Spring Cloud Gateway **Server MVC** — imperativo + virtual threads, coherente con el repo; el modelo routes/predicates/filters es idéntico a la variante reactiva). Routing, CORS centralizado, inyección de correlation-id, validación JWT en el edge. **Cero lógica de negocio.** | por crear |
+| gateway :8080 | **Nuevo.** Punto único de entrada: **Spring Cloud Gateway clásico (reactivo/WebFlux)** — decisión 2026-07 por familiaridad: es el que opera en la empresa del autor. Es la **única pieza del repo con WebFlux**, y no contamina al resto: la convención "imperativo + virtual threads" aplica dentro de cada micro, no entre procesos. Los filtros propios (correlation-id) se escriben en Reactor. Routing, CORS centralizado, validación JWT en el edge. **Cero lógica de negocio.** | por crear |
 | product-ms :8085 | **Nuevo.** Fuente de verdad de ficha de producto y precio. Publica `ProductCreated/Updated`, `PriceChanged`, `ProductDiscontinued`. BD `productdb`. | por crear |
 | order-ms :8084 | **Nuevo.** Carrito (Redis, TTL), pedidos, **stock y reservas** (transacción local en `orderdb`), réplica local de producto/precio, y **módulo interno `payment`** — ver abajo. Publica `OrderPaid`, `OrderExpired`. | por crear |
 | catalog-ms | **Se redefine como masterdata**: taxonomía de categorías, tipos de IVA, marcas. Publica eventos de referencia; **nunca en camino crítico** (se consume por eventos/caché). | existente |
