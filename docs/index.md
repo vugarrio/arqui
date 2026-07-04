@@ -6,6 +6,8 @@
 |---|---|
 | Arrancar todo en local | [README.md](../README.md) + `start-all.sh` |
 | Cómo interactúan los 4 proyectos (puertos, REST/gRPC, eventos) | [architecture.md](architecture.md) |
+| Premisas del proyecto tienda (escala, requisitos reales, qué se aplaza) | [design-drivers.md](design-drivers.md) |
+| Arquitectura objetivo de la tienda (product-ms, order-ms — diseñada, no implementada) | [architecture.md](architecture.md#ampliación-tienda--arquitectura-objetivo-diseñada-no-implementada) |
 | Convenciones comunes (stacks, naming hexagonal, paquetes, BD) | [conventions.md](conventions.md) |
 | Política de migraciones de BD | [liquibase.md](liquibase.md) |
 | Probar las APIs a mano | [postman/](postman/) |

@@ -45,6 +45,21 @@ donde trabajas**; la unificación sería una migración aparte, no un efecto lat
 2. El plugin de build genera interfaces y DTOs.
 3. El controller implementa la interfaz generada — nunca se edita lo generado.
 
+## Perfiles de configuración (los 3+ micros)
+
+Cada micro estructura su configuración en tres capas de Spring profiles:
+
+| Fichero | Contenido | Regla |
+|---|---|---|
+| `application.yml` | Lo **común e invariante**: nombre de app, puertos, virtual threads, serialización, actuator | Sin URLs de infraestructura ni credenciales |
+| `application-local.yml` | Desarrollo local: URLs `localhost` (Postgres, Redis, Kafka, mailpit), credenciales de dev | Perfil por defecto al arrancar en local |
+| `application-cloud.yml` | Despliegue futuro: **todo por variables de entorno** (`${DB_URL}`, `${KAFKA_BROKERS}`…), sin ningún valor hardcodeado | Existe desde ya aunque no haya cloud: obliga a no asumir "solo habrá un entorno" |
+
+- Activación: `spring.profiles.default: local` en `application.yml` — arrancar sin argumentos
+  funciona en local; en cloud se activará con `SPRING_PROFILES_ACTIVE=cloud`.
+- Si un valor está duplicado entre `local` y `cloud`, pertenece a `application.yml`.
+- Ver el porqué (aplazamiento consciente de K8s/entornos) en [design-drivers.md](design-drivers.md#aplazado-no-ahora--sí-más-adelante-cuando-el-sistema-lo-pida).
+
 ## Otras convenciones transversales
 
 - **Virtual Threads activados en los 3 micros** (`spring.threads.virtual.enabled: true`):
