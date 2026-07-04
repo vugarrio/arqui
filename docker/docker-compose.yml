@@ -17,7 +17,7 @@
 #
 # ── MODOS DE EJECUCIÓN ──────────────────────────────────────────
 #   docker compose up -d                          → solo infraestructura
-#   docker compose --profile catalog up -d        → infra + catalog (8080, gRPC 9091)
+#   docker compose --profile catalog up -d        → infra + catalog (8083, gRPC 9091)
 #   docker compose --profile user up -d           → infra + user (8081)
 #   docker compose --profile notification up -d   → infra + notification (8082)
 #   docker compose --profile all up -d            → sistema completo
@@ -36,7 +36,7 @@
 # ── PUERTOS PUBLICADOS ──────────────────────────────────────────
 #   5432 postgres · 5050 pgadmin · 6379 redis · 1025/8025 mailpit
 #   9092 kafka · 8090 kafka-ui
-#   8080 catalog REST · 9091 catalog gRPC · 8081 user · 8082 notification
+#   8083 catalog REST · 9091 catalog gRPC · 8081 user · 8082 notification
 #
 # Usuario único de BD: arqui_owner (local dev). La separación por
 # bounded context la dan las BDs lógicas, no los usuarios.
@@ -122,7 +122,7 @@ services:
     container_name: arqui_catalog
     mem_limit: 1g
     ports:
-      - "8080:8080"
+      - "8083:8083"
       - "9091:9090"     # gRPC; host 9091 deja el 9090 libre para Prometheus futuro
     environment:
       DATABASE_URL: jdbc:postgresql://postgres:5432/catalogdb

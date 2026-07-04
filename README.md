@@ -16,6 +16,58 @@ Workspace de referencia con arquitectura hexagonal multi-módulo (Java 21/25 + S
 
 Cada micro sigue el patrón multi-módulo Maven: `domain` (Java puro) → `application` → `infrastructure` → `boot`.
 
+## Arquitectura
+
+Estado tras la **fase 0** (trazo continuo = operativo; punteado = diseñado, fases 1-3 de la
+tienda). El detalle vive en [docs/architecture.md](docs/architecture.md) y las premisas que
+justifican el diseño en [docs/design-drivers.md](docs/design-drivers.md).
+
+```mermaid
+flowchart TB
+    classDef disenado stroke-dasharray: 5 5
+
+    subgraph FRONT["arqui-web (React)"]
+        WEB["web · tienda :5174"]
+        CMS["cms · gestión :5175"]
+    end
+
+    subgraph HOY["Operativo hoy — fase 0 completada"]
+        USER["user-ms :8081
+        emite JWT RS256 · publica JWKS"]
+        CAT["catalog-ms :8083
+        masterdata · resource server"]
+        NOTIF["notification-ms :8082
+        emails · resource server"]
+        KAFKA(["Kafka :9092 — bus de eventos
+        (aún sin topics de negocio)"])
+    end
+
+    subgraph TIENDA["Tienda — diseñada, fases 1-3"]
+        PROD["product-ms :8085
+        fichas y precios · productdb"]
+        ORDER["order-ms :8084
+        carrito · pedidos · stock · orderdb"]
+        PAY(["pasarela de pago (mock)
+        port PaymentGateway"])
+    end
+
+    WEB -->|REST + JWT| USER
+    CMS -->|REST + JWT| USER
+    CMS -.->|REST + JWT| CAT
+    CAT -.->|eventos masterdata| KAFKA
+    PROD -.->|ProductCreated · PriceChanged| KAFKA
+    ORDER -.->|OrderPaid · OrderExpired| KAFKA
+    KAFKA -.->|OrderPaid| NOTIF
+    KAFKA -.->|"Product*"| ORDER
+    ORDER -.-> PAY
+
+    class PROD,ORDER,PAY disenado
+```
+
+Reglas clave: solo user-ms emite tokens (RS256; los demás validan contra su JWKS), cero
+llamadas síncronas entre micros en el checkout (el stock es transacción local de order-ms),
+y catalog-ms (masterdata) nunca está en un camino crítico.
+
 ## Documentación
 
 **Convención oficial del monorepo:** cada proyecto tiene un `AGENTS.md` en su raíz (ancla de
@@ -43,8 +95,9 @@ Un solo comando arranca todo el entorno de desarrollo con los micros y la web
 
 Qué hace, en orden:
 
-1. **Infraestructura**: levanta postgres, redis y mailpit con Docker Compose
-   (idempotente: si ya están, no hace nada) y espera a que PostgreSQL responda.
+1. **Infraestructura**: levanta postgres, redis, mailpit, kafka y kafka-ui con
+   Docker Compose (idempotente: si ya están, no hace nada) y espera a que
+   PostgreSQL responda.
 2. **Builds**: compila los 3 micros con su JDK correcto (catalog/notification
    con Java 25, user con Java 21) y hace `npm install` si falta. Los quality
    gates (SpotBugs, Checkstyle...) se saltan — eso es trabajo del CI. Si un
@@ -59,7 +112,7 @@ Qué hace, en orden:
 5. **Navegador**: abre la web y los Swagger de los micros que arrancaron bien.
 
 ```
-  ✓ catalog-ms listo        http://localhost:8080/api/v1/openapi/ui.html
+  ✓ catalog-ms listo        http://localhost:8083/api/v1/openapi/ui.html
   ✓ user-ms listo           http://localhost:8081/swagger-ui/index.html
   ✓ notification-ms listo   http://localhost:8082/swagger-ui/index.html
   ✓ web listo               http://localhost:5174
@@ -136,7 +189,9 @@ Más detalle en [arqui-user-ms/docs/security_design.md](arqui-user-ms/docs/secur
 | pgAdmin | 5050 | http://localhost:5050 — `admin@admin.com` / `admin` |
 | Redis (caché catalog) | 6379 | — |
 | Mailpit (SMTP dev) | 1025 / 8025 | UI: http://localhost:8025 |
-| catalog REST / gRPC | 8080 / 9090¹ | http://localhost:8080/api/v1/openapi/ui.html |
+| Kafka (KRaft) | 9092 | interno entre contenedores: `kafka:29092` |
+| kafka-ui | 8090 | http://localhost:8090 |
+| catalog REST / gRPC | 8083 / 9090¹ | http://localhost:8083/api/v1/openapi/ui.html |
 | user | 8081 | http://localhost:8081/swagger-ui/index.html |
 | notification | 8082 | http://localhost:8082/swagger-ui/index.html |
 | web (Vite) | 5174 | http://localhost:5174 |
