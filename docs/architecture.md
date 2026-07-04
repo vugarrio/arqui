@@ -74,37 +74,47 @@ gRPC solo lo expone catalog-ms (:9090). Ningún módulo del monorepo lo consume 
 > [design-drivers.md](design-drivers.md) — toda decisión de esta sección se evalúa contra ellas.
 
 ```
-        ┌────────────────────────────┐          ┌──────────────┐
-        │  arqui-web                 │          │ pago (mock)  │
-        │  web :5174   ·  cms :5175  │          └──────▲───────┘
-        └─────┬────────┬─────────┬───┘                 │ port PaymentGateway
-        REST + JWT     │         │                     │
-   ┌──────────▼──┐ ┌───▼─────────┴──┐        ┌─────────┴─────────────┐
-   │  user-ms    │ │  product-ms    │        │  order-ms  :8084      │
-   │  :8081      │ │  :8085 (NUEVO) │        │  (NUEVO)              │
-   │  JWT, dirs  │ │  fichas,precios│        │  carrito · pedidos    │
-   └─────────────┘ └───┬────────────┘        │  stock + reservas     │
-                       │ ProductCreated,     │  réplica de producto  │
-                       │ PriceChanged…       └───┬───────────▲───────┘
-                       ▼                         │ OrderPaid │ Product*
-   ═══════════════════ Kafka (NUEVO) ═══════════════════════════════
-        ▲ CategoryChanged,                       │ OrderPaid
-        │ TaxRateChanged                         ▼
-   ┌────┴──────────────┐               ┌─────────────────────┐
-   │  catalog-ms :8083 │               │ notification-ms     │
-   │  MASTERDATA       │               │ :8082 · emails      │
-   └───────────────────┘               └─────────────────────┘
+                    web :5174  ·  cms :5175
+                              │ REST + JWT
+                              ▼
+                    ┌───────────────────┐
+                    │  gateway :8080    │  routing · CORS · correlation-id
+                    │  (NUEVO, fase 1)  │  (valida JWT; los micros re-validan)
+                    └─────────┬─────────┘
+       ┌──────────┬───────────┼─────────────┬───────────────┐
+       ▼          ▼           ▼             ▼               ▼
+   user-ms   product-ms    order-ms     catalog-ms   notification-ms
+    :8081      :8085         :8084        :8083           :8082
+   JWT+JWKS  fichas,precios   │ carrito  MASTERDATA    emails
+                              │ pedidos · stock · réplica producto
+                              │
+                              │ módulo interno `payment` (no es un micro)
+                              └────ACL────► banco (mock, callback asíncrono)
+
+   ══════════════════════ Kafka :9092 ══════════════════════════════
+     publican: product-ms (Product*, PriceChanged) · order-ms (OrderPaid,
+     OrderExpired) · catalog-ms (CategoryChanged, TaxRateChanged)
+     consumen: order-ms (Product*) · notification-ms (OrderPaid)
 ```
 
 ### Reparto de responsabilidades
 
 | Servicio | Rol en la tienda | Estado |
 |---|---|---|
+| gateway :8080 | **Nuevo.** Punto único de entrada (Spring Cloud Gateway **Server MVC** — imperativo + virtual threads, coherente con el repo; el modelo routes/predicates/filters es idéntico a la variante reactiva). Routing, CORS centralizado, inyección de correlation-id, validación JWT en el edge. **Cero lógica de negocio.** | por crear |
 | product-ms :8085 | **Nuevo.** Fuente de verdad de ficha de producto y precio. Publica `ProductCreated/Updated`, `PriceChanged`, `ProductDiscontinued`. BD `productdb`. | por crear |
-| order-ms :8084 | **Nuevo.** Carrito (Redis, TTL), pedidos, **stock y reservas** (transacción local en `orderdb`), réplica local de producto/precio, pago vía port `PaymentGateway` (adapter mock). Publica `OrderPaid`, `OrderExpired`. | por crear |
+| order-ms :8084 | **Nuevo.** Carrito (Redis, TTL), pedidos, **stock y reservas** (transacción local en `orderdb`), réplica local de producto/precio, y **módulo interno `payment`** — ver abajo. Publica `OrderPaid`, `OrderExpired`. | por crear |
 | catalog-ms | **Se redefine como masterdata**: taxonomía de categorías, tipos de IVA, marcas. Publica eventos de referencia; **nunca en camino crítico** (se consume por eventos/caché). | existente |
 | user-ms | Suma direcciones de envío (el pedido copia la dirección como snapshot inmutable). | existente |
 | notification-ms | Consume `OrderPaid` → email de confirmación y entrega de productos digitales. | existente |
+
+**Pagos: módulo, no micro (decisión 2026-07).** El dominio de pagos (máquina de estados
+`PaymentIntent → AUTHORIZED/FAILED/...`, idempotencia de cobros, registro auditable, adapter
+del banco mock con **callback asíncrono**) vive como paquete `payment` **dentro de order-ms**,
+tratado como si fuera un micro: tablas propias que nadie más toca, se le habla por su
+interfaz, frontera vigilada con ArchUnit. **Disparadores de extracción** a payment-ms (si
+aparece uno, se extrae; hasta entonces, no): alcance PCI-DSS real, equipo dedicado a pagos,
+múltiples PSPs con conciliación, u otro consumidor de pagos además de pedidos.
 
 Stack de los micros nuevos: **Java 25 · Boot 4** (línea adelantada, ver
 [conventions.md](conventions.md#heterogeneidad-de-stack-deliberada)). Hexagonal multi-módulo:
@@ -119,6 +129,8 @@ order-ms tiene dominio rico de verdad (máquina de estados de pedido).
 3. **Consumidores idempotentes** (tabla de eventos procesados) y DLQ por consumidor.
 4. El precio de una línea de pedido es **snapshot**: se copia al confirmar, jamás referencia
    el precio vivo.
+5. **Defensa en profundidad**: el gateway valida JWT en el edge (rechazo barato), pero cada
+   micro re-valida contra el JWKS. Nunca se asume "ya lo validó el de delante".
 
 ### Ciclo de vida del pedido
 
@@ -137,8 +149,8 @@ según el resultado del pago — todo local a order-ms; solo la notificación vi
 | Fase | Entrega | Criterio de hecho |
 |---|---|---|
 | 0 ✅ | Kafka en compose + resource server JWT en **todos** los micros | **Completada 2026-07**: evento de prueba fluyó; 401 sin token / 200 con token verificados en catalog y notification |
-| 1 | product-ms + gestión de productos en CMS | alta de producto desde CMS visible en web |
-| 2 | order-ms: carrito, checkout, pago mock, outbox | una compra completa (aunque fea) funciona |
+| 1 | product-ms + gestión de productos en CMS + **gateway :8080** (los frontends entran por él desde el principio) | alta de producto desde CMS visible en web, pasando por el gateway |
+| 2 | order-ms: carrito, checkout, módulo `payment` con banco mock (callback asíncrono), outbox | una compra completa (aunque fea) funciona |
 | 3 | notification consume `OrderPaid`; frontend de checkout pulido; entrega digital | email real (mailpit) tras comprar |
 | 4 | cupones, facturación, transportista, reviews, wishlist | incremental, cada uno con su diseño previo |
 

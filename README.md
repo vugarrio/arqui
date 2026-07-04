@@ -43,17 +43,20 @@ flowchart TB
     end
 
     subgraph TIENDA["Tienda — diseñada, fases 1-3"]
+        GW(["gateway :8080 — punto único de entrada
+        Spring Cloud Gateway Server MVC"])
         PROD["product-ms :8085
         fichas y precios · productdb"]
         ORDER["order-ms :8084
-        carrito · pedidos · stock · orderdb"]
-        PAY(["pasarela de pago (mock)
-        port PaymentGateway"])
+        carrito · pedidos · stock · módulo payment · orderdb"]
+        PAY(["banco (mock) — adapter del módulo payment,
+        callback asíncrono"])
     end
 
     WEB -->|REST + JWT| USER
     CMS -->|REST + JWT| USER
-    CMS -.->|REST + JWT| CAT
+    WEB & CMS -.-> GW
+    GW -.-> USER & CAT
     CAT -.->|eventos masterdata| KAFKA
     PROD -.->|ProductCreated · PriceChanged| KAFKA
     ORDER -.->|OrderPaid · OrderExpired| KAFKA
@@ -61,12 +64,15 @@ flowchart TB
     KAFKA -.->|"Product*"| ORDER
     ORDER -.-> PAY
 
-    class PROD,ORDER,PAY disenado
+    class GW,PROD,ORDER,PAY disenado
 ```
 
-Reglas clave: solo user-ms emite tokens (RS256; los demás validan contra su JWKS), cero
-llamadas síncronas entre micros en el checkout (el stock es transacción local de order-ms),
-y catalog-ms (masterdata) nunca está en un camino crítico.
+Reglas clave: solo user-ms emite tokens (RS256; los demás validan contra su JWKS — el gateway
+validará en el edge pero cada micro re-valida), cero llamadas síncronas entre micros en el
+checkout (el stock es transacción local de order-ms), pagos es un **módulo** de order-ms con
+frontera vigilada (no un micro: sus disparadores de extracción están escritos en
+[docs/architecture.md](docs/architecture.md)), y catalog-ms (masterdata) nunca está en un
+camino crítico.
 
 ## Documentación
 
