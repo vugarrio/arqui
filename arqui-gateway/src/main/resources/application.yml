@@ -10,6 +10,11 @@ spring:
     name: arqui-gateway
   profiles:
     default: local
+  # WebFlux: sin esto el MDC (traceId/spanId) no se restaura en los hilos de
+  # Reactor y la correlación de los logs sale vacía aunque el tracer funcione.
+  # Coste: instala hooks globales de context-propagation en cada operador.
+  reactor:
+    context-propagation: auto
   cloud:
     gateway:
       server:
@@ -45,3 +50,11 @@ management:
       probability: 1.0   # 100% en local; reducir en despliegue real
     propagation:
       type: w3c
+    # Correlación de clientes externos: baggage la captura de la cabecera,
+    # la pinta en el MDC y la propaga a los micros. El userId NO va aquí:
+    # en el gateway lo escribe UserIdPropagationFilter desde el JWT validado
+    # (aceptarlo como cabecera entrante permitiría falsificarlo).
+    baggage:
+      remote-fields: x-external-request-id
+      correlation:
+        fields: x-external-request-id

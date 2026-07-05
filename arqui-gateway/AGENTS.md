@@ -11,9 +11,16 @@ sobre Boot 4.1 / Java 25 — la única pieza del monorepo con WebFlux (excepció
 - **CORS centralizado** para los frontends (5173/5174/5175).
 - **Validación JWT en el edge** contra el JWKS de user-ms; los micros re-validan
   (defensa en profundidad). `POST /api/auth/**` y `/actuator/**` son públicos.
-- **Tracing**: inicia la traza W3C (primer salto), propaga `traceparent` y devuelve el
-  traceId al cliente en la cabecera `X-Trace-Id`
-  ([TraceIdResponseFilter](src/main/java/com/empresa/gateway/filter/TraceIdResponseFilter.java)).
+- **Tracing**: el tracer (Micrometer Tracing + bridge OTel — en Boot 4 el módulo
+  `spring-boot-micrometer-tracing-opentelemetry` y el bridge `micrometer-tracing-bridge-otel`
+  van por separado, hacen falta los dos) inicia la traza W3C en el primer salto, continúa el
+  `traceparent` entrante y lo propaga a los micros;
+  [TraceIdResponseFilter](src/main/java/com/empresa/gateway/filter/TraceIdResponseFilter.java)
+  lee el span y devuelve el traceId al cliente en la cabecera `X-Trace-Id`.
+- **Identidad hacia los micros**: propaga `x-user-id` (sub del JWT que él valida) pisando
+  siempre la cabecera entrante
+  ([UserIdPropagationFilter](src/main/java/com/empresa/gateway/filter/UserIdPropagationFilter.java));
+  los micros la vuelcan a sus logs vía Micrometer Baggage, sin filtros propios.
 - **PROHIBIDO añadir lógica de negocio aquí.** Routing, seguridad de edge y cross-cutting.
   Nada más. Un gateway con lógica es el nuevo monolito.
 

@@ -60,6 +60,29 @@ Cada micro estructura su configuración en tres capas de Spring profiles:
 - Si un valor está duplicado entre `local` y `cloud`, pertenece a `application.yml`.
 - Ver el porqué (aplazamiento consciente de K8s/entornos) en [design-drivers.md](design-drivers.md#aplazado-no-ahora--sí-más-adelante-cuando-el-sistema-lo-pida).
 
+## Logging (unificado en los 4 servicios)
+
+- **Logback en los 4** (el default de Boot: sin exclusiones ni starters extra) con un
+  `logback-spring.xml` **idéntico** en cada `src/main/resources` (el nombre de app sale
+  de `springProperty`; niveles por paquete en `application.yml`, nunca en el xml).
+  Se descartó unificar sobre Log4j2 (lo usaba solo catalog): exigía cirugía de exclusiones
+  en cada parent y es terreno experimental para la imagen nativa GraalVM de user-ms.
+- **Patrón**: `fecha nivel logger [app,traceId,spanId,x-external-request-id,userId:...]: msg`.
+  traceId/spanId los puebla Micrometer Tracing. `x-user-id` y `x-external-request-id`
+  llegan como cabeceras y las vuelca al MDC **Micrometer Baggage**
+  (`management.tracing.baggage.remote-fields` + `correlation.fields` en cada
+  `application.yml`) — **cero filtros en los micros**.
+- **El userId lo escribe solo el gateway** (`UserIdPropagationFilter`): lo saca del JWT
+  que él mismo valida (`sub` = UUID, sin PII) y lo manda como cabecera `x-user-id`,
+  **pisando siempre la entrante** — el cliente no elige su identidad. Trade-offs
+  aceptados: (1) tráfico directo a un micro sin gateway → userId vacío, y una cabecera
+  `x-user-id` inyectada directamente contra el micro entra en sus logs (se asume hasta
+  el cutover de fase 1, cuando el gateway sea paso obligado); (2) baggage no sanea:
+  `x-external-request-id` entra crudo en el MDC.
+- En el gateway `userId` sale vacío en sus propios logs (WebFlux); el traceId une sus
+  líneas con las del micro, que sí lo lleva. Detalle en
+  [architecture.md](architecture.md#trazabilidad-estado-real).
+
 ## Otras convenciones transversales
 
 - **Virtual Threads activados en los 3 micros** (`spring.threads.virtual.enabled: true`):

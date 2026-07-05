@@ -55,10 +55,16 @@
         </dependency>
 
         <!-- Micrometer Tracing para correlacion de logs.
-             En Boot 4 la autoconfiguración vive en este módulo (el bridge solo no basta) -->
+             En Boot 4 hacen falta las dos piezas: el módulo de Boot aporta la
+             autoconfiguración pero NO arrastra el bridge, y su
+             @ConditionalOnClass(OtelTracer) exige el bridge para activar el Tracer -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing-bridge-otel</artifactId>
         </dependency>
     </dependencies>
 

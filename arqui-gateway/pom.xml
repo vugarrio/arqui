@@ -44,10 +44,16 @@
 			<artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
 		</dependency>
 		<!-- Tracing: el gateway inicia la traza W3C (primer salto) y propaga traceparent.
-		     En Boot 4 la autoconfiguración vive en este módulo (el bridge solo no basta) -->
+		     En Boot 4 hacen falta las dos piezas: este módulo aporta la autoconfiguración
+		     pero NO arrastra el bridge, y su @ConditionalOnClass(OtelTracer) exige el
+		     bridge en el classpath para activar el Tracer -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-tracing-bridge-otel</artifactId>
 		</dependency>
 
 		<dependency>

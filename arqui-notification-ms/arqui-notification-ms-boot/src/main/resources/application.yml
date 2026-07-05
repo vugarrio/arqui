@@ -36,6 +36,14 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+  tracing:
+    # Campos de correlación de los logs: llegan como cabeceras (x-user-id la
+    # pone el gateway desde el JWT validado; x-external-request-id el cliente),
+    # baggage las vuelca al MDC y las propagaría aguas abajo. Sin filtros.
+    baggage:
+      remote-fields: x-user-id, x-external-request-id
+      correlation:
+        fields: x-user-id, x-external-request-id
 
 springdoc:
   swagger-ui:

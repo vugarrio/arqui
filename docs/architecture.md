@@ -73,6 +73,31 @@ gRPC solo lo expone catalog-ms (:9090). Ningún módulo del monorepo lo consume 
 - Ningún micro salvo user-ms puede emitir tokens: es la razón de RS256 frente a un
   secreto HMAC compartido.
 
+## Trazabilidad (estado real)
+
+- **Trazas W3C activas en los 4 servicios** (Micrometer Tracing + bridge OTel). El gateway
+  continúa el `traceparent` entrante o inicia traza nueva, y la propaga a los micros — la
+  inyección de la cabecera la hace el propio tracer (Spring Cloud Gateway), no código manual.
+  El mismo traceId aparece en los logs de todos los saltos y vuelve al cliente en `X-Trace-Id`
+  ([TraceIdResponseFilter](../arqui-gateway/src/main/java/com/empresa/gateway/filter/TraceIdResponseFilter.java),
+  que lee el span del tracer).
+- **Gotcha Boot 4** (gateway, catalog, notification): el módulo
+  `spring-boot-micrometer-tracing-opentelemetry` trae la autoconfiguración pero **no** el bridge
+  `io.micrometer:micrometer-tracing-bridge-otel` — sin las dos dependencias el tracer no se
+  activa (falla en silencio). En Boot 3 (user-ms) basta el bridge. En el gateway (WebFlux) hace
+  falta además `spring.reactor.context-propagation: auto` para que traceId/spanId lleguen al MDC.
+- **Logs unificados**: los 4 servicios comparten `logback-spring.xml` y patrón
+  `[app,traceId,spanId,x-external-request-id,userId:...]`; el userId lo extrae el gateway
+  del JWT validado y viaja como cabecera `x-user-id` que Micrometer Baggage vuelca al MDC
+  de cada micro (sin filtros) — convención completa en
+  [conventions.md](conventions.md#logging-unificado-en-los-4-servicios).
+- **Sin collector todavía**: las trazas viven en logs (correlación), no se exportan. Cuando haya
+  Tempo/Jaeger, migrar los tres Boot 4 al starter oficial `spring-boot-starter-opentelemetry`
+  (incluye bridge + exporters OTLP) — referencia:
+  [OpenTelemetry with Spring Boot (blog oficial, Boot 4.0)](https://spring.io/blog/2025/11/18/opentelemetry-with-spring-boot).
+  No se usa ya porque sus exporters intentarían enviar a `localhost:4318` en cada ciclo sin
+  nadie escuchando.
+
 ## Ampliación tienda — arquitectura objetivo (DISEÑADA, NO IMPLEMENTADA)
 
 > **Nada de esta sección existe en código a fecha 2026-07.** Es el diseño objetivo de la tienda.

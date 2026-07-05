@@ -1,10 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Configuración de logs unificada del monorepo — fichero idéntico en los 4
+    servicios; la única variable (el nombre de la app) sale del entorno Spring.
+
+    Bloque de correlación [app,traceId,spanId,x-external-request-id,userId:...]:
+    - traceId/spanId: los puebla Micrometer Tracing en el MDC. Vacíos fuera de
+      una petición (arranque, schedulers).
+    - x-user-id y x-external-request-id: llegan como cabeceras y las vuelca al
+      MDC Micrometer Baggage (management.tracing.baggage en application.yml) —
+      sin filtros en los micros. x-user-id la escribe SOLO el gateway desde el
+      JWT que él mismo valida (UserIdPropagationFilter pisa la entrante: el
+      cliente no elige su identidad); x-external-request-id es correlación
+      opcional del cliente externo, valor no confiable y sin sanear.
+    - Tráfico directo a un micro sin pasar por el gateway → userId vacío
+      (trade-off aceptado hasta el cutover de fase 1).
+    - En el gateway userId también sale vacío en sus propios logs: el traceId
+      une sus líneas con las del micro, que sí lo lleva.
+
+    Niveles por paquete: en application.yml (logging.level.*), no aquí.
+-->
 <configuration>
 
-    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <springProperty scope="context" name="springAppName"
+                    source="spring.application.name" defaultValue=""/>
 
     <property name="LOG_PATTERN"
-              value="%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr([%15.15thread]){faint} %clr([traceId=%X{traceId:-} spanId=%X{spanId:-}]){cyan} %clr(%-5level) %clr(%logger{36}){cyan} %clr(-){faint} %msg%n"/>
+              value="%d{dd-MM-yyyy HH:mm:ss} %highlight(%-5level) %-50.50logger{50} [%boldCyan(${springAppName},%X{traceId:-},%X{spanId:-},%X{x-external-request-id:-},userId:%X{x-user-id:-})]: %msg%n"/>
 
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>

@@ -29,6 +29,13 @@ management:
   tracing:
     sampling:
       probability: 1.0  # 100% en dev/test, reducir en producción (0.1 = 10%)
+    # Campos de correlación de los logs: llegan como cabeceras (x-user-id la
+    # pone el gateway desde el JWT validado; x-external-request-id el cliente),
+    # baggage las vuelca al MDC y las propagaría aguas abajo. Sin filtros.
+    baggage:
+      remote-fields: x-user-id, x-external-request-id
+      correlation:
+        fields: x-user-id, x-external-request-id
     propagation:
       type: w3c          # W3C Trace Context (estándar)
 
