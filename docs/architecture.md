@@ -153,6 +153,7 @@ según el resultado del pago — todo local a order-ms; solo la notificación vi
 | 2 | order-ms: carrito, checkout, módulo `payment` con banco mock (callback asíncrono), outbox | una compra completa (aunque fea) funciona |
 | 3 | notification consume `OrderPaid`; frontend de checkout pulido; entrega digital | email real (mailpit) tras comprar |
 | 4 | cupones, facturación, transportista, reviews, wishlist | incremental, cada uno con su diseño previo |
+| 5 (futura, **sin decidir**) | OAuth2/OIDC: Keycloak como authorization server, Google como IdP federado, user-ms queda solo como perfil | plan completo en [security-oauth2.md](security-oauth2.md) — se decidirá tras la tienda |
 
 Regla de las fases: **cada fase termina con algo comprable/demostrable**. Si la fase 2 no
 permite completar una compra, la fase 2 no está terminada.

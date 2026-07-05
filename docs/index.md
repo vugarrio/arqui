@@ -16,6 +16,7 @@
 | Cómo está organizado este propio sistema de contexto | [context-system.md](context-system.md) |
 | Frontend React (web pública + CMS) | [arqui-web/AGENTS.md](../arqui-web/AGENTS.md) |
 | Seguridad JWT en detalle | [arqui-user-ms/docs/security_design.md](../arqui-user-ms/docs/security_design.md) |
+| Seguridad hoy vs futuro OAuth2 (Keycloak, Google federado) | [security-oauth2.md](security-oauth2.md) |
 | Doc de producto del catálogo (AsciiDoc) | `arqui-catalog-ms/catalog-doc/` |
 
 ## Regla de navegación

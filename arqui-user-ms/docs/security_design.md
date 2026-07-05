@@ -2,6 +2,10 @@
 
 Este documento detalla el sistema de seguridad implementado en el microservicio `arqui-user-ms`, basado en **Spring Security 6** y **JSON Web Tokens (JWT)**, respetando los principios de la **Arquitectura Hexagonal**.
 
+> **Evolución futura (sin decidir):** existe un plan de migración a OAuth2/OIDC con Keycloak
+> (+ Google federado) en el que user-ms dejaría de emitir tokens y quedaría solo como servicio
+> de perfil. El plan transversal vive en [docs/security-oauth2.md](../../docs/security-oauth2.md).
+
 > **Nota API-first:** todos los endpoints de autenticación forman parte del contrato OpenAPI definido en `arqui-user-ms-infrastructure/src/main/resources/openapi/user-api.yaml`. Su implementación vive en `AuthController`, que implementa la interfaz `AuthApi` generada por el plugin.
 
 ---
