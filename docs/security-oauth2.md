@@ -27,6 +27,49 @@ HMAC compartido) adoptamos la forma exacta del estándar — un emisor con clave
 JWKS público, y resource servers que solo validan firma. Keycloak funciona idéntico. La
 consecuencia: **la migración casi no toca código de los micros.**
 
+## Cómo valida un token cada micro (mecánica, implementado)
+
+**No hay código de validación escrito a mano en los micros** — es el resource server
+estándar de Spring Security. Las piezas, tomando notification-ms como ejemplo
+(catalog-ms es idéntico):
+
+1. **Dependencia**: `spring-boot-starter-oauth2-resource-server` en el
+   [pom del boot](../arqui-notification-ms/arqui-notification-ms-boot/pom.xml).
+2. **Property**: `spring.security.oauth2.resourceserver.jwt.jwk-set-uri` en
+   [application-local.yml](../arqui-notification-ms/arqui-notification-ms-boot/src/main/resources/application-local.yml)
+   (en cloud, sin default: `${JWT_JWKS_URI}`). El autoconfig de Boot crea con ella un
+   `NimbusJwtDecoder`.
+3. **Activación**: `oauth2ResourceServer(...)` en el
+   [SecurityConfig](../arqui-notification-ms/arqui-notification-ms-boot/src/main/java/com/empresa/notification/config/SecurityConfig.java),
+   cuyo `JwtAuthenticationConverter` mapea el claim `roles` (que ya trae prefijo `ROLE_`)
+   a authorities.
+
+Flujo de una petición: llega `Authorization: Bearer eyJ...` → el `BearerTokenAuthenticationFilter`
+(de Spring, en la filter chain) extrae el token → el decoder lee el `kid` de la cabecera JWT →
+busca esa clave en el JWKS **descargado de user-ms la primera vez y cacheado** → verifica la
+firma RSA **localmente, sin red** → si es válida (firma + expiración), construye el
+`Authentication` con los roles.
+
+**Diseño deliberado — validación descentralizada:** no existe ningún endpoint de user-ms al
+que los micros llamen para preguntar "¿es válido este token?". Eso sería validación
+centralizada: cada petición a cualquier micro generaría una llamada a user-ms (acoplamiento
+temporal, user-ms como cuello de botella y punto único de fallo del sistema entero). En su
+lugar, user-ms solo **publica su clave pública** y cada micro verifica firmas por su cuenta:
+user-ms puede estar caído y los tokens ya emitidos se siguen validando.
+
+**El JWKS no es un fichero, es un endpoint generado en runtime:**
+[JwksController](../arqui-user-ms/arqui-user-ms-infrastructure/arqui-user-ms-infrastructure-security/src/main/java/com/empresa/user/infrastructure/security/JwksController.java)
+construye el JSON (RFC 7517: módulo `n` y exponente `e` en Base64URL) al vuelo a partir de la
+clave pública que gestiona
+[RsaKeyProvider](../arqui-user-ms/arqui-user-ms-infrastructure/arqui-user-ms-infrastructure-security/src/main/java/com/empresa/user/infrastructure/security/RsaKeyProvider.java)
+(PEMs por env, o par autogenerado al arrancar en local — por eso el JSON cambia en cada
+reinicio local). Verlo en vivo: `curl http://localhost:8081/.well-known/jwks.json`.
+
+**Matiz**: user-ms valida tokens para sus *propios* endpoints con un filtro custom JJWT
+([JwtAuthenticationFilter](../arqui-user-ms/arqui-user-ms-infrastructure/arqui-user-ms-infrastructure-security/src/main/java/com/empresa/user/infrastructure/security/JwtAuthenticationFilter.java),
+usa la clave pública directamente de memoria) — herencia histórica. En la migración a
+Keycloak ese filtro se sustituye por el mismo resource server estándar de los demás micros.
+
 ## Cómo sería con Keycloak (objetivo)
 
 - **El login sale de nuestro código.** La SPA redirige a la pantalla de Keycloak con
