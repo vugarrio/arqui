@@ -6,6 +6,7 @@ Workspace de referencia con arquitectura hexagonal multi-módulo (Java 21/25 + S
 
 | Directorio | Descripción | Stack |
 |---|---|---|
+| `arqui-gateway/` | Punto único de entrada `/api/**` — Spring Cloud Gateway (reactivo), CORS, JWT en el edge, tracing | Java 25 · Boot 4.1 |
 | `arqui-catalog-ms/` | Catálogo de datos de referencia (países, provincias, localidades...) — REST + gRPC | Java 25 · Boot 4 |
 | `arqui-user-ms/` | Gestión de usuarios, roles y autenticación JWT | Java 21 · Boot 3.5 |
 | `arqui-notification-ms/` | Notificaciones por email, SMS y web (SSE) | Java 25 · Boot 4 |
@@ -32,6 +33,8 @@ flowchart TB
     end
 
     subgraph HOY["Operativo hoy — fase 0 completada"]
+        GW["gateway :8080 — punto único /api/**
+        SCG reactivo · JWT edge · X-Trace-Id"]
         USER["user-ms :8081
         emite JWT RS256 · publica JWKS"]
         CAT["catalog-ms :8083
@@ -43,8 +46,6 @@ flowchart TB
     end
 
     subgraph TIENDA["Tienda — diseñada, fases 1-3"]
-        GW(["gateway :8080 — punto único de entrada
-        Spring Cloud Gateway (reactivo)"])
         PROD["product-ms :8085
         fichas y precios · productdb"]
         ORDER["order-ms :8084
@@ -53,10 +54,12 @@ flowchart TB
         callback asíncrono"])
     end
 
-    WEB -->|REST + JWT| USER
-    CMS -->|REST + JWT| USER
+    WEB -->|REST + JWT directo (cutover pendiente)| USER
+    CMS -->|REST + JWT directo (cutover pendiente)| USER
     WEB & CMS -.-> GW
-    GW -.-> USER & CAT
+    GW -->|/api/auth · /api/users| USER
+    GW -->|/api/catalog| CAT
+    GW -->|/api/notifications| NOTIF
     CAT -.->|eventos masterdata| KAFKA
     PROD -.->|ProductCreated · PriceChanged| KAFKA
     ORDER -.->|OrderPaid · OrderExpired| KAFKA
@@ -64,7 +67,7 @@ flowchart TB
     KAFKA -.->|"Product*"| ORDER
     ORDER -.-> PAY
 
-    class GW,PROD,ORDER,PAY disenado
+    class PROD,ORDER,PAY disenado
 ```
 
 Reglas clave: solo user-ms emite tokens (RS256; los demás validan contra su JWKS — el gateway
@@ -197,6 +200,7 @@ Más detalle en [arqui-user-ms/docs/security_design.md](arqui-user-ms/docs/secur
 | Mailpit (SMTP dev) | 1025 / 8025 | UI: http://localhost:8025 |
 | Kafka (KRaft) | 9092 | interno entre contenedores: `kafka:29092` |
 | kafka-ui | 8090 | http://localhost:8090 |
+| gateway (`/api/**`) | 8080 | http://localhost:8080/actuator/health |
 | catalog REST / gRPC | 8083 / 9090¹ | http://localhost:8083/api/v1/openapi/ui.html |
 | user | 8081 | http://localhost:8081/swagger-ui/index.html |
 | notification | 8082 | http://localhost:8082/swagger-ui/index.html |

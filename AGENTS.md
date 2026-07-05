@@ -7,6 +7,7 @@ Punto de entrada para agentes. Para el detalle de cada pieza, sigue los enlaces.
 
 | Proyecto | Qué es | Stack | Contexto de agente |
 |---|---|---|---|
+| arqui-gateway | Punto único de entrada `/api/**` (REST :8080) — SCG reactivo | Java 25 · Boot 4.1 | [AGENTS.md](arqui-gateway/AGENTS.md) |
 | arqui-catalog-ms | Datos de referencia (REST :8083 + gRPC :9090) | Java 25 · Boot 4 | [AGENTS.md](arqui-catalog-ms/AGENTS.md) |
 | arqui-user-ms | Usuarios, JWT, roles (REST :8081) | Java 21 · Boot 3.5 | [AGENTS.md](arqui-user-ms/AGENTS.md) |
 | arqui-notification-ms | Email/SMS/SSE (REST :8082) | Java 25 · Boot 4 | [AGENTS.md](arqui-notification-ms/AGENTS.md) |

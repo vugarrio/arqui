@@ -11,19 +11,25 @@ explícitamente como tal: un agente no debe asumir infraestructura que no existe
         │  web :5174    ·  cms :5175  │      │  (Vue, LEGADO :5173, │
         │        (React 19)           │      │    en retirada)      │
         └──────────────┬──────────────┘      └──────────┬───────────┘
-                       │ REST + JWT                     │ REST + JWT
+                       │ REST + JWT (directo HOY;       │ REST + JWT
+                       │ cutover al gateway pendiente)  │
                        └───────────────┬────────────────┘
-                                       ▼
-                                ┌─────────────┐
-                                │  user-ms    │ emite y valida JWT
-                                │  REST :8081 │
-                                └─────────────┘
- ┌─────────────┐              ┌──────────────────┐
- │ catalog-ms  │              │ notification-ms  │
- │ REST :8083  │              │ REST + SSE :8082 │──► SMTP mailpit :1025 (local)
- │ gRPC :9090  │──► Redis     │                  │
- └─────────────┘   (caché)    └──────────────────┘
+              ┌────────────────────────┼──────────────────────────┐
+              │  gateway :8080  /api/**│(SCG reactivo)            │
+              │  CORS · JWT edge · X-Trace-Id · traza W3C         │
+              └───────┬────────────────┬───────────────┬──────────┘
+                      ▼                ▼               ▼
+               ┌─────────────┐  ┌─────────────┐ ┌──────────────────┐
+               │  user-ms    │  │ catalog-ms  │ │ notification-ms  │
+               │  REST :8081 │  │ REST :8083  │ │ REST + SSE :8082 │──► SMTP mailpit
+               │  JWT + JWKS │  │ gRPC :9090  │ │                  │    :1025 (local)
+               └─────────────┘  └──┬──────────┘ └──────────────────┘
+                                   └──► Redis (caché)
 ```
+
+El gateway rutea `/api/auth|users → user-ms`, `/api/catalog → catalog-ms (/api/v1)`,
+`/api/notifications → notification-ms`. Los frontends todavía llaman a los micros en
+directo; el cutover a `:8080` llega con la fase 1 (por eso el CORS por-micro sigue vivo).
 
 BDs (database-per-service lógico, 3 BDs en un Postgres local):
 `user-ms → userdb` · `catalog-ms → catalogdb` · `notification-ms → notificationdb`.
@@ -101,7 +107,7 @@ gRPC solo lo expone catalog-ms (:9090). Ningún módulo del monorepo lo consume 
 
 | Servicio | Rol en la tienda | Estado |
 |---|---|---|
-| gateway :8080 | **Nuevo.** Punto único de entrada: **Spring Cloud Gateway clásico (reactivo/WebFlux)** — decisión 2026-07 por familiaridad: es el que opera en la empresa del autor. Es la **única pieza del repo con WebFlux**, y no contamina al resto: la convención "imperativo + virtual threads" aplica dentro de cada micro, no entre procesos. Los filtros propios (correlation-id) se escriben en Reactor. Routing, CORS centralizado, validación JWT en el edge. **Cero lógica de negocio.** | por crear |
+| gateway :8080 | **✅ Operativo (2026-07).** Punto único de entrada: **Spring Cloud Gateway clásico (reactivo/WebFlux)** — decisión por familiaridad: es el que opera en la empresa del autor. Única pieza del repo con WebFlux (no contamina: la convención imperativa aplica dentro de cada micro, no entre procesos). Routing, CORS centralizado, JWT en el edge, traza W3C + `X-Trace-Id`. **Cero lógica de negocio.** Pendiente: cutover de los frontends (fase 1). | hecho |
 | product-ms :8085 | **Nuevo.** Fuente de verdad de ficha de producto y precio. Publica `ProductCreated/Updated`, `PriceChanged`, `ProductDiscontinued`. BD `productdb`. | por crear |
 | order-ms :8084 | **Nuevo.** Carrito (Redis, TTL), pedidos, **stock y reservas** (transacción local en `orderdb`), réplica local de producto/precio, y **módulo interno `payment`** — ver abajo. Publica `OrderPaid`, `OrderExpired`. | por crear |
 | catalog-ms | **Se redefine como masterdata**: taxonomía de categorías, tipos de IVA, marcas. Publica eventos de referencia; **nunca en camino crítico** (se consume por eventos/caché). | existente |
@@ -149,7 +155,7 @@ según el resultado del pago — todo local a order-ms; solo la notificación vi
 | Fase | Entrega | Criterio de hecho |
 |---|---|---|
 | 0 ✅ | Kafka en compose + resource server JWT en **todos** los micros | **Completada 2026-07**: evento de prueba fluyó; 401 sin token / 200 con token verificados en catalog y notification |
-| 1 | product-ms + gestión de productos en CMS + **gateway :8080** (los frontends entran por él desde el principio) | alta de producto desde CMS visible en web, pasando por el gateway |
+| 1 | product-ms + gestión de productos en CMS + cutover de frontends al gateway (**el gateway ya está operativo** desde 2026-07) | alta de producto desde CMS visible en web, pasando por el gateway |
 | 2 | order-ms: carrito, checkout, módulo `payment` con banco mock (callback asíncrono), outbox | una compra completa (aunque fea) funciona |
 | 3 | notification consume `OrderPaid`; frontend de checkout pulido; entrega digital | email real (mailpit) tras comprar |
 | 4 | cupones, facturación, transportista, reviews, wishlist | incremental, cada uno con su diseño previo |

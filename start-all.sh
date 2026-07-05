@@ -9,6 +9,7 @@
 # si no está levantada, este script la arranca automáticamente.
 #
 # Servicios:
+#   gateway          :8080  (Java 25, punto único de entrada /api/**)
 #   user-ms          :8081  (Java 21)
 #   notification-ms  :8082  (Java 25)
 #   catalog-ms       :8083  (Java 25, gRPC :9090)
@@ -71,6 +72,7 @@ build() {
 build "catalog-ms"      "$WORKSPACE_DIR/arqui-catalog-ms"      "$JAVA25"
 build "user-ms"         "$WORKSPACE_DIR/arqui-user-ms"         "$JAVA21"
 build "notification-ms" "$WORKSPACE_DIR/arqui-notification-ms" "$JAVA25"
+build "gateway"         "$WORKSPACE_DIR/arqui-gateway"         "$JAVA25"
 
 if [ ! -d "$WORKSPACE_DIR/arqui-web/node_modules" ]; then
   info "[web] node_modules no existe. Ejecutando npm install..."
@@ -125,6 +127,9 @@ info "Abriendo una ventana de Terminal por servicio..."
 
 launch "user-ms" 8081 \
   "cd '$WORKSPACE_DIR/arqui-user-ms/arqui-user-ms-boot' && JAVA_HOME='$JAVA21' mvn spring-boot:run"
+
+launch "gateway" 8080 \
+  "cd '$WORKSPACE_DIR/arqui-gateway' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
 
 launch "notification-ms" 8082 \
   "cd '$WORKSPACE_DIR/arqui-notification-ms/arqui-notification-ms-boot' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
@@ -198,6 +203,7 @@ check_service() {
 
 check_service "user-ms"         "http://localhost:8081/actuator/health" 120 \
   "http://localhost:8081/swagger-ui/index.html"
+check_service "gateway"         "http://localhost:8080/actuator/health" 120
 check_service "notification-ms" "http://localhost:8082/actuator/health" 120 \
   "http://localhost:8082/swagger-ui/index.html"
 # catalog sirve TODO bajo el context-path /api/v1 (también actuator y swagger)

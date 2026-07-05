@@ -1,0 +1,20 @@
+# Configuración cloud: TODO por variables de entorno, sin valores hardcodeados.
+# Sin SERVICES_*_URI o JWT_JWKS_URI el arranque falla rápido.
+
+services:
+  user: ${SERVICES_USER_URI}
+  catalog: ${SERVICES_CATALOG_URI}
+  notification: ${SERVICES_NOTIFICATION_URI}
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${JWT_JWKS_URI}
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true

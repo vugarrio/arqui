@@ -54,10 +54,11 @@
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
-        <!-- Micrometer Tracing para correlacion de logs -->
+        <!-- Micrometer Tracing para correlacion de logs.
+             En Boot 4 la autoconfiguración vive en este módulo (el bridge solo no basta) -->
         <dependency>
-            <groupId>io.micrometer</groupId>
-            <artifactId>micrometer-tracing-bridge-otel</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
         </dependency>
     </dependencies>
 

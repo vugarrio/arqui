@@ -1,0 +1,47 @@
+# Gateway — punto único de entrada del sistema (rutas y lo invariante).
+# URLs de los micros y JWKS viven en los perfiles local/cloud
+# (docs/conventions.md#perfiles-de-configuración).
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: arqui-gateway
+  profiles:
+    default: local
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: user
+              uri: ${services.user}
+              predicates:
+                - Path=/api/auth/**,/api/users/**
+              filters:
+                - StripPrefix=1
+            # catalog sirve todo bajo el context-path /api/v1
+            - id: catalog
+              uri: ${services.catalog}
+              predicates:
+                - Path=/api/catalog/**
+              filters:
+                - RewritePath=/api/catalog/(?<segment>.*), /api/v1/$\{segment}
+            - id: notification
+              uri: ${services.notification}
+              predicates:
+                - Path=/api/notifications/**
+              filters:
+                - RewritePath=/api/notifications(?<segment>/?.*), /notifications$\{segment}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics, gateway
+  tracing:
+    sampling:
+      probability: 1.0   # 100% en local; reducir en despliegue real
+    propagation:
+      type: w3c

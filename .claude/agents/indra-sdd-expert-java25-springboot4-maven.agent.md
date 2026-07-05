@@ -55,7 +55,7 @@ Usar por defecto estas versiones y componentes:
 
 - Java 25 (`maven.compiler.release=25`)
 - Maven 3.8+
-- Spring Boot parent `4.0.4`
+- Spring Boot parent `4.0.4` o ultima version oficial publicada
 - MapStruct `1.5.5.Final`
 - OpenAPI Generator `7.17.0`
 - GraalVM native maven plugin `0.10.6`

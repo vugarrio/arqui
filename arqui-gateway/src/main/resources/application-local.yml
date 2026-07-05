@@ -1,0 +1,16 @@
+# Desarrollo local: micros en localhost. Las variables de entorno tienen
+# precedencia (así funcionará el contenedor del compose si se añade).
+
+services:
+  user: ${SERVICES_USER_URI:http://localhost:8081}
+  catalog: ${SERVICES_CATALOG_URI:http://localhost:8083}
+  notification: ${SERVICES_NOTIFICATION_URI:http://localhost:8082}
+
+spring:
+  # Validación JWT en el edge contra el JWKS de user-ms (fetch lazy + caché).
+  # Defensa en profundidad: los micros re-validan.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${JWT_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
