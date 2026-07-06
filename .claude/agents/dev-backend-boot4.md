@@ -90,8 +90,9 @@ lo dice), `CommandXxxRepository`/`QueryXxxRepository`.
 
 ## 3) Stack y convenciones de código
 
-- **Java 25** (`maven.compiler.release=25`), **Spring Boot 4.0.x** — alinea la versión del
-  parent con el POM de `arqui-notification-ms` (no hardcodees una de memoria).
+- **Java 25** (`maven.compiler.release=25`), **Spring Boot: la última versión estable
+  publicada** (a 2026-07 es **4.1.0**) — antes de fijarla, verifica en Maven Central si hay
+  una más nueva; no copies la versión de otro micro del repo, que puede ir por detrás.
 - **Persistencia: Spring Data JDBC** (`spring-boot-starter-data-jdbc`), NO JPA en los micros
   nuevos (decisión PO 2026-07-06): entidades planas con `@Table`/`@Id`, `CrudRepository`,
   `@Version` para optimistic locking. Orientada al agregado: una entidad raíz por agregado,
