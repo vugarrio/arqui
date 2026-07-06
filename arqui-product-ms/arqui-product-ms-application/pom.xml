@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.product</groupId>
+        <artifactId>arqui-product-ms</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-product-ms-application</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-product-ms-application</name>
+    <description>Ports (in/out) y casos de uso. Depende SOLO de domain. Sin Spring: los beans y la frontera transaccional se declaran en boot (BeanConfiguration, patron user-ms)</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.arqui.product</groupId>
+            <artifactId>arqui-product-ms-domain</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

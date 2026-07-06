@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.arqui.product</groupId>
+    <artifactId>arqui-product-ms</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>arqui-product-ms</name>
+    <description>Microservicio de Producto - fuente de verdad de ficha comercial y precio (fase 1 tienda)</description>
+
+    <!--
+        STACK: Java 25 + Spring Boot 4.0.x (linea adelantada del monorepo, como catalog/notification).
+        Versiones alineadas con arqui-notification-ms para no fragmentar el monorepo.
+        SIN Lombok ni MapStruct: product-ms nace con records y codigo explicito
+        (conventions.md: no introducir Lombok donde no esta).
+        Raiz de paquete: com.arqui.product (convencion objetivo del monorepo, ver docs/design.md).
+    -->
+
+    <modules>
+        <module>arqui-product-ms-domain</module>
+        <module>arqui-product-ms-application</module>
+        <module>arqui-product-ms-infrastructure</module>
+        <module>arqui-product-ms-boot</module>
+    </modules>
+
+    <properties>
+        <java.version>25</java.version>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <spring-boot.version>4.0.5</spring-boot.version>
+        <uuid-creator.version>6.0.0</uuid-creator.version>
+        <openapi-generator.version>7.21.0</openapi-generator.version>
+        <springdoc.version>3.0.2</springdoc.version>
+        <swagger-annotations.version>2.2.45</swagger-annotations.version>
+        <jackson-databind-nullable.version>0.2.9</jackson-databind-nullable.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Spring Boot BOM -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Modulos internos -->
+            <dependency>
+                <groupId>com.arqui.product</groupId>
+                <artifactId>arqui-product-ms-domain</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.product</groupId>
+                <artifactId>arqui-product-ms-application</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.product</groupId>
+                <artifactId>arqui-product-ms-infrastructure</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- UUID v7 - time-ordered, eficiente en indices B-tree y ordena la outbox -->
+            <dependency>
+                <groupId>com.github.f4b6a3</groupId>
+                <artifactId>uuid-creator</artifactId>
+                <version>${uuid-creator.version}</version>
+            </dependency>
+
+            <!-- Swagger annotations (requeridas por el codigo generado del openapi-generator) -->
+            <dependency>
+                <groupId>io.swagger.core.v3</groupId>
+                <artifactId>swagger-annotations</artifactId>
+                <version>${swagger-annotations.version}</version>
+            </dependency>
+
+            <!-- Jackson Nullable (requerido por openApiNullable=true) -->
+            <dependency>
+                <groupId>org.openapitools</groupId>
+                <artifactId>jackson-databind-nullable</artifactId>
+                <version>${jackson-databind-nullable.version}</version>
+            </dependency>
+
+            <!-- Springdoc OpenAPI UI -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <!-- Dependencias comunes a todos los modulos: solo test.
+         domain y application NO llevan ninguna dependencia de framework en main. -->
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.13.0</version>
+                    <configuration>
+                        <release>${maven.compiler.release}</release>
+                        <parameters>true</parameters>
+                    </configuration>
+                </plugin>
+
+                <!-- OpenAPI Generator (gestionado centralmente, lo activa infrastructure) -->
+                <plugin>
+                    <groupId>org.openapitools</groupId>
+                    <artifactId>openapi-generator-maven-plugin</artifactId>
+                    <version>${openapi-generator.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.3</version>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.product</groupId>
+        <artifactId>arqui-product-ms</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-product-ms-infrastructure</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-product-ms-infrastructure</name>
+    <description>Adapters: REST (API-first codegen), JDBC (JdbcProductRepository), outbox (OutboxProductEventPublisher + relay Kafka). ESQUELETO - implementa el dev segun docs/design.md</description>
+
+    <!--
+        TODO(dev): anadir aqui segun docs/design.md:
+        - spring-boot-starter-web + springdoc + swagger-annotations + jackson-databind-nullable
+          y el openapi-generator-maven-plugin (interfaces del openapi.yaml; el controller
+          implementa lo generado, nunca se edita lo generado)
+        - spring-boot-starter-data-jdbc + postgresql (JdbcProductRepository,
+          JdbcMasterdataReplicaRepository, tabla outbox) - Spring Data JDBC,
+          NO JPA (decision PO 2026-07-06 para los micros nuevos)
+        - spring-kafka (relay de outbox: topic arqui.product.events, key = productId)
+        - spring-boot-starter-oauth2-resource-server (JWT contra JWKS de user-ms)
+        - Testcontainers (Postgres + Kafka) en scope test
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>com.arqui.product</groupId>
+            <artifactId>arqui-product-ms-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.product</groupId>
+            <artifactId>arqui-product-ms-application</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

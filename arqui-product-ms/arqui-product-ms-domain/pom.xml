@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.product</groupId>
+        <artifactId>arqui-product-ms</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-product-ms-domain</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-product-ms-domain</name>
+    <description>Dominio puro: modelo, eventos y excepciones. Sin framework. SIN ports (estilo user-ms: los ports los define application)</description>
+
+    <!--
+        RESTRICCION CRITICA: este modulo NO tiene dependencias de Spring ni de ninguna
+        libreria de infraestructura. Solo Java puro + uuid-creator (libreria Java pura
+        para UUID v7, mismo criterio que notification-ms). ArchUnit lo vigila desde boot.
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>com.github.f4b6a3</groupId>
+            <artifactId>uuid-creator</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

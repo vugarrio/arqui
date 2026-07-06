@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.product</groupId>
+        <artifactId>arqui-product-ms</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-product-ms-boot</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-product-ms-boot</name>
+    <description>Unico JAR ejecutable: main, BeanConfiguration (beans de use cases + frontera transaccional), perfiles yml, Liquibase, ArchUnit. ESQUELETO - implementa el dev segun docs/design.md</description>
+
+    <!--
+        TODO(dev): anadir segun docs/design.md:
+        - spring-boot-starter (main + BeanConfiguration declarando los XxxUseCaseImpl como
+          beans con frontera transaccional - patron user-ms, sin @Service/@Transactional
+          en application)
+        - liquibase-core + changelogs (esquema seccion 7 de analysis.md; semilla de
+          replicas masterdata con contexto local)
+        - application.yml (puerto 8085, virtual threads) / -local / -cloud (conventions.md)
+        - logback-spring.xml identico al comun del monorepo
+        - ArchUnit en scope test (fronteras hexagonales + naming ports/adapters)
+        - spring-boot-maven-plugin (repackage) cuando exista la clase main
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>com.arqui.product</groupId>
+            <artifactId>arqui-product-ms-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.product</groupId>
+            <artifactId>arqui-product-ms-application</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.product</groupId>
+            <artifactId>arqui-product-ms-infrastructure</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>
