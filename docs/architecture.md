@@ -133,7 +133,7 @@ gRPC solo lo expone catalog-ms (:9090). Ningún módulo del monorepo lo consume 
 | Servicio | Rol en la tienda | Estado |
 |---|---|---|
 | gateway :8080 | **✅ Operativo (2026-07).** Punto único de entrada: **Spring Cloud Gateway clásico (reactivo/WebFlux)** — decisión por familiaridad: es el que opera en la empresa del autor. Única pieza del repo con WebFlux (no contamina: la convención imperativa aplica dentro de cada micro, no entre procesos). Routing, CORS centralizado, JWT en el edge, traza W3C + `X-Trace-Id`. **Cero lógica de negocio.** Pendiente: cutover de los frontends (fase 1). | hecho |
-| product-ms :8085 | **Nuevo.** Fuente de verdad de ficha de producto y precio. Publica `ProductCreated/Updated`, `PriceChanged`, `ProductDiscontinued`. BD `productdb`. | por crear |
+| product-ms :8085 | **Nuevo.** Fuente de verdad de ficha de producto y precio. Publica `ProductPublished/Updated`, `PriceChanged`, `ProductDiscontinued` — el evento de creación se emite al **publicar**, no al crear el borrador (ver `arqui-product-ms/docs/design.md`). BD `productdb`. | **implementado** (rama `claude/fase1-product-ms`; para cerrar fase 1 faltan CMS y cutover) |
 | order-ms :8084 | **Nuevo.** Carrito (Redis, TTL), pedidos, **stock y reservas** (transacción local en `orderdb`), réplica local de producto/precio, y **módulo interno `payment`** — ver abajo. Publica `OrderPaid`, `OrderExpired`. | por crear |
 | catalog-ms | **Se redefine como masterdata**: taxonomía de categorías, tipos de IVA, marcas. Publica eventos de referencia; **nunca en camino crítico** (se consume por eventos/caché). | existente |
 | user-ms | Suma direcciones de envío (el pedido copia la dirección como snapshot inmutable). | existente |

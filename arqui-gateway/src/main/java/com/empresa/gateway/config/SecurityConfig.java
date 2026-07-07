@@ -35,6 +35,10 @@ public class SecurityConfig {
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers("/actuator/**").permitAll()
                         .pathMatchers(HttpMethod.POST, "/api/auth/**").permitAll()
+                        // Catálogo web público de product-ms: anónimo también en el edge.
+                        // Defensa en profundidad: el micro declara el mismo permitAll y
+                        // el resto de /api/products/** sigue exigiendo JWT + ROLE_ADMIN.
+                        .pathMatchers(HttpMethod.GET, "/api/products/published/**").permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(

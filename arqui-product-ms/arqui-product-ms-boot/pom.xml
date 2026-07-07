@@ -13,33 +13,86 @@
     <artifactId>arqui-product-ms-boot</artifactId>
     <packaging>jar</packaging>
     <name>arqui-product-ms-boot</name>
-    <description>Unico JAR ejecutable: main, BeanConfiguration (beans de use cases + frontera transaccional), perfiles yml, Liquibase, ArchUnit. ESQUELETO - implementa el dev segun docs/design.md</description>
+    <description>Composition root: unico JAR ejecutable. BeanConfiguration (use cases + frontera transaccional), seguridad, perfiles, Liquibase, ArchUnit</description>
 
-    <!--
-        TODO(dev): anadir segun docs/design.md:
-        - spring-boot-starter (main + BeanConfiguration declarando los XxxUseCaseImpl como
-          beans con frontera transaccional - patron user-ms, sin @Service/@Transactional
-          en application)
-        - liquibase-core + changelogs (esquema seccion 7 de analysis.md; semilla de
-          replicas masterdata con contexto local)
-        - application.yml (puerto 8085, virtual threads) / -local / -cloud (conventions.md)
-        - logback-spring.xml identico al comun del monorepo
-        - ArchUnit en scope test (fronteras hexagonales + naming ports/adapters)
-        - spring-boot-maven-plugin (repackage) cuando exista la clase main
-    -->
     <dependencies>
-        <dependency>
-            <groupId>com.arqui.product</groupId>
-            <artifactId>arqui-product-ms-domain</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.arqui.product</groupId>
-            <artifactId>arqui-product-ms-application</artifactId>
-        </dependency>
+        <!-- El boot ensambla el grafo completo -->
         <dependency>
             <groupId>com.arqui.product</groupId>
             <artifactId>arqui-product-ms-infrastructure</artifactId>
         </dependency>
+
+        <!-- Liquibase: declarado aqui para garantizar que LiquibaseAutoConfiguration
+             se activa en spring-boot:run (patron notification-ms) -->
+        <dependency>
+            <groupId>org.liquibase</groupId>
+            <artifactId>liquibase-core</artifactId>
+        </dependency>
+
+        <!-- Actuator para health check y metricas -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- Resource server: valida los JWT RS256 emitidos por user-ms (JWKS) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+
+        <!-- Micrometer Tracing (OTel): en Boot 4 hacen falta las dos piezas -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing-bridge-otel</artifactId>
+        </dependency>
+
+        <!-- Tests: ArchUnit (fronteras + naming) y slice de seguridad del controller -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Boot 4 modulariza los slices de test: @WebMvcTest vive en su starter propio -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Spring Boot Plugin: genera el uber-JAR ejecutable -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring-boot.version}</version>
+                <configuration>
+                    <mainClass>com.arqui.product.boot.ProductMsApplication</mainClass>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 
 </project>

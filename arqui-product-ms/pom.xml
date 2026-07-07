@@ -31,12 +31,17 @@
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
-        <spring-boot.version>4.0.5</spring-boot.version>
+        <!-- 4.1.0 = última estable publicada en Maven Central (verificado 2026-07-06) -->
+        <spring-boot.version>4.1.0</spring-boot.version>
         <uuid-creator.version>6.0.0</uuid-creator.version>
         <openapi-generator.version>7.21.0</openapi-generator.version>
-        <springdoc.version>3.0.2</springdoc.version>
+        <springdoc.version>3.0.3</springdoc.version>
         <swagger-annotations.version>2.2.45</swagger-annotations.version>
         <jackson-databind-nullable.version>0.2.9</jackson-databind-nullable.version>
+        <archunit.version>1.4.2</archunit.version>
+        <json-schema-validator.version>3.0.5</json-schema-validator.version>
+        <!-- Alineado con la version que usa spring-boot-testcontainers 4.1.0 -->
+        <testcontainers.version>2.0.5</testcontainers.version>
     </properties>
 
     <dependencyManagement>
@@ -93,6 +98,29 @@
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
                 <version>${springdoc.version}</version>
+            </dependency>
+
+            <!-- Testcontainers 2.x (los artefactos van con prefijo testcontainers-*) -->
+            <dependency>
+                <groupId>org.testcontainers</groupId>
+                <artifactId>testcontainers-bom</artifactId>
+                <version>${testcontainers.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- ArchUnit: fronteras hexagonales y naming (design.md seccion 8) -->
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit-junit5</artifactId>
+                <version>${archunit.version}</version>
+            </dependency>
+
+            <!-- Validador JSON Schema para los contract tests del productor (contracts/) -->
+            <dependency>
+                <groupId>com.networknt</groupId>
+                <artifactId>json-schema-validator</artifactId>
+                <version>${json-schema-validator.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

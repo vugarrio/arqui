@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arqui.local/contracts/price-changed.v1.schema.json",
+  "title": "PriceChanged v1",
+  "description": "Cambio de precio de un producto PUBLICADO (UC-04). Evento de primera clase: los consumidores actualizan su réplica — order-ms JAMÁS repricea pedidos (el precio de línea es snapshot).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "schemaVersion", "occurredOn", "aggregateId", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "const": "PriceChanged" },
+    "schemaVersion": { "const": 1 },
+    "occurredOn": { "type": "string", "format": "date-time" },
+    "aggregateId": { "type": "string", "format": "uuid" },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["productId", "sku", "previousPrice", "newPrice", "reason"],
+      "properties": {
+        "productId": { "type": "string", "format": "uuid" },
+        "sku": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9-]{2,39}$" },
+        "previousPrice": { "$ref": "#/$defs/money" },
+        "newPrice": { "$ref": "#/$defs/money" },
+        "reason": { "type": "string", "minLength": 1 }
+      }
+    }
+  },
+  "$defs": {
+    "money": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amount", "currency"],
+      "properties": {
+        "amount": { "type": "number", "exclusiveMinimum": 0 },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3 }
+      }
+    }
+  }
+}

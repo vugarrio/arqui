@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Semilla de desarrollo de las réplicas de masterdata (design.md §6, A-3):
+         mientras catalog-ms no publique CategoryChanged/TaxRateChanged, las réplicas
+         se siembran por migración. SOLO contexto local — jamás en el changelog
+         incondicional (spring.liquibase.contexts=local en el perfil local). -->
+
+    <changeSet id="0005-masterdata-seed-local" author="dev-backend-boot4" context="local">
+        <comment>Datos de desarrollo para validar I-6 (blanda y estricta) en local</comment>
+        <sql dbms="postgresql">
+            INSERT INTO md_categoria (id, nombre) VALUES
+                ('cat-001', 'Periféricos'),
+                ('cat-002', 'Audio'),
+                ('cat-003', 'Software');
+
+            INSERT INTO md_marca (id, nombre) VALUES
+                ('brand-001', 'KeyTron'),
+                ('brand-042', 'Auralis'),
+                ('brand-100', 'SoftWorks');
+
+            INSERT INTO md_tipo_iva (id, nombre, porcentaje) VALUES
+                ('iva-general', 'IVA general', 21.00),
+                ('iva-reducido', 'IVA reducido', 10.00),
+                ('iva-superreducido', 'IVA superreducido', 4.00);
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">
+                DELETE FROM md_tipo_iva WHERE id IN ('iva-general','iva-reducido','iva-superreducido');
+                DELETE FROM md_marca WHERE id IN ('brand-001','brand-042','brand-100');
+                DELETE FROM md_categoria WHERE id IN ('cat-001','cat-002','cat-003');
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

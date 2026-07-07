@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arqui.local/contracts/product-updated.v1.schema.json",
+  "title": "ProductUpdated v1",
+  "description": "Edición de ficha de un producto PUBLICADO (UC-02). Mismo snapshot completo que ProductPublished: reemplazo, no parche. La completitud comercial (I-4) garantiza description y mainImageUrl presentes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "schemaVersion", "occurredOn", "aggregateId", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "const": "ProductUpdated" },
+    "schemaVersion": { "const": 1 },
+    "occurredOn": { "type": "string", "format": "date-time" },
+    "aggregateId": { "type": "string", "format": "uuid" },
+    "payload": { "$ref": "#/$defs/productSnapshot" }
+  },
+  "$defs": {
+    "money": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amount", "currency"],
+      "properties": {
+        "amount": { "type": "number", "exclusiveMinimum": 0 },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3 }
+      }
+    },
+    "productSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["productId", "sku", "name", "description", "type", "categoryId", "brandId", "taxRateId", "price", "mainImageUrl", "digitalAssetRef", "publishedAt"],
+      "properties": {
+        "productId": { "type": "string", "format": "uuid" },
+        "sku": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9-]{2,39}$" },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "type": { "enum": ["PHYSICAL", "DIGITAL"] },
+        "categoryId": { "type": "string", "minLength": 1 },
+        "brandId": { "type": "string", "minLength": 1 },
+        "taxRateId": { "type": "string", "minLength": 1 },
+        "price": { "$ref": "#/$defs/money" },
+        "mainImageUrl": { "type": "string", "minLength": 1 },
+        "digitalAssetRef": { "type": ["string", "null"] },
+        "publishedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

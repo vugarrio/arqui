@@ -5,6 +5,7 @@ services:
   user: ${SERVICES_USER_URI:http://localhost:8081}
   catalog: ${SERVICES_CATALOG_URI:http://localhost:8083}
   notification: ${SERVICES_NOTIFICATION_URI:http://localhost:8082}
+  product: ${SERVICES_PRODUCT_URI:http://localhost:8085}
 
 spring:
   # Validación JWT en el edge contra el JWKS de user-ms (fetch lazy + caché).

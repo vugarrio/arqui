@@ -13,6 +13,7 @@
 #   user-ms          :8081  (Java 21)
 #   notification-ms  :8082  (Java 25)
 #   catalog-ms       :8083  (Java 25, gRPC :9090)
+#   product-ms       :8085  (Java 25, Boot 4)
 #   web (Vite)       :5174
 #   cms (Vite)       :5175
 #
@@ -72,6 +73,7 @@ build() {
 build "catalog-ms"      "$WORKSPACE_DIR/arqui-catalog-ms"      "$JAVA25"
 build "user-ms"         "$WORKSPACE_DIR/arqui-user-ms"         "$JAVA21"
 build "notification-ms" "$WORKSPACE_DIR/arqui-notification-ms" "$JAVA25"
+build "product-ms"      "$WORKSPACE_DIR/arqui-product-ms"      "$JAVA25"
 build "gateway"         "$WORKSPACE_DIR/arqui-gateway"         "$JAVA25"
 
 if [ ! -d "$WORKSPACE_DIR/arqui-web/node_modules" ]; then
@@ -136,6 +138,9 @@ launch "notification-ms" 8082 \
 
 launch "catalog-ms" 8083 \
   "cd '$WORKSPACE_DIR/arqui-catalog-ms/catalog-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+
+launch "product-ms" 8085 \
+  "cd '$WORKSPACE_DIR/arqui-product-ms/arqui-product-ms-boot' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
 
 # --strictPort: si el 5174 está ocupado Vite falla con error claro
 # en lugar de saltar a otro puerto en silencio
@@ -209,6 +214,8 @@ check_service "notification-ms" "http://localhost:8082/actuator/health" 120 \
 # catalog sirve TODO bajo el context-path /api/v1 (también actuator y swagger)
 check_service "catalog-ms"      "http://localhost:8083/api/v1/actuator/health" 150 \
   "http://localhost:8083/api/v1/openapi/ui.html"
+check_service "product-ms"      "http://localhost:8085/actuator/health" 120 \
+  "http://localhost:8085/swagger-ui/index.html"
 check_service "web"             "http://localhost:5174/" 60 \
   "http://localhost:5174"
 check_service "cms"             "http://localhost:5175/" 60 \

@@ -1,0 +1,33 @@
+# Desarrollo local: infraestructura del docker-compose del monorepo
+# (postgres :5432, kafka :9092) y JWKS de user-ms en :8081.
+# NO commitar credenciales reales en este fichero.
+
+spring:
+  # Resource server: JWKS de user-ms (fetch lazy + caché: arranca aunque user-ms caiga)
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${JWT_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+
+  datasource:
+    # connectTimeout=3: TCP timeout (s) al conectar; socketTimeout=5: máx (s) esperando respuesta
+    url: jdbc:postgresql://localhost:5432/productdb?connectTimeout=3&socketTimeout=5
+    username: arqui_owner
+    password: arqui_password
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 3000
+      initialization-fail-timeout: 3000
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+
+  liquibase:
+    # Ejecuta también las semillas de réplicas masterdata (changesets context="local")
+    contexts: local
+
+logging:
+  level:
+    com.arqui.product: DEBUG

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Master changelog de productdb. Migración incremental: añadir changelogs
+         en orden numérico, nunca editar uno ya aplicado.
+         Las semillas de desarrollo van con context="local" (spring.liquibase.contexts). -->
+
+    <include file="db/changelogs/changelog-0001-schema.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelogs/changelog-0002-masterdata-seed.xml" relativeToChangelogFile="false"/>
+
+</databaseChangeLog>

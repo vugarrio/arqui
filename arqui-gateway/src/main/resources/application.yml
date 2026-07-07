@@ -39,6 +39,11 @@ spring:
                 - Path=/api/notifications/**
               filters:
                 - RewritePath=/api/notifications(?<segment>/?.*), /notifications$\{segment}
+            # product expone la MISMA ruta que el gateway: sin rewrite
+            - id: product
+              uri: ${services.product}
+              predicates:
+                - Path=/api/products/**
 
 management:
   endpoints:

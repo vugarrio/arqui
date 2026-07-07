@@ -5,6 +5,7 @@ services:
   user: ${SERVICES_USER_URI}
   catalog: ${SERVICES_CATALOG_URI}
   notification: ${SERVICES_NOTIFICATION_URI}
+  product: ${SERVICES_PRODUCT_URI}
 
 spring:
   security:

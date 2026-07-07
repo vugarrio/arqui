@@ -1,0 +1,921 @@
+openapi: 3.0.3
+info:
+  title: Product Microservice API
+  description: |
+    API del contexto Producto (product-ms, fase 1 tienda).
+
+    Un solo contrato con **dos superficies de seguridad**:
+    - **CMS** (`/api/products/...`): operaciones de gestión de catálogo. Requieren JWT
+      (`bearerAuth`) con rol `ROLE_ADMIN` (anotado por operación con `x-required-roles`).
+    - **Web pública** (`/api/products/published/...`): subárbol propio de solo lectura,
+      sin autenticación. Solo expone productos en estado PUBLICADO por construcción
+      (el port in público no sabe listar borradores).
+
+    Ciclo de vida del producto: `DRAFT → PUBLISHED → DISCONTINUED` (terminal).
+    Las transiciones se ejecutan con sub-recursos de acción (`/publish`, `/discontinue`,
+    `/price-changes`), no con un PATCH genérico de estado.
+
+    Mapeo de errores de negocio:
+    - `404` producto no encontrado.
+    - `409` SKU duplicado (alta) o transición de estado inválida.
+    - `422` producto no publicable: incluye la lista de carencias (`missing`).
+    - `400` datos de entrada inválidos (formato de SKU, precio, moneda...).
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Gateway (punto de entrada real de los consumidores; valida el JWT en el edge y propaga la cabecera x-user-id)
+  - url: http://localhost:8085
+    description: Acceso directo al microservicio en desarrollo local (misma ruta que el gateway, sin rewrite)
+security:
+  - bearerAuth: []
+tags:
+  - name: products
+    description: Gestión de catálogo (CMS) — requiere rol de administración
+  - name: published-products
+    description: Catálogo web público — solo productos publicados, sin autenticación
+
+paths:
+  /api/products:
+    post:
+      tags:
+        - products
+      summary: Crear un producto en borrador
+      description: |
+        UC-01. Alta de la ficha comercial en estado `DRAFT`. Las referencias de masterdata
+        (categoría, marca, tipo de IVA) se validan de forma **blanda**: si alguna no existe
+        en la réplica local, el alta se admite y la respuesta incluye el aviso en
+        `masterdataWarnings` (la validación estricta ocurre al publicar).
+        Requiere rol `ROLE_ADMIN`.
+      operationId: createProduct
+      x-required-roles:
+        - ROLE_ADMIN
+      parameters:
+        - $ref: '#/components/parameters/XUserIdHeader'
+      requestBody:
+        description: Datos de alta del producto (el autor viaja en la cabecera x-user-id, no en el cuerpo)
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductRequest'
+      responses:
+        '201':
+          description: Producto creado en borrador. Incluye los avisos de masterdata desconocida (validación blanda).
+          headers:
+            Location:
+              description: URI del producto creado (`/api/products/{id}`)
+              schema:
+                type: string
+                example: /api/products/0197a1b2-c3d4-7e5f-8a90-b1c2d3e4f5a6
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductWithWarningsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Ya existe un producto con ese SKU (I-2, identidad comercial única)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags:
+        - products
+      summary: Listado de productos del CMS
+      description: |
+        UC-06 (listado). Devuelve productos en **cualquier estado**, paginados, con filtros
+        opcionales por estado, categoría y texto libre (nombre/descripción).
+        Requiere rol `ROLE_ADMIN`.
+      operationId: searchProducts
+      x-required-roles:
+        - ROLE_ADMIN
+      parameters:
+        - name: status
+          in: query
+          description: Filtro por estado del ciclo de vida
+          required: false
+          schema:
+            $ref: '#/components/schemas/ProductStatus'
+        - name: categoryId
+          in: query
+          description: Filtro por id de categoría (referencia opaca de catalog-ms)
+          required: false
+          schema:
+            type: string
+            example: cat-001
+        - name: text
+          in: query
+          description: Búsqueda de texto libre sobre nombre y descripción
+          required: false
+          schema:
+            type: string
+            example: teclado
+        - $ref: '#/components/parameters/PageQuery'
+        - $ref: '#/components/parameters/SizeQuery'
+      responses:
+        '200':
+          description: Página de productos del catálogo (todos los estados)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductPageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/products/{id}:
+    put:
+      tags:
+        - products
+      summary: Editar la ficha de un producto
+      description: |
+        UC-02. Edita la ficha comercial: nombre, descripción, imagen, referencias de
+        masterdata y artefacto digital. **Nunca** el precio (usar `/price-changes`),
+        ni el tipo, ni el SKU (inmutables tras el alta).
+
+        En `DRAFT` la validación de masterdata es blanda (avisos en la respuesta).
+        En `PUBLISHED` la edición debe mantener la completitud comercial: si la rompe,
+        se rechaza con `422` y la lista de carencias. Un producto `DISCONTINUED` no se
+        edita (`409`, estado terminal). Requiere rol `ROLE_ADMIN`.
+      operationId: updateProduct
+      x-required-roles:
+        - ROLE_ADMIN
+      parameters:
+        - $ref: '#/components/parameters/ProductIdPath'
+      requestBody:
+        description: Nueva ficha comercial del producto
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProductRequest'
+      responses:
+        '200':
+          description: Ficha actualizada. Incluye los avisos de masterdata desconocida (validación blanda en borrador).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductWithWarningsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/ProductNotFound'
+        '409':
+          description: El producto está descatalogado (estado terminal, no admite edición)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/NotPublishable'
+
+  /api/products/{id}/publish:
+    post:
+      tags:
+        - products
+      summary: Publicar un producto
+      description: |
+        UC-03. Transición `DRAFT → PUBLISHED`. Valida de forma **estricta** la completitud
+        comercial (I-4/I-5/I-6): datos obligatorios, artefacto digital si el tipo es
+        `DIGITAL` y referencias de masterdata existentes en la réplica local. Si falta
+        algo, responde `422` con la lista de carencias. Emite el evento `ProductPublished`.
+        Requiere rol `ROLE_ADMIN`.
+      operationId: publishProduct
+      x-required-roles:
+        - ROLE_ADMIN
+      parameters:
+        - $ref: '#/components/parameters/ProductIdPath'
+      responses:
+        '200':
+          description: Producto publicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/ProductNotFound'
+        '409':
+          description: Transición inválida (el producto no está en borrador)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/NotPublishable'
+
+  /api/products/{id}/price-changes:
+    post:
+      tags:
+        - products
+      summary: Cambiar el precio vigente
+      description: |
+        UC-04. Registra un nuevo precio de venta (PVP con IVA incluido) con motivo
+        obligatorio. El historial no admite huecos ni solapes por construcción: la vigencia
+        anterior se cierra en el mismo instante en que se abre la nueva (I-7). El autor
+        del cambio viaja en la cabecera `x-user-id`. En `PUBLISHED` emite el evento
+        `PriceChanged`. Requiere rol `ROLE_ADMIN`.
+      operationId: changePrice
+      x-required-roles:
+        - ROLE_ADMIN
+      parameters:
+        - $ref: '#/components/parameters/ProductIdPath'
+        - $ref: '#/components/parameters/XUserIdHeader'
+      requestBody:
+        description: Nuevo precio con su motivo
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePriceRequest'
+      responses:
+        '201':
+          description: Cambio de precio registrado. Devuelve el producto con el nuevo precio vigente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/ProductNotFound'
+        '409':
+          description: Estado inválido para cambiar precio (producto descatalogado)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags:
+        - products
+      summary: Historial de precios de un producto
+      description: |
+        Auditoría de UC-04: vigencias de precio del producto (quién, cuándo y por qué),
+        ordenadas de la más reciente a la más antigua. La vigencia actual tiene
+        `validTo: null`. Requiere rol `ROLE_ADMIN`.
+      operationId: getPriceHistory
+      x-required-roles:
+        - ROLE_ADMIN
+      parameters:
+        - $ref: '#/components/parameters/ProductIdPath'
+      responses:
+        '200':
+          description: Historial completo de vigencias de precio
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PricePeriodResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/ProductNotFound'
+
+  /api/products/{id}/discontinue:
+    post:
+      tags:
+        - products
+      summary: Descatalogar un producto
+      description: |
+        UC-05. Transición `PUBLISHED → DISCONTINUED` (estado terminal: no se reedita ni se
+        vuelve a publicar). El motivo es opcional. Emite el evento `ProductDiscontinued`.
+        Requiere rol `ROLE_ADMIN`.
+      operationId: discontinueProduct
+      x-required-roles:
+        - ROLE_ADMIN
+      parameters:
+        - $ref: '#/components/parameters/ProductIdPath'
+      requestBody:
+        description: Motivo de la descatalogación (opcional)
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiscontinueProductRequest'
+      responses:
+        '200':
+          description: Producto descatalogado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/ProductNotFound'
+        '409':
+          description: Transición inválida (el producto no está publicado)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/products/published:
+    get:
+      tags:
+        - published-products
+      summary: Listado público de productos publicados
+      description: |
+        UC-07 (listado web). Catálogo visible en la tienda: **solo** productos en estado
+        `PUBLISHED`, por construcción (el caso de uso público no sabe listar borradores).
+        Operación pública: no requiere autenticación.
+      operationId: searchPublishedProducts
+      security: []
+      parameters:
+        - name: categoryId
+          in: query
+          description: Filtro por id de categoría (referencia opaca de catalog-ms)
+          required: false
+          schema:
+            type: string
+            example: cat-001
+        - $ref: '#/components/parameters/PageQuery'
+        - $ref: '#/components/parameters/SizeQuery'
+      responses:
+        '200':
+          description: Página de productos publicados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishedProductPageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/products/published/{idOrSku}:
+    get:
+      tags:
+        - published-products
+      summary: Ficha pública de un producto publicado
+      description: |
+        UC-07 (ficha web). Localiza el producto por su id técnico (UUID) o por su SKU
+        (identidad comercial). Si el producto no existe **o no está publicado**, responde
+        `404` — un borrador o un descatalogado son indistinguibles de "no existe" para el
+        público. Operación pública: no requiere autenticación.
+      operationId: getPublishedProduct
+      security: []
+      parameters:
+        - name: idOrSku
+          in: path
+          description: Id técnico (UUID) o SKU del producto
+          required: true
+          schema:
+            type: string
+            example: TECL-MEC-001
+      responses:
+        '200':
+          description: Ficha pública del producto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishedProductResponse'
+        '404':
+          description: Producto no encontrado o no publicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT emitido por user-ms; el gateway lo valida en el edge y el micro lo re-valida contra el JWKS de user-ms (defensa en profundidad)
+
+  parameters:
+    ProductIdPath:
+      name: id
+      in: path
+      description: Id técnico del producto (UUID v7)
+      required: true
+      schema:
+        type: string
+        format: uuid
+        example: 0197a1b2-c3d4-7e5f-8a90-b1c2d3e4f5a6
+    PageQuery:
+      name: page
+      in: query
+      description: Número de página (empieza en 0)
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        default: 0
+    SizeQuery:
+      name: size
+      in: query
+      description: Tamaño de página
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 100
+        default: 20
+    XUserIdHeader:
+      name: x-user-id
+      in: header
+      description: Identificador del usuario autenticado, inyectado por el gateway a partir del JWT. Se usa como autor (`actorId`) en la trazabilidad de negocio.
+      required: true
+      schema:
+        type: string
+        example: admin@arqui.com
+
+  responses:
+    BadRequest:
+      description: Datos de entrada inválidos (formato de SKU, precio no positivo, moneda no soportada, campos obligatorios ausentes...)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Token JWT ausente, inválido o expirado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: El token es válido pero no tiene el rol requerido (ROLE_ADMIN)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ProductNotFound:
+      description: Producto no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotPublishable:
+      description: El producto no cumple la completitud comercial — la lista `missing` detalla cada carencia
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProductNotPublishableResponse'
+
+  schemas:
+    ProductType:
+      type: string
+      description: Tipo de producto. Los DIGITAL exigen referencia de artefacto de entrega para publicarse (I-5).
+      enum:
+        - PHYSICAL
+        - DIGITAL
+      example: DIGITAL
+
+    ProductStatus:
+      type: string
+      description: Estado del ciclo de vida comercial (I-3). DISCONTINUED es terminal.
+      enum:
+        - DRAFT
+        - PUBLISHED
+        - DISCONTINUED
+      example: PUBLISHED
+
+    MoneyDto:
+      type: object
+      description: Precio de venta (PVP con IVA incluido). Importe > 0 con 2 decimales máximo (I-1).
+      required:
+        - amount
+        - currency
+      properties:
+        amount:
+          type: number
+          description: Importe, mayor que cero, máximo 2 decimales
+          exclusiveMinimum: true
+          minimum: 0
+          multipleOf: 0.01
+          example: 89.99
+        currency:
+          type: string
+          description: Código ISO 4217 de la moneda. Fase 1 solo se admite EUR.
+          minLength: 3
+          maxLength: 3
+          example: EUR
+
+    CreateProductRequest:
+      type: object
+      description: Alta de producto en borrador (UC-01). Alineado campo a campo con CreateProductCommand (el actorId viaja en la cabecera x-user-id).
+      required:
+        - sku
+        - name
+        - type
+        - categoryId
+        - brandId
+        - taxRateId
+        - initialPriceAmount
+        - initialPriceCurrency
+      properties:
+        sku:
+          type: string
+          description: Identidad comercial, única e inmutable tras el alta (I-2). Mayúsculas, dígitos y guiones, 3-40 caracteres, empieza por alfanumérico.
+          pattern: '^[A-Z0-9][A-Z0-9-]{2,39}$'
+          example: TECL-MEC-001
+        name:
+          type: string
+          description: Nombre comercial del producto
+          minLength: 1
+          maxLength: 255
+          example: Teclado mecánico 75%
+        type:
+          $ref: '#/components/schemas/ProductType'
+        description:
+          type: string
+          description: Descripción comercial (obligatoria para publicar, opcional en borrador)
+          example: Teclado mecánico compacto con switches intercambiables en caliente.
+        categoryId:
+          type: string
+          description: Referencia opaca a la categoría del masterdata de catalog-ms
+          example: cat-001
+        brandId:
+          type: string
+          description: Referencia opaca a la marca del masterdata de catalog-ms
+          example: brand-042
+        taxRateId:
+          type: string
+          description: Referencia opaca al tipo de IVA del masterdata de catalog-ms
+          example: iva-general
+        mainImageUrl:
+          type: string
+          description: URL de la imagen principal (obligatoria para publicar, opcional en borrador)
+          example: https://cdn.arqui.local/products/tecl-mec-001.jpg
+        digitalAssetRef:
+          type: string
+          description: Referencia del artefacto de entrega. Obligatoria si el tipo es DIGITAL, prohibida si es PHYSICAL (I-5).
+          example: asset://downloads/manual-premium-v2.pdf
+        initialPriceAmount:
+          type: number
+          description: Importe del precio inicial (mayor que cero, máximo 2 decimales)
+          exclusiveMinimum: true
+          minimum: 0
+          multipleOf: 0.01
+          example: 89.99
+        initialPriceCurrency:
+          type: string
+          description: Moneda del precio inicial (fase 1 solo EUR)
+          minLength: 3
+          maxLength: 3
+          example: EUR
+
+    UpdateProductRequest:
+      type: object
+      description: Edición de ficha (UC-02). Alineado campo a campo con UpdateProductCommand — ni precio, ni tipo, ni SKU (inmutables o con comando propio).
+      required:
+        - name
+        - categoryId
+        - brandId
+        - taxRateId
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: Teclado mecánico 75% (edición 2026)
+        description:
+          type: string
+          example: Teclado mecánico compacto con switches intercambiables en caliente.
+        mainImageUrl:
+          type: string
+          example: https://cdn.arqui.local/products/tecl-mec-001-v2.jpg
+        categoryId:
+          type: string
+          example: cat-001
+        brandId:
+          type: string
+          example: brand-042
+        taxRateId:
+          type: string
+          example: iva-general
+        digitalAssetRef:
+          type: string
+          description: Referencia del artefacto de entrega (solo productos DIGITAL)
+          example: asset://downloads/manual-premium-v2.pdf
+
+    ChangePriceRequest:
+      type: object
+      description: Nuevo precio vigente con motivo (UC-04). Alineado con ChangePriceCommand (el actorId viaja en la cabecera x-user-id).
+      required:
+        - amount
+        - currency
+        - reason
+      properties:
+        amount:
+          type: number
+          description: Nuevo importe (mayor que cero, máximo 2 decimales)
+          exclusiveMinimum: true
+          minimum: 0
+          multipleOf: 0.01
+          example: 79.99
+        currency:
+          type: string
+          description: Moneda del nuevo precio (fase 1 solo EUR)
+          minLength: 3
+          maxLength: 3
+          example: EUR
+        reason:
+          type: string
+          description: Motivo del cambio, obligatorio para la auditoría del historial
+          minLength: 1
+          example: Rebajas de verano
+
+    DiscontinueProductRequest:
+      type: object
+      description: Descatalogación (UC-05). Alineado con DiscontinueProductCommand.
+      properties:
+        reason:
+          type: string
+          description: Motivo de la descatalogación (opcional)
+          example: Fin de vida del proveedor
+
+    ProductResponse:
+      type: object
+      description: Ficha completa del producto para el CMS — cualquier estado, con el ciclo de vida aplanado (status + fechas según estado).
+      required:
+        - id
+        - sku
+        - name
+        - type
+        - status
+        - categoryId
+        - brandId
+        - taxRateId
+        - currentPrice
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Id técnico (UUID v7, time-ordered)
+          example: 0197a1b2-c3d4-7e5f-8a90-b1c2d3e4f5a6
+        sku:
+          type: string
+          pattern: '^[A-Z0-9][A-Z0-9-]{2,39}$'
+          example: TECL-MEC-001
+        name:
+          type: string
+          example: Teclado mecánico 75%
+        description:
+          type: string
+          example: Teclado mecánico compacto con switches intercambiables en caliente.
+        type:
+          $ref: '#/components/schemas/ProductType'
+        status:
+          $ref: '#/components/schemas/ProductStatus'
+        publishedAt:
+          type: string
+          format: date-time
+          description: Instante de publicación. Solo presente si el producto está o estuvo publicado.
+          example: '2026-07-06T10:00:00Z'
+        discontinuedAt:
+          type: string
+          format: date-time
+          description: Instante de descatalogación. Solo presente en estado DISCONTINUED.
+          example: '2026-09-01T08:30:00Z'
+        discontinuedReason:
+          type: string
+          description: Motivo de la descatalogación. Solo presente en estado DISCONTINUED y si se informó.
+          example: Fin de vida del proveedor
+        categoryId:
+          type: string
+          example: cat-001
+        brandId:
+          type: string
+          example: brand-042
+        taxRateId:
+          type: string
+          example: iva-general
+        mainImageUrl:
+          type: string
+          example: https://cdn.arqui.local/products/tecl-mec-001.jpg
+        digitalAssetRef:
+          type: string
+          description: Referencia del artefacto de entrega (solo productos DIGITAL)
+          example: asset://downloads/manual-premium-v2.pdf
+        currentPrice:
+          $ref: '#/components/schemas/MoneyDto'
+
+    ProductWithWarningsResponse:
+      type: object
+      description: Resultado de crear/editar (UC-01/UC-02) — el producto más los avisos de masterdata desconocida (validación blanda I-6 en borrador). Alineado con ProductWithWarnings.
+      required:
+        - product
+        - masterdataWarnings
+      properties:
+        product:
+          $ref: '#/components/schemas/ProductResponse'
+        masterdataWarnings:
+          type: array
+          description: Avisos de referencias de masterdata no encontradas en la réplica local. Vacío si todas las referencias existen.
+          items:
+            type: string
+          example:
+            - "La categoría 'cat-999' no existe en la réplica de masterdata"
+
+    PublishedProductResponse:
+      type: object
+      description: Ficha pública del producto para la web — sin maquinaria de ciclo de vida (siempre PUBLISHED) ni referencia del artefacto de entrega (la entrega es asunto de notification-ms tras la compra).
+      required:
+        - id
+        - sku
+        - name
+        - type
+        - categoryId
+        - brandId
+        - taxRateId
+        - currentPrice
+        - publishedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 0197a1b2-c3d4-7e5f-8a90-b1c2d3e4f5a6
+        sku:
+          type: string
+          pattern: '^[A-Z0-9][A-Z0-9-]{2,39}$'
+          example: TECL-MEC-001
+        name:
+          type: string
+          example: Teclado mecánico 75%
+        description:
+          type: string
+          example: Teclado mecánico compacto con switches intercambiables en caliente.
+        type:
+          $ref: '#/components/schemas/ProductType'
+        categoryId:
+          type: string
+          example: cat-001
+        brandId:
+          type: string
+          example: brand-042
+        taxRateId:
+          type: string
+          example: iva-general
+        mainImageUrl:
+          type: string
+          example: https://cdn.arqui.local/products/tecl-mec-001.jpg
+        currentPrice:
+          $ref: '#/components/schemas/MoneyDto'
+        publishedAt:
+          type: string
+          format: date-time
+          example: '2026-07-06T10:00:00Z'
+
+    PricePeriodResponse:
+      type: object
+      description: Vigencia de precio del historial (I-7) — quién, cuándo y por qué. La vigencia actual tiene validTo = null.
+      required:
+        - price
+        - validFrom
+        - reason
+        - changedBy
+      properties:
+        price:
+          $ref: '#/components/schemas/MoneyDto'
+        validFrom:
+          type: string
+          format: date-time
+          example: '2026-07-06T10:00:00Z'
+        validTo:
+          type: string
+          format: date-time
+          nullable: true
+          description: Fin de la vigencia. null indica la vigencia actual.
+          example: null
+        reason:
+          type: string
+          example: Precio inicial
+        changedBy:
+          type: string
+          description: Autor del cambio (propagado desde la cabecera x-user-id)
+          example: admin@arqui.com
+
+    ProductPageResponse:
+      type: object
+      description: Página de productos del CMS. Alineada con PageResult (content, page, size, totalElements) más totalPages derivado.
+      required:
+        - content
+        - page
+        - size
+        - totalElements
+        - totalPages
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductResponse'
+        page:
+          type: integer
+          format: int32
+          example: 0
+        size:
+          type: integer
+          format: int32
+          example: 20
+        totalElements:
+          type: integer
+          format: int64
+          example: 42
+        totalPages:
+          type: integer
+          format: int32
+          example: 3
+
+    PublishedProductPageResponse:
+      type: object
+      description: Página de productos publicados para la web pública. Alineada con PageResult más totalPages derivado.
+      required:
+        - content
+        - page
+        - size
+        - totalElements
+        - totalPages
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublishedProductResponse'
+        page:
+          type: integer
+          format: int32
+          example: 0
+        size:
+          type: integer
+          format: int32
+          example: 20
+        totalElements:
+          type: integer
+          format: int64
+          example: 42
+        totalPages:
+          type: integer
+          format: int32
+          example: 3
+
+    ErrorResponse:
+      type: object
+      description: Error estándar del microservicio (mismo estilo que user-ms, con código técnico estable para distinguir causas bajo el mismo status HTTP).
+      required:
+        - status
+        - code
+        - message
+        - timestamp
+      properties:
+        status:
+          type: integer
+          format: int32
+          description: Código de estado HTTP
+          example: 409
+        code:
+          type: string
+          description: 'Código técnico estable del error de negocio. Valores actuales: VALIDATION_ERROR, DUPLICATE_SKU, INVALID_STATE_TRANSITION, PRODUCT_NOT_FOUND, PRODUCT_NOT_PUBLISHABLE, UNAUTHORIZED, FORBIDDEN, INTERNAL_ERROR.'
+          example: DUPLICATE_SKU
+        message:
+          type: string
+          description: Descripción legible del error
+          example: "Ya existe un producto con el SKU 'TECL-MEC-001'"
+        timestamp:
+          type: string
+          format: date-time
+          example: '2026-07-06T10:00:00Z'
+
+    ProductNotPublishableResponse:
+      description: Variante de error 422 — el producto no cumple la completitud comercial y la lista missing detalla cada carencia (I-4/I-5/I-6).
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+        - type: object
+          required:
+            - missing
+          properties:
+            missing:
+              type: array
+              description: Lista de carencias que impiden la publicación
+              items:
+                type: string
+              example:
+                - La descripción comercial es obligatoria para publicar
+                - "La categoría 'cat-999' no existe en el masterdata"
+                - Un producto DIGITAL requiere referencia de artefacto de entrega
