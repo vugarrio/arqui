@@ -1,0 +1,134 @@
+package com.arqui.order.domain.stock;
+
+import com.arqui.order.domain.exception.InsufficientStockException;
+import com.arqui.order.domain.exception.InvalidOrderDataException;
+import com.arqui.order.domain.exception.InvalidStockOperationException;
+import com.arqui.order.domain.shared.OrderId;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Aggregate root del stock físico (order-ms es el dueño — architecture.md).
+ * Identidad = productId de la réplica. Los digitales NO tienen StockItem.
+ *
+ * disponible = on_hand − Σ reservas ACTIVE (I-7): cálculo, nunca columna.
+ * on_hand solo cambia por entrada de gestor, ajuste o confirmación de venta, y todo
+ * cambio acumula un {@link StockMovement} que la application persiste (I-11).
+ *
+ * Concurrencia de campaña: la protección real de I-7 es el lock pesimista por producto
+ * en el adapter ({@code findByIdsLocking}, diseño §4.3); este agregado garantiza el
+ * invariante DENTRO de la transacción que lo cargó.
+ */
+public class StockItem {
+
+    private final UUID productId;
+    private int onHand;
+    private final List<StockReservation> reservations;
+    private final List<StockMovement> pendingMovements = new ArrayList<>();
+
+    private StockItem(UUID productId, int onHand, List<StockReservation> reservations) {
+        if (productId == null) {
+            throw new InvalidOrderDataException("El stock requiere productId");
+        }
+        if (onHand < 0) {
+            throw new InvalidOrderDataException("on_hand no puede ser negativo (I-7)");
+        }
+        this.productId = productId;
+        this.onHand = onHand;
+        this.reservations = new ArrayList<>(reservations);
+    }
+
+    /**
+     * Alta al consumir ProductPublished de un físico (flujo 2d, A-9): existe pero no es
+     * comprable hasta la primera reposición del gestor.
+     */
+    public static StockItem register(UUID productId) {
+        return new StockItem(productId, 0, List.of());
+    }
+
+    public static StockItem reconstitute(UUID productId, int onHand,
+                                         List<StockReservation> reservations) {
+        return new StockItem(productId, onHand, reservations);
+    }
+
+    /** I-7: disponible, calculado. */
+    public int available() {
+        int reserved = reservations.stream()
+                .filter(StockReservation::isActive)
+                .mapToInt(StockReservation::quantity)
+                .sum();
+        return onHand - reserved;
+    }
+
+    /** UC-10: entrada de mercancía. */
+    public void receive(int quantity, String reference, String actor, Instant now) {
+        if (quantity < 1) {
+            throw new InvalidStockOperationException("La entrada de stock exige cantidad >= 1: " + quantity);
+        }
+        this.onHand += quantity;
+        pendingMovements.add(new StockMovement(productId, StockMovementType.RECEIPT, quantity,
+                onHand, reference, actor, now));
+    }
+
+    /** Checkout (I-6/I-7): nunca por encima del disponible. */
+    public void reserve(OrderId orderId, int quantity, Instant expiresAt) {
+        if (quantity < 1) {
+            throw new InvalidStockOperationException("La reserva exige cantidad >= 1: " + quantity);
+        }
+        if (quantity > available()) {
+            throw new InsufficientStockException(productId, quantity, available());
+        }
+        reservations.add(StockReservation.active(orderId, quantity, expiresAt));
+    }
+
+    /** Pago autorizado (I-8, I-10): la reserva se consuma y on_hand baja (movimiento VENTA). */
+    public void confirmReservation(OrderId orderId, Instant now) {
+        var reservation = activeReservationOf(orderId)
+                .orElseThrow(() -> new InvalidStockOperationException(
+                        "No hay reserva activa del pedido " + orderId.value() + " sobre " + productId));
+        reservation.confirm(now);
+        this.onHand -= reservation.quantity();
+        if (onHand < 0) {
+            // No debería ocurrir si I-7 se respetó al reservar; cinturón y tirantes.
+            throw new InvalidStockOperationException("Confirmación dejaría on_hand negativo (I-7)");
+        }
+        pendingMovements.add(new StockMovement(productId, StockMovementType.SALE,
+                -reservation.quantity(), onHand, orderId.value().toString(), "system", now));
+    }
+
+    /**
+     * Expiración o fallo definitivo (I-8). Idempotente a propósito: si la reserva ya está
+     * resuelta es un no-op — la carrera timer/callback no debe tumbar ninguna de las dos
+     * transacciones.
+     */
+    public void releaseReservation(OrderId orderId, Instant now) {
+        activeReservationOf(orderId).ifPresent(r -> r.release(now));
+    }
+
+    public List<StockMovement> pullMovements() {
+        var movements = List.copyOf(pendingMovements);
+        pendingMovements.clear();
+        return movements;
+    }
+
+    private java.util.Optional<StockReservation> activeReservationOf(OrderId orderId) {
+        return reservations.stream()
+                .filter(r -> r.orderId().equals(orderId) && r.isActive())
+                .findFirst();
+    }
+
+    public UUID productId() {
+        return productId;
+    }
+
+    public int onHand() {
+        return onHand;
+    }
+
+    public List<StockReservation> reservations() {
+        return List.copyOf(reservations);
+    }
+}

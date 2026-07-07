@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.order</groupId>
+        <artifactId>arqui-order-ms</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-order-ms-domain</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-order-ms-domain</name>
+    <description>Dominio puro: 4 agregados (Order, StockItem, PaymentIntent, Cart), eventos y excepciones. Sin framework. SIN ports (los define application, estilo aprobado del monorepo)</description>
+
+    <!--
+        RESTRICCIÓN CRÍTICA: este módulo NO tiene dependencias de Spring ni de ninguna
+        librería de infraestructura. Solo Java puro + uuid-creator. ArchUnit lo vigila
+        desde boot, junto con la frontera del paquete payment (I-18):
+        ..domain.payment.. solo puede depender de ..domain.shared.. y ..domain.exception..
+        y solo puede ser usado desde ..payment.. (application/infra del propio módulo).
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>com.github.f4b6a3</groupId>
+            <artifactId>uuid-creator</artifactId>
+        </dependency>
+
+        <!-- SOLO test: JUnit 5 + AssertJ para tests de dominio puro (sin Spring ni Mockito). -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+</project>

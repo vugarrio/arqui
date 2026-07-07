@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.arqui.order</groupId>
+    <artifactId>arqui-order-ms</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>arqui-order-ms</name>
+    <description>Microservicio de Pedidos - carrito, checkout, stock/reservas, módulo interno payment (fase 2 tienda)</description>
+
+    <!--
+        STACK: Java 25 + Spring Boot 4.1.x - misma línea que arqui-product-ms (fase 1).
+        SIN Lombok ni MapStruct: records y código explícito (conventions.md).
+        Raíz de paquete: com.arqui.order (convención objetivo del monorepo, fijada en
+        arqui-product-ms/docs/design.md sección 2).
+        La frontera interna del módulo `payment` es un PAQUETE vigilado por ArchUnit
+        (docs/design.md sección 1), no un módulo Maven propio.
+    -->
+
+    <modules>
+        <module>arqui-order-ms-domain</module>
+        <module>arqui-order-ms-application</module>
+        <module>arqui-order-ms-infrastructure</module>
+        <module>arqui-order-ms-boot</module>
+    </modules>
+
+    <properties>
+        <java.version>25</java.version>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- 4.1.0 = misma versión estable que arqui-product-ms (verificado 2026-07-06) -->
+        <spring-boot.version>4.1.0</spring-boot.version>
+        <uuid-creator.version>6.0.0</uuid-creator.version>
+        <openapi-generator.version>7.21.0</openapi-generator.version>
+        <springdoc.version>3.0.3</springdoc.version>
+        <swagger-annotations.version>2.2.45</swagger-annotations.version>
+        <jackson-databind-nullable.version>0.2.9</jackson-databind-nullable.version>
+        <archunit.version>1.4.2</archunit.version>
+        <json-schema-validator.version>3.0.5</json-schema-validator.version>
+        <!-- Alineado con la versión que usa spring-boot-testcontainers 4.1.0 -->
+        <testcontainers.version>2.0.5</testcontainers.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Spring Boot BOM -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Módulos internos -->
+            <dependency>
+                <groupId>com.arqui.order</groupId>
+                <artifactId>arqui-order-ms-domain</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.order</groupId>
+                <artifactId>arqui-order-ms-application</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.order</groupId>
+                <artifactId>arqui-order-ms-infrastructure</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- UUID v7 - time-ordered: OrderId, PaymentIntentId, outbox y claves de idempotencia -->
+            <dependency>
+                <groupId>com.github.f4b6a3</groupId>
+                <artifactId>uuid-creator</artifactId>
+                <version>${uuid-creator.version}</version>
+            </dependency>
+
+            <!-- Swagger annotations (requeridas por el código generado del openapi-generator) -->
+            <dependency>
+                <groupId>io.swagger.core.v3</groupId>
+                <artifactId>swagger-annotations</artifactId>
+                <version>${swagger-annotations.version}</version>
+            </dependency>
+
+            <!-- Jackson Nullable (requerido por openApiNullable=true) -->
+            <dependency>
+                <groupId>org.openapitools</groupId>
+                <artifactId>jackson-databind-nullable</artifactId>
+                <version>${jackson-databind-nullable.version}</version>
+            </dependency>
+
+            <!-- Springdoc OpenAPI UI -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+
+            <!-- Testcontainers 2.x (artefactos con prefijo testcontainers-*) -->
+            <dependency>
+                <groupId>org.testcontainers</groupId>
+                <artifactId>testcontainers-bom</artifactId>
+                <version>${testcontainers.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- ArchUnit: fronteras hexagonales, naming Y la frontera del módulo payment (I-18) -->
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit-junit5</artifactId>
+                <version>${archunit.version}</version>
+            </dependency>
+
+            <!-- Validador JSON Schema: contract tests productor (contracts/ propios) y
+                 consumidor (contra arqui-product-ms/contracts/) -->
+            <dependency>
+                <groupId>com.networknt</groupId>
+                <artifactId>json-schema-validator</artifactId>
+                <version>${json-schema-validator.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <!-- Dependencias comunes a todos los módulos: solo test.
+         domain y application NO llevan ninguna dependencia de framework en main. -->
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.13.0</version>
+                    <configuration>
+                        <release>${maven.compiler.release}</release>
+                        <parameters>true</parameters>
+                    </configuration>
+                </plugin>
+
+                <!-- OpenAPI Generator (gestionado centralmente, lo activará infrastructure) -->
+                <plugin>
+                    <groupId>org.openapitools</groupId>
+                    <artifactId>openapi-generator-maven-plugin</artifactId>
+                    <version>${openapi-generator.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.3</version>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

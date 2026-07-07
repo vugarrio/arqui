@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.order</groupId>
+        <artifactId>arqui-order-ms</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-order-ms-boot</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-order-ms-boot</name>
+    <description>Único JAR ejecutable (:8084). BeanConfiguration (casos de uso como beans transaccionales), SecurityConfig (JWT + HMAC callback), Liquibase (orderdb), application.yml. TERRITORIO DEL DEV — ver docs/design.md</description>
+
+    <!--
+        TODO(dev-backend-boot4): implementar siguiendo arqui-order-ms/docs/design.md.
+          - OrderMsApplication + BeanConfiguration: cada XxxUseCaseImpl declarado como bean
+            envuelto en TransactionTemplate/proxy transaccional (patrón user-ms/product-ms).
+            OJO: CheckoutUseCase, HandleBankCallbackUseCase y ExpireOrderUseCase son
+            fronteras transaccionales completas (diseño, secciones 4.2 y 4.4).
+          - SecurityConfig: resource server JWT (JWKS de user-ms :8081); /api/cart/** y
+            /api/orders/** ROLE_USER; /api/stock/** ROLE_ADMIN;
+            /api/payments/bank-callback permitAll en la cadena JWT (verificación HMAC en el adapter).
+          - Liquibase: changelogs de las 11 tablas de orderdb + índice parcial de expiración
+            + siembra md_tax_rate (contexto local, A-3).
+          - application.yml / -local / -cloud: puerto 8084, virtual threads, Redis, Kafka.
+          - ArchitectureTest (ArchUnit): reglas hexagonales + frontera del módulo payment (I-18).
+        DEPENDENCIAS a añadir: infrastructure, starter-security, oauth2-resource-server,
+        liquibase-core, starter-actuator, archunit-junit5 (test), testcontainers (test).
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-infrastructure</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.order</groupId>
+        <artifactId>arqui-order-ms</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-order-ms-infrastructure</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-order-ms-infrastructure</name>
+    <description>Adapters: REST (codegen), Spring Data JDBC, Redis (carrito), outbox relay, consumer de arqui.product.events, scheduler de expiración, ACL banco mock. TERRITORIO DEL DEV — ver docs/design.md</description>
+
+    <!--
+        TODO(dev-backend-boot4): implementar siguiendo arqui-order-ms/docs/design.md.
+        Paquetes previstos (plano, como product-ms):
+          com.arqui.order.infrastructure.rest        - controllers sobre interfaces generadas (openapi-generator)
+          com.arqui.order.infrastructure.persistence - JdbcOrderRepository, JdbcStockItemRepository (FOR UPDATE),
+                                                       JdbcPaymentIntentRepository, JdbcProductReplicaRepository,
+                                                       JdbcStockMovementRepository, JdbcProcessedEventRepository
+          com.arqui.order.infrastructure.cart        - RedisCartRepository (TTL deslizante 7d; delete diferido a after-commit)
+          com.arqui.order.infrastructure.messaging   - OutboxOrderEventPublisher + OutboxRelay (topic arqui.order.events, key=orderId)
+                                                       ProductEventsConsumer (@KafkaListener, idempotencia processed_events, DLQ)
+          com.arqui.order.infrastructure.scheduling  - OrderExpirationScheduler (poller 30s, una tx por pedido)
+          com.arqui.order.infrastructure.payment     - MockBankAdapter (ACL: BankPaymentGateway) + verificación HMAC del callback
+        DEPENDENCIAS a añadir: spring-boot-starter-web, starter-data-jdbc, starter-data-redis,
+        spring-kafka, swagger-annotations, jackson-databind-nullable, springdoc (ver product-ms).
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-application</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>
