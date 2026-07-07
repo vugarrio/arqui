@@ -9,7 +9,7 @@ Liquibase es la herramienta de **migración versionada de esquemas de base de da
 
 ## 1. Dónde está inyectado y configurado
 
-Los tres micros usan Liquibase, cada uno ilustrando una variante (todas válidas, ver §6):
+Los cuatro micros usan Liquibase, cada uno ilustrando una variante (todas válidas, ver §6):
 
 ### arqui-catalog-ms — changelogs en el módulo de persistencia
 
@@ -50,6 +50,23 @@ Convención de user-ms: igual que catalog (XML estructurado, `ddl/` numerado 001
 > Histórico: user-ms usaba `ddl-auto: update` + `data-postgres.sql` (sin gestión de
 > esquema en cloud). Migrado a Liquibase en junio 2026; el `data-postgres.sql` se
 > convirtió en los changesets `101`-`103` y fue eliminado.
+
+### arqui-product-ms — changelogs en boot, `context` para seeds (Boot 4.1)
+
+| Pieza | Fichero | Qué hace |
+|---|---|---|
+| Dependencia runtime | `arqui-product-ms-boot/pom.xml` → `liquibase-core` **+ `spring-boot-liquibase`** | Ver gotcha abajo |
+| Changelogs | `arqui-product-ms-boot/src/main/resources/db/changelogs/` | `changelog-0001-schema.xml` (product, price_history, outbox, réplicas masterdata) + `changelog-0002-masterdata-seed.xml` |
+| Config runtime | `application.yml` → `spring.liquibase.change-log: classpath:db/changelog.xml` | Agregador único |
+| Filtro por entorno | `application-local.yml` → `contexts: local` | Las semillas de réplicas de masterdata solo en local (en cloud llegarán por eventos de catalog-ms) |
+| Tests | los ITs de infrastructure usan `schema-test.sql` (espejo del DDL) | infrastructure no puede depender de boot; el espejo está avisado en cabecera |
+
+> **Gotcha Boot 4 (mismo patrón que el del tracing):** las autoconfiguraciones están
+> modularizadas — `liquibase-core` solo **no** activa nada; sin el módulo
+> `org.springframework.boot:spring-boot-liquibase` en el classpath, `spring.liquibase.*`
+> se ignora **en silencio** y el esquema nunca se crea (descubierto en la verificación
+> E2E de product-ms: la app arranca perfectamente y falla en la primera query). En
+> Boot 3 (user-ms) basta `liquibase-core`.
 
 ---
 
