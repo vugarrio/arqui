@@ -1,6 +1,12 @@
 import { selectUserName, useAuthStore } from '@arqui/shared';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { ChevronRight, LayoutDashboard, LogOut, Users } from 'lucide-react';
+import {
+  ChevronRight,
+  LayoutDashboard,
+  LogOut,
+  Package,
+  Users,
+} from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -27,6 +33,7 @@ const navItems: Array<{
 }> = [
   { title: 'Dashboard', to: '/', icon: LayoutDashboard, exact: true },
   { title: 'Usuarios', to: '/users', icon: Users },
+  { title: 'Productos', to: '/products', icon: Package },
 ];
 
 export function CmsSidebar() {

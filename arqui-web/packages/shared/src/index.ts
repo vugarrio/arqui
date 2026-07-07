@@ -3,6 +3,7 @@
 
 export { authApi } from './api/auth.api';
 export { api, setAuthHandlers } from './api/axios';
+export { productsApi } from './api/products.api';
 export { rolesApi } from './api/roles.api';
 export { usersApi } from './api/users.api';
 export { handleServerError } from './lib/handle-server-error';
@@ -23,4 +24,10 @@ export {
   useUserName,
 } from './stores/authStore';
 export type * from './types/auth.types';
+export type * from './types/product.types';
+export {
+  PRODUCT_BRANDS,
+  PRODUCT_CATEGORIES,
+  PRODUCT_TAX_RATES,
+} from './types/product.types';
 export type * from './types/user-management.types';

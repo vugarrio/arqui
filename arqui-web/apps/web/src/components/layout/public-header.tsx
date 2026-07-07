@@ -35,6 +35,15 @@ export function PublicHeader() {
           >
             Inicio
           </Link>
+          <Link
+            to="/catalog"
+            className="rounded-md px-3 py-1.5 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors"
+            activeProps={{
+              className: 'bg-sidebar-accent text-sidebar-foreground',
+            }}
+          >
+            Catálogo
+          </Link>
           {/* El CMS es una app independiente (apps/cms): enlace externo, no ruta interna */}
           {isAdmin && (
             <a
