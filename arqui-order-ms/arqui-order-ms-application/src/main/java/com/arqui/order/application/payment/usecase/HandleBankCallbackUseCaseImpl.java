@@ -1,0 +1,84 @@
+package com.arqui.order.application.payment.usecase;
+
+import com.arqui.order.application.order.command.PaymentOutcomeCommand;
+import com.arqui.order.application.order.result.PaymentOutcomeResult;
+import com.arqui.order.application.payment.command.BankCallbackCommand;
+import com.arqui.order.application.port.in.order.HandlePaymentOutcomeUseCase;
+import com.arqui.order.application.port.in.payment.HandleBankCallbackUseCase;
+import com.arqui.order.application.port.out.payment.BankPaymentGateway;
+import com.arqui.order.application.port.out.persistence.PaymentIntentRepository;
+import com.arqui.order.domain.exception.PaymentIntentNotFoundException;
+import com.arqui.order.domain.payment.PaymentIntent;
+
+import java.time.Clock;
+import java.time.Instant;
+
+/**
+ * UC-07: el callback asíncrono del banco (ya verificado HMAC por el ACL). Coordina el
+ * desenlace intent → pedido en UNA transacción física (decisión 2 del diseño): el intent
+ * y el pedido comparten proceso y BD, así que la coherencia se da con una única tx y la
+ * frontera se respeta hablando al pedido por HandlePaymentOutcomeUseCase, no por su modelo.
+ *
+ * I-13 (idempotencia): el callback crudo se registra SIEMPRE; si el intent ya está resuelto
+ * (mismo callback repetido), se responde OK sin re-procesar. Carrera con el timer: si el
+ * pedido ya expiró, el intent se autoriza y se ordena la devolución automática — el pedido
+ * nunca resucita.
+ */
+public class HandleBankCallbackUseCaseImpl implements HandleBankCallbackUseCase {
+
+    private final PaymentIntentRepository paymentIntentRepository;
+    private final HandlePaymentOutcomeUseCase handlePaymentOutcome;
+    private final BankPaymentGateway bankPaymentGateway;
+    private final Clock clock;
+
+    public HandleBankCallbackUseCaseImpl(PaymentIntentRepository paymentIntentRepository,
+                                         HandlePaymentOutcomeUseCase handlePaymentOutcome,
+                                         BankPaymentGateway bankPaymentGateway,
+                                         Clock clock) {
+        this.paymentIntentRepository = paymentIntentRepository;
+        this.handlePaymentOutcome = handlePaymentOutcome;
+        this.bankPaymentGateway = bankPaymentGateway;
+        this.clock = clock;
+    }
+
+    @Override
+    public void execute(BankCallbackCommand command) {
+        var intent = paymentIntentRepository.findByIdempotencyKey(command.paymentReference())
+                .orElseThrow(() -> new PaymentIntentNotFoundException(command.paymentReference()));
+
+        var now = clock.instant();
+        intent.recordCallback(command.rawPayload(), now); // auditoría SIEMPRE
+
+        // I-13: callback repetido sobre intent ya resuelto → registrar y salir (un solo efecto).
+        if (intent.isTerminallyResolved()) {
+            paymentIntentRepository.save(intent);
+            return;
+        }
+
+        switch (command.outcome()) {
+            case AUTHORIZED -> handleAuthorized(intent, now);
+            case REJECTED -> handleRejected(intent, command, now);
+        }
+        paymentIntentRepository.save(intent);
+    }
+
+    private void handleAuthorized(PaymentIntent intent, Instant now) {
+        intent.authorize(now); // desde SUBMITTED o ABANDONED (callback tardío)
+        var result = handlePaymentOutcome.execute(
+                new PaymentOutcomeCommand(intent.orderId(), PaymentOutcomeCommand.PaymentOutcome.AUTHORIZED));
+
+        // Carrera con el timer (I-13): el pedido ya no es cobrable → devolución automática.
+        if (result == PaymentOutcomeResult.ORDER_NOT_CHARGEABLE) {
+            bankPaymentGateway.requestRefund(intent);
+            intent.refund(now);
+        }
+    }
+
+    private void handleRejected(PaymentIntent intent, BankCallbackCommand command, Instant now) {
+        intent.reject(command.failureCode(), command.recoverable(), now);
+        var outcome = command.recoverable()
+                ? PaymentOutcomeCommand.PaymentOutcome.REJECTED_RECOVERABLE   // UC-12: sigue PENDING
+                : PaymentOutcomeCommand.PaymentOutcome.REJECTED_DEFINITIVE;    // → PAYMENT_FAILED
+        handlePaymentOutcome.execute(new PaymentOutcomeCommand(intent.orderId(), outcome));
+    }
+}

@@ -1,0 +1,71 @@
+package com.arqui.order.application.payment.usecase;
+
+import com.arqui.order.application.payment.command.StartPaymentCommand;
+import com.arqui.order.application.port.in.payment.StartPaymentUseCase;
+import com.arqui.order.application.port.out.payment.BankPaymentGateway;
+import com.arqui.order.application.port.out.persistence.OrderRepository;
+import com.arqui.order.application.port.out.persistence.PaymentIntentRepository;
+import com.arqui.order.domain.exception.InvalidOrderStateException;
+import com.arqui.order.domain.exception.OrderNotFoundException;
+import com.arqui.order.domain.exception.PaymentAlreadyInFlightException;
+import com.arqui.order.domain.payment.PaymentIntent;
+import com.arqui.order.domain.payment.PaymentIntentId;
+import com.arqui.order.domain.shared.Money;
+import com.github.f4b6a3.uuid.UuidCreator;
+
+import java.time.Clock;
+
+/**
+ * UC-06/UC-12 (mismo caso de uso). Vive DENTRO del módulo payment (I-18): habla con el
+ * pedido solo para leer su importe y comprobar que es cobrable — nunca lo muta.
+ *
+ * I-12: máximo un intento EN CURSO; cada intento lleva clave irrepetible. La clave viaja
+ * al banco como referencia de cobro para que el callback siempre correlacione, incluso si
+ * el proceso muere entre submit y commit. submit() al banco va DESPUÉS del save del intento
+ * en CREATED: si el envío falla, queda un intento CREATED que el timer abandonará — nunca
+ * un cobro fantasma sin registro.
+ */
+public class StartPaymentUseCaseImpl implements StartPaymentUseCase {
+
+    private final OrderRepository orderRepository;
+    private final PaymentIntentRepository paymentIntentRepository;
+    private final BankPaymentGateway bankPaymentGateway;
+    private final Clock clock;
+
+    public StartPaymentUseCaseImpl(OrderRepository orderRepository,
+                                   PaymentIntentRepository paymentIntentRepository,
+                                   BankPaymentGateway bankPaymentGateway,
+                                   Clock clock) {
+        this.orderRepository = orderRepository;
+        this.paymentIntentRepository = paymentIntentRepository;
+        this.bankPaymentGateway = bankPaymentGateway;
+        this.clock = clock;
+    }
+
+    @Override
+    public PaymentIntent execute(StartPaymentCommand command) {
+        var order = orderRepository.findById(command.orderId())
+                .filter(o -> o.userId().equals(command.userId()))
+                .orElseThrow(() -> new OrderNotFoundException(command.orderId().value().toString()));
+
+        if (!order.isChargeable()) {
+            throw new InvalidOrderStateException("SUBMITTED", order.status().label());
+        }
+        paymentIntentRepository.findInFlightByOrderId(order.id()).ifPresent(existing -> {
+            throw new PaymentAlreadyInFlightException(order.id().value().toString());
+        });
+
+        var now = clock.instant();
+        int attemptNo = paymentIntentRepository.countByOrderId(order.id()) + 1;
+        String idempotencyKey = UuidCreator.getTimeOrderedEpoch().toString();
+        var amount = Money.of(order.total().amount(), order.total().currency());
+
+        var intent = PaymentIntent.create(PaymentIntentId.newId(), order.id(), attemptNo,
+                amount, idempotencyKey, now);
+        paymentIntentRepository.save(intent);
+
+        String bankReference = bankPaymentGateway.submitCharge(intent); // ACL
+        intent.submit(bankReference, now);
+        return paymentIntentRepository.save(intent);
+    }
+}
