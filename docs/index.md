@@ -5,9 +5,10 @@
 | Busco… | Está en… |
 |---|---|
 | Arrancar todo en local | [README.md](../README.md) + `start-all.sh` |
-| Cómo interactúan los 4 proyectos (puertos, REST/gRPC, eventos) | [architecture.md](architecture.md) |
+| Cómo interactúan los 5 proyectos (puertos, REST/gRPC, eventos) | [architecture.md](architecture.md) |
 | Premisas del proyecto tienda (escala, requisitos reales, qué se aplaza) | [design-drivers.md](design-drivers.md) |
-| Arquitectura objetivo de la tienda (product-ms, order-ms — diseñada, no implementada) | [architecture.md](architecture.md#ampliación-tienda--arquitectura-objetivo-diseñada-no-implementada) |
+| Arquitectura objetivo de la tienda (product-ms **implementado**; order-ms diseñada, no implementada) | [architecture.md](architecture.md#ampliación-tienda--arquitectura-objetivo-diseñada-no-implementada) |
+| Análisis y diseño de product-ms (dominio, eventos, outbox, API) | [arqui-product-ms/docs/analysis.md](../arqui-product-ms/docs/analysis.md) + [design.md](../arqui-product-ms/docs/design.md) |
 | Convenciones comunes (stacks, naming hexagonal, paquetes, BD) | [conventions.md](conventions.md) |
 | Política de migraciones de BD | [liquibase.md](liquibase.md) |
 | Probar las APIs a mano | [postman/](postman/) |

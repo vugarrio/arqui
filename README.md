@@ -10,6 +10,7 @@ Workspace de referencia con arquitectura hexagonal multi-módulo (Java 21/25 + S
 | `arqui-catalog-ms/` | Catálogo de datos de referencia (países, provincias, localidades...) — REST + gRPC | Java 25 · Boot 4 |
 | `arqui-user-ms/` | Gestión de usuarios, roles y autenticación JWT | Java 21 · Boot 3.5 |
 | `arqui-notification-ms/` | Notificaciones por email, SMS y web (SSE) | Java 25 · Boot 4 |
+| `arqui-product-ms/` | Ficha de producto y precio — fuente de verdad de la tienda | Java 25 · Boot 4.1 |
 | `arqui-web/` | Frontend (React 19 + Vite + TanStack Router + shadcn/ui) | Node |
 | `arqui-web-vue/` | Frontend legado (Vue 3 + PrimeVue) — reemplazado por `arqui-web/` | Node |
 | `docker/` | Entorno local unificado (compose con profiles) | — |
@@ -19,9 +20,9 @@ Cada micro sigue el patrón multi-módulo Maven: `domain` (Java puro) → `appli
 
 ## Arquitectura
 
-Estado tras la **fase 0** (trazo continuo = operativo; punteado = diseñado, fases 1-3 de la
-tienda). El detalle vive en [docs/architecture.md](docs/architecture.md) y las premisas que
-justifican el diseño en [docs/design-drivers.md](docs/design-drivers.md).
+Estado tras **product-ms** (fase 1 en curso; trazo continuo = operativo; punteado = diseñado,
+resto de fases 1-3 de la tienda). El detalle vive en [docs/architecture.md](docs/architecture.md)
+y las premisas que justifican el diseño en [docs/design-drivers.md](docs/design-drivers.md).
 
 ```mermaid
 flowchart TB
@@ -32,7 +33,7 @@ flowchart TB
         CMS["cms · gestión :5175"]
     end
 
-    subgraph HOY["Operativo hoy — fase 0 completada"]
+    subgraph HOY["Operativo hoy"]
         GW["gateway :8080 — punto único /api/**
         SCG reactivo · JWT edge · X-Trace-Id"]
         USER["user-ms :8081
@@ -41,13 +42,13 @@ flowchart TB
         masterdata · resource server"]
         NOTIF["notification-ms :8082
         emails · resource server"]
+        PROD["product-ms :8085
+        fichas y precios · productdb · outbox"]
         KAFKA(["Kafka :9092 — bus de eventos
-        (aún sin topics de negocio)"])
+        (product-ms ya publica; sin consumidores todavía)"])
     end
 
-    subgraph TIENDA["Tienda — diseñada, fases 1-3"]
-        PROD["product-ms :8085
-        fichas y precios · productdb"]
+    subgraph TIENDA["Tienda — diseñada, fases 2-3"]
         ORDER["order-ms :8084
         carrito · pedidos · stock · módulo payment · orderdb"]
         PAY(["banco (mock) — adapter del módulo payment,
@@ -60,14 +61,15 @@ flowchart TB
     GW -->|/api/auth · /api/users| USER
     GW -->|/api/catalog| CAT
     GW -->|/api/notifications| NOTIF
+    GW -->|/api/products| PROD
     CAT -.->|eventos masterdata| KAFKA
-    PROD -.->|ProductCreated · PriceChanged| KAFKA
+    PROD -->|ProductPublished · PriceChanged · outbox| KAFKA
     ORDER -.->|OrderPaid · OrderExpired| KAFKA
     KAFKA -.->|OrderPaid| NOTIF
     KAFKA -.->|"Product*"| ORDER
     ORDER -.-> PAY
 
-    class PROD,ORDER,PAY disenado
+    class ORDER,PAY disenado
 ```
 
 Reglas clave: solo user-ms emite tokens (RS256; los demás validan contra su JWKS — el gateway
@@ -84,7 +86,7 @@ contexto para agentes de IA y punto de entrada humano) que enruta a su `docs/` p
 producto vive en `AGENTS.md` (raíz) + `docs/`; el `CLAUDE.md` raíz es solo el puente de
 auto-carga para Claude Code.
 
-- [AGENTS.md](AGENTS.md) — mapa de los 4 proyectos y reglas de oro del producto.
+- [AGENTS.md](AGENTS.md) — mapa de los proyectos del monorepo y reglas de oro del producto.
 - [docs/index.md](docs/index.md) — router: "¿qué buscas? → dónde está".
 - [docs/architecture.md](docs/architecture.md) — topología real (puertos, REST/gRPC, estado de Kafka).
 - [docs/conventions.md](docs/conventions.md) — convenciones comunes a todos los proyectos.
@@ -107,13 +109,14 @@ Qué hace, en orden:
 1. **Infraestructura**: levanta postgres, redis, mailpit, kafka y kafka-ui con
    Docker Compose (idempotente: si ya están, no hace nada) y espera a que
    PostgreSQL responda.
-2. **Builds**: compila los 3 micros con su JDK correcto (catalog/notification
-   con Java 25, user con Java 21) y hace `npm install` si falta. Los quality
-   gates (SpotBugs, Checkstyle...) se saltan — eso es trabajo del CI. Si un
-   build falla, muestra el error y para.
-3. **Una ventana de Terminal por servicio**: catalog, user, notification y web
-   corren cada uno en su propia ventana con los logs en vivo. **Ctrl+C en una
-   ventana cancela solo ese servicio.** Cada log se duplica en `.logs/`.
+2. **Builds**: compila gateway y los 4 micros con su JDK correcto (catalog,
+   notification, product y gateway con Java 25; user con Java 21) y hace
+   `npm install` si falta. Los quality gates (SpotBugs, Checkstyle...) se
+   saltan — eso es trabajo del CI. Si un build falla, muestra el error y para.
+3. **Una ventana de Terminal por servicio**: gateway, catalog, user,
+   notification, product, web y cms corren cada uno en su propia ventana
+   con los logs en vivo. **Ctrl+C en una ventana cancela solo ese servicio.**
+   Cada log se duplica en `.logs/`.
 4. **Verificación de arranque**: comprueba los puertos antes de lanzar (si uno
    está ocupado, dice qué proceso lo ocupa y el `kill` exacto para liberarlo) y
    espera al health de cada servicio. Si alguno falla, extrae del log la causa
@@ -121,10 +124,13 @@ Qué hace, en orden:
 5. **Navegador**: abre la web y los Swagger de los micros que arrancaron bien.
 
 ```
-  ✓ catalog-ms listo        http://localhost:8083/api/v1/openapi/ui.html
   ✓ user-ms listo           http://localhost:8081/swagger-ui/index.html
+  ✓ gateway listo           http://localhost:8080/actuator/health
   ✓ notification-ms listo   http://localhost:8082/swagger-ui/index.html
+  ✓ catalog-ms listo        http://localhost:8083/api/v1/openapi/ui.html
+  ✓ product-ms listo        http://localhost:8085/swagger-ui/index.html
   ✓ web listo               http://localhost:5174
+  ✓ cms listo               http://localhost:5175
 ```
 
 > Requisitos: macOS (usa Terminal.app vía AppleScript — la primera ejecución
@@ -161,22 +167,27 @@ docker compose down -v
 > `mvn clean package -DskipTests`
 
 La infraestructura levanta **un solo PostgreSQL** con una base de datos lógica
-por micro (`userdb`, `notificationdb`, `catalogdb`) — *database per service*
-se mantiene a nivel lógico en local.
+por micro (`userdb`, `notificationdb`, `catalogdb`, `productdb`) — *database
+per service* se mantiene a nivel lógico en local.
 
 ### Credenciales (entorno local)
 
-Usuario único de BD para las tres bases lógicas — credenciales de desarrollo,
+Usuario único de BD para las cuatro bases lógicas — credenciales de desarrollo,
 no usar en cloud/producción:
 
 | Recurso | Usuario | Password |
 |---|---|---|
-| PostgreSQL (`userdb`, `catalogdb`, `notificationdb`) | `arqui_owner` | `arqui_password` |
+| PostgreSQL (`userdb`, `catalogdb`, `notificationdb`, `productdb`) | `arqui_owner` | `arqui_password` |
 | pgAdmin (http://localhost:5050) | `admin@admin.com` | `admin` |
 
 Para conectar pgAdmin a PostgreSQL: nuevo servidor → Host `postgres` (o
 `localhost` si pgAdmin corre fuera de Docker), Port `5432`, Database `userdb`,
 Username/Password como arriba.
+
+> **Si ya tenías el volumen de Postgres creado antes de `productdb`** (init
+> solo corre en el primer arranque del volumen): créala a mano con
+> `docker exec arqui_postgres psql -U arqui_owner -d postgres -c "CREATE DATABASE productdb WITH OWNER = arqui_owner ENCODING = 'UTF8';"`
+> — o `docker compose down -v` para un reset total (borra todos los datos).
 
 ### Usuarios de la aplicación (seed)
 
@@ -204,7 +215,9 @@ Más detalle en [arqui-user-ms/docs/security_design.md](arqui-user-ms/docs/secur
 | catalog REST / gRPC | 8083 / 9090¹ | http://localhost:8083/api/v1/openapi/ui.html |
 | user | 8081 | http://localhost:8081/swagger-ui/index.html |
 | notification | 8082 | http://localhost:8082/swagger-ui/index.html |
+| product | 8085 | http://localhost:8085/swagger-ui/index.html |
 | web (Vite) | 5174 | http://localhost:5174 |
+| cms (Vite) | 5175 | http://localhost:5175 |
 
 ¹ catalog sirve todo (API, actuator, swagger) bajo el context-path `/api/v1`.
 El gRPC usa el 9090 en nativo; containerizado se publica como 9091.

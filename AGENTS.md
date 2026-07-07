@@ -1,6 +1,6 @@
 # AGENTS.md — Monorepo `arqui`
 
-Monorepo de referencia: 3 microservicios (hexagonal multi-módulo) + 1 frontend React.
+Monorepo de referencia: 4 microservicios (hexagonal multi-módulo) + 1 frontend React.
 Punto de entrada para agentes. Para el detalle de cada pieza, sigue los enlaces.
 
 ## Mapa de proyectos
@@ -11,6 +11,7 @@ Punto de entrada para agentes. Para el detalle de cada pieza, sigue los enlaces.
 | arqui-catalog-ms | Datos de referencia (REST :8083 + gRPC :9090) | Java 25 · Boot 4 | [AGENTS.md](arqui-catalog-ms/AGENTS.md) |
 | arqui-user-ms | Usuarios, JWT, roles (REST :8081) | Java 21 · Boot 3.5 | [AGENTS.md](arqui-user-ms/AGENTS.md) |
 | arqui-notification-ms | Email/SMS/SSE (REST :8082) | Java 25 · Boot 4 | [AGENTS.md](arqui-notification-ms/AGENTS.md) |
+| arqui-product-ms | Ficha de producto y precio, fuente de verdad de la tienda (REST :8085) | Java 25 · Boot 4.1 | [AGENTS.md](arqui-product-ms/AGENTS.md) |
 | arqui-web | Frontend: web pública (:5174) + CMS (:5175) | React 19 · Vite | [AGENTS.md](arqui-web/AGENTS.md) |
 
 > `arqui-web-vue/` es el frontend Vue **legado** (:5173), en retirada tras la migración a React.
@@ -24,7 +25,7 @@ Punto de entrada para agentes. Para el detalle de cada pieza, sigue los enlaces.
 
 ## Reglas de oro
 
-- Database-per-service (lógico en local: `userdb`, `catalogdb`, `notificationdb` en un Postgres).
+- Database-per-service (lógico en local: `userdb`, `catalogdb`, `notificationdb`, `productdb` en un Postgres).
 - API-first: el contrato va primero; los controllers implementan interfaces generadas.
 - Un hecho, una fuente: lo común vive en `docs/conventions.md`; los micros enlazan, no copian.
 - Los docs apuntan al código (enlaces a `.yaml`/`.proto`/clases), nunca lo copian.
