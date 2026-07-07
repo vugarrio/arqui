@@ -13,28 +13,134 @@
     <artifactId>arqui-order-ms-infrastructure</artifactId>
     <packaging>jar</packaging>
     <name>arqui-order-ms-infrastructure</name>
-    <description>Adapters: REST (codegen), Spring Data JDBC, Redis (carrito), outbox relay, consumer de arqui.product.events, scheduler de expiración, ACL banco mock. TERRITORIO DEL DEV — ver docs/design.md</description>
+    <description>Adapters: REST (API-first codegen), Spring Data JDBC, Redis (carrito), outbox relay, consumer de arqui.product.events (primer consumer del monorepo), scheduler de expiración, ACL banco mock</description>
 
-    <!--
-        TODO(dev-backend-boot4): implementar siguiendo arqui-order-ms/docs/design.md.
-        Paquetes previstos (plano, como product-ms):
-          com.arqui.order.infrastructure.rest        - controllers sobre interfaces generadas (openapi-generator)
-          com.arqui.order.infrastructure.persistence - JdbcOrderRepository, JdbcStockItemRepository (FOR UPDATE),
-                                                       JdbcPaymentIntentRepository, JdbcProductReplicaRepository,
-                                                       JdbcStockMovementRepository, JdbcProcessedEventRepository
-          com.arqui.order.infrastructure.cart        - RedisCartRepository (TTL deslizante 7d; delete diferido a after-commit)
-          com.arqui.order.infrastructure.messaging   - OutboxOrderEventPublisher + OutboxRelay (topic arqui.order.events, key=orderId)
-                                                       ProductEventsConsumer (@KafkaListener, idempotencia processed_events, DLQ)
-          com.arqui.order.infrastructure.scheduling  - OrderExpirationScheduler (poller 30s, una tx por pedido)
-          com.arqui.order.infrastructure.payment     - MockBankAdapter (ACL: BankPaymentGateway) + verificación HMAC del callback
-        DEPENDENCIAS a añadir: spring-boot-starter-web, starter-data-jdbc, starter-data-redis,
-        spring-kafka, swagger-annotations, jackson-databind-nullable, springdoc (ver product-ms).
-    -->
     <dependencies>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-domain</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.arqui.order</groupId>
             <artifactId>arqui-order-ms-application</artifactId>
         </dependency>
+
+        <!-- REST adapter -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations</artifactId>
+        </dependency>
+
+        <!-- Persistencia: Spring Data JDBC (NO JPA - decision PO 2026-07-06) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Carrito en Redis (agregado de sesion, TTL deslizante) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
+        <!-- Kafka: consumer de arqui.product.events (replica) + relay de outbox (arqui.order.events) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
+
+        <!-- Tests de integracion: Testcontainers (Postgres + Kafka + Redis).
+             Boot 4 modulariza los slices de test: @DataJdbcTest vive en su starter propio -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jdbc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-kafka</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.awaitility</groupId>
+            <artifactId>awaitility</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Contract test productor/consumidor: valida payloads contra los JSON Schema -->
+        <dependency>
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- API-first: interfaces + DTOs desde openapi.yaml; el controller implementa
+                 lo generado y lo generado no se edita jamas.
+                 openApiNullable=false: jackson-databind-nullable es Jackson 2 y Boot 4
+                 serializa con Jackson 3 (tools.jackson) - JsonNullable no se registraria. -->
+            <plugin>
+                <groupId>org.openapitools</groupId>
+                <artifactId>openapi-generator-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>generate-order-api</id>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <inputSpec>${project.basedir}/src/main/resources/openapi/openapi.yaml</inputSpec>
+                            <generatorName>spring</generatorName>
+                            <apiPackage>com.arqui.order.infrastructure.rest.api</apiPackage>
+                            <modelPackage>com.arqui.order.infrastructure.rest.model</modelPackage>
+                            <configOptions>
+                                <delegatePattern>false</delegatePattern>
+                                <interfaceOnly>true</interfaceOnly>
+                                <useSpringBoot3>true</useSpringBoot3>
+                                <useTags>true</useTags>
+                                <dateLibrary>java8</dateLibrary>
+                                <openApiNullable>false</openApiNullable>
+                                <useJakartaEe>true</useJakartaEe>
+                            </configOptions>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 
 </project>
