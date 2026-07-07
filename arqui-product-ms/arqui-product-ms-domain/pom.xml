@@ -25,6 +25,24 @@
             <groupId>com.github.f4b6a3</groupId>
             <artifactId>uuid-creator</artifactId>
         </dependency>
+
+        <!--
+            SOLO test: JUnit 5 + AssertJ para los tests de dominio puro (JUnit puro, sin Spring
+            ni Mockito). Declararlo explicito hace el modulo autocontenido; la version la gestiona
+            el BOM de spring-boot-dependencies (importado en el POM padre). No afecta a la pureza
+            del runtime de produccion (scope test): ArchUnit sigue vigilando que main no dependa
+            de framework.
+        -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
 </project>
