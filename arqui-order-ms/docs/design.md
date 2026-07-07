@@ -481,6 +481,20 @@ TTL:    deslizante ~7 días — RedisCartRepository lo renueva en CADA save/find
 
 *Pendientes que deja este diseño (para el dev y el PO):* JSON Schemas de `contracts/` antes de
 publicar; `orderdb` en el init de Postgres; entrada en `start-all.sh`; DDL Liquibase de las 11
-tablas; el YAML OpenAPI (indra-sdd-expert-api). Decisiones de negocio del PO ya anotadas por el
-analista (ventana de 15 min comunicada al cliente, máximo de reintentos de pago, UX del bloqueo
-por descatalogado) — no bloquean fase 2.
+tablas; el YAML OpenAPI (indra-sdd-expert-api).
+
+### Decisiones de negocio del PO — RESUELTAS (2026-07-07)
+
+1. **Ventana de pago (15 min): cuenta atrás VISIBLE al cliente.** El detalle del pedido y el
+   arranque del pago exponen `expiresAt` (instante ISO-8601) para que el front pinte la cuenta
+   atrás. Ventana única (misma en campaña que en día normal) en fase 2 — configurable por
+   `order.payment.window` en `application.yml` si se quiere diferenciar más adelante.
+2. **Reintentos de pago: máximo 3 intentos** por pedido antes de forzar `PAYMENT_FAILED`.
+   `StartPaymentUseCaseImpl` cuenta los `PaymentIntent` no-recuperables del pedido; al 3.º
+   rechazo definitivo, el pedido pasa a `PAYMENT_FAILED` (terminal) en vez de seguir en
+   `PENDING_PAYMENT`. El pedido expone `paymentAttemptsUsed`/`paymentAttemptsMax` para el front.
+3. **Bloqueo por línea descatalogada: 409 con las líneas ofensivas, "quitar y continuar" en el
+   front** (criterio de negocio, no se elimina en silencio — respeta el análisis). El checkout
+   (y el GET de carrito) devuelven las líneas no comprables con `productId` + motivo
+   (`DISCONTINUED` / `NOT_FOUND`); el front ofrece quitarlas en un clic y reintentar. El backend
+   nunca purga: el cliente decide.

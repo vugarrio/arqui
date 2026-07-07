@@ -1,0 +1,646 @@
+openapi: 3.0.3
+info:
+  title: Order Microservice API
+  description: |
+    API del contexto Pedidos (order-ms, fase 2 tienda). Carrito, checkout, pedidos, pago
+    con banco mock (callback asíncrono), y administración de stock.
+
+    **Superficies de seguridad:**
+    - **Cliente** (`/api/cart/**`, `/api/orders/**`): requieren JWT (`bearerAuth`) con rol
+      `ROLE_USER`. El `cartId` y el dueño del pedido se derivan del `sub` del token — el
+      cliente nunca los envía. El detalle de un pedido ajeno responde `404` (no se filtra su
+      existencia).
+    - **Administración** (`/api/stock/**`): requiere `ROLE_ADMIN`.
+    - **Callback del banco** (`/api/payments/bank-callback`): sistema externo sin JWT. La ruta
+      es pública en la cadena JWT, pero el adapter verifica una firma **HMAC** (`X-Signature`)
+      antes de tocar nada. Sin firma válida → `401`.
+
+    **Ciclo de vida del pedido:** `PENDING_PAYMENT → PAID → SHIPPED → DELIVERED`, con
+    `EXPIRED` y `PAYMENT_FAILED` desde `PENDING_PAYMENT` (terminales). Un pedido 100 % digital
+    salta de `PAID` a `DELIVERED` directo. La ventana de pago (15 min) se expone como
+    `expiresAt` para la cuenta atrás del cliente; máximo 3 intentos de pago antes de forzar
+    `PAYMENT_FAILED`.
+
+    **Mapeo de errores de negocio:**
+    - `404` recurso no encontrado (o pedido de otro usuario).
+    - `409` líneas no comprables en checkout (descatalogadas/inexistentes: incluye `lines`
+      para "quitar y continuar"), stock insuficiente (incluye `productId`/`available`),
+      transición inválida, o pago ya en curso.
+    - `422` datos válidos pero regla de negocio incumplida.
+    - `400` datos de entrada mal formados.
+    - `401` firma HMAC del callback inválida.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Gateway (punto de entrada real; valida el JWT en el edge y propaga x-user-id)
+  - url: http://localhost:8084
+    description: Acceso directo al microservicio en desarrollo local (misma ruta, sin rewrite)
+security:
+  - bearerAuth: []
+tags:
+  - name: cart
+    description: Carrito de la compra (sesión del usuario autenticado, Redis)
+  - name: orders
+    description: Checkout, consulta y pago de pedidos
+  - name: stock
+    description: Administración de existencias — requiere rol de administración
+  - name: payments
+    description: Callback del banco (sistema externo, autenticado por HMAC)
+
+paths:
+  /api/cart:
+    get:
+      tags: [cart]
+      summary: Ver el carrito del usuario autenticado
+      description: Proyecta las líneas contra el precio vivo de la réplica. Las líneas no comprables se marcan con `purchasable=false` y no suman al total; nunca se purgan en silencio.
+      operationId: getCart
+      responses:
+        '200':
+          description: Carrito (posiblemente vacío)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CartResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      tags: [cart]
+      summary: Vaciar el carrito
+      operationId: clearCart
+      responses:
+        '204': { description: Carrito vaciado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/cart/items:
+    post:
+      tags: [cart]
+      summary: Añadir una línea al carrito
+      description: Si el producto ya está en el carrito, suma la cantidad. Valida que el producto exista en la réplica y sea comprable.
+      operationId: addItemToCart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddItemRequest' }
+      responses:
+        '200':
+          description: Carrito actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CartResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: El producto no existe en la réplica local
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/cart/items/{productId}:
+    put:
+      tags: [cart]
+      summary: Cambiar la cantidad de una línea
+      description: Fija la cantidad exacta de la línea. Cantidad 0 no está permitida (usar DELETE).
+      operationId: changeCartLineQuantity
+      parameters:
+        - $ref: '#/components/parameters/ProductIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeQuantityRequest' }
+      responses:
+        '200':
+          description: Carrito actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CartResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: La línea no está en el carrito
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+    delete:
+      tags: [cart]
+      summary: Quitar una línea del carrito
+      operationId: removeCartLine
+      parameters:
+        - $ref: '#/components/parameters/ProductIdPath'
+      responses:
+        '200':
+          description: Carrito actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CartResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/orders:
+    post:
+      tags: [orders]
+      summary: Checkout — crear un pedido desde el carrito
+      description: |
+        Convierte el carrito en un pedido: valida las líneas contra la réplica, reserva stock
+        (transacción local), toma snapshot de precios y crea el pedido en `PENDING_PAYMENT`
+        con `expiresAt`. La dirección de envío viaja en el cuerpo (composición en el front) y
+        se copia como snapshot inmutable; se omite en pedidos 100 % digitales.
+
+        **Idempotencia:** el header `Idempotency-Key` (UUID generado por el cliente) hace el
+        checkout seguro ante doble-clic y reintentos de red: un reenvío con la misma clave
+        devuelve el MISMO pedido (200), no crea uno nuevo.
+      operationId: checkout
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: UUID generado por el cliente para de-duplicar el checkout (I-14).
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckoutRequest' }
+      responses:
+        '201':
+          description: Pedido creado en PENDING_PAYMENT
+          headers:
+            Location:
+              description: URI del pedido creado
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderResponse' }
+        '200':
+          description: Reenvío idempotente — se devuelve el pedido ya creado con esa clave
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: |
+            El checkout no puede completarse. El `code` distingue el motivo:
+            - `UNPURCHASABLE_LINES`: hay líneas descatalogadas/inexistentes — incluye `lines`
+              para que el front ofrezca "quitar y continuar".
+            - `INSUFFICIENT_STOCK`: falta stock de algún producto — incluye `productId` y `available`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/UnpurchasableLinesResponse'
+                  - $ref: '#/components/schemas/InsufficientStockResponse'
+        '422':
+          description: El carrito está vacío o la dirección es incoherente con el tipo de pedido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+    get:
+      tags: [orders]
+      summary: Listar mis pedidos
+      operationId: listMyOrders
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Página de pedidos del usuario (más recientes primero)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderPageResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/orders/{id}:
+    get:
+      tags: [orders]
+      summary: Detalle de un pedido
+      description: Solo el dueño puede verlo; el pedido de otro usuario responde 404 (no se filtra su existencia).
+      operationId: getOrder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Pedido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: No existe (o no es del usuario)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/orders/{id}/payments:
+    post:
+      tags: [orders]
+      summary: Iniciar (o reintentar) el pago de un pedido
+      description: |
+        Arranca un intento de pago contra el banco mock, que responderá de forma asíncrona
+        por el callback. Cada llamada es un intento nuevo; máximo 3 antes de forzar
+        `PAYMENT_FAILED`. Solo sobre pedidos en `PENDING_PAYMENT` y sin otro intento en curso.
+      operationId: startPayment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '202':
+          description: Intento de pago aceptado y enviado al banco (pendiente de callback)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentStartedResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: No existe (o no es del usuario)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: |
+            El pago no puede iniciarse. `code`:
+            - `ORDER_NOT_CHARGEABLE`: el pedido no está en PENDING_PAYMENT.
+            - `PAYMENT_ALREADY_IN_FLIGHT`: ya hay un intento en curso.
+            - `PAYMENT_ATTEMPTS_EXCEEDED`: se agotaron los 3 intentos.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/stock/{productId}/receipts:
+    post:
+      tags: [stock]
+      summary: Registrar entrada de mercancía (reposición)
+      description: Suma existencias a un producto físico y deja un movimiento auditable. Requiere rol de administración.
+      operationId: receiveStock
+      x-required-roles: [ROLE_ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/ProductIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReceiveStockRequest' }
+      responses:
+        '200':
+          description: Existencias actualizadas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: No hay StockItem para ese producto (no existe o es digital)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/payments/bank-callback:
+    post:
+      tags: [payments]
+      summary: Callback asíncrono del banco (autenticado por HMAC)
+      description: |
+        Lo invoca el banco mock para comunicar el desenlace de un cobro. No lleva JWT: la ruta
+        es pública en la cadena de seguridad, pero el adapter verifica la firma HMAC del cuerpo
+        (`X-Signature`) antes de procesar. Idempotente: reenviar el mismo callback es inocuo.
+      operationId: bankCallback
+      security: []
+      parameters:
+        - name: X-Signature
+          in: header
+          required: true
+          description: HMAC-SHA256 del cuerpo con el secreto compartido, en hex.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankCallbackRequest' }
+      responses:
+        '200':
+          description: Callback procesado (o ignorado por idempotencia)
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Firma HMAC ausente o inválida
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          description: La referencia de cobro no corresponde a ningún intento
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT RS256 emitido por user-ms; validado en el gateway y re-validado aquí contra el JWKS.
+
+  parameters:
+    ProductIdPath:
+      name: productId
+      in: path
+      required: true
+      description: Identificador del producto (UUID de la réplica local, = id de product-ms).
+      schema: { type: string, format: uuid }
+
+  responses:
+    Unauthorized:
+      description: Falta el token o es inválido
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: El token es válido pero carece del rol necesario
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    BadRequest:
+      description: Datos de entrada mal formados
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    Money:
+      type: object
+      description: Importe monetario. En fase 2 la moneda siempre es EUR (A-1).
+      required: [amount, currency]
+      properties:
+        amount:
+          type: number
+          format: double
+          example: 89.90
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          example: EUR
+      example: { amount: 89.90, currency: EUR }
+
+    OrderStatus:
+      type: string
+      description: Estado del pedido.
+      enum: [PENDING_PAYMENT, PAID, SHIPPED, DELIVERED, EXPIRED, PAYMENT_FAILED, CANCELLED]
+
+    ProductType:
+      type: string
+      enum: [PHYSICAL, DIGITAL]
+
+    CartResponse:
+      type: object
+      description: Proyección del carrito con precios vivos de la réplica.
+      required: [cartId, lines, total]
+      properties:
+        cartId: { type: string, description: Identidad del carrito (= userId en fase 2) }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/CartLine' }
+        total:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          description: Suma de las líneas comprables (las no comprables no suman).
+
+    CartLine:
+      type: object
+      required: [productId, sku, name, quantity, unitPrice, lineTotal, purchasable]
+      properties:
+        productId: { type: string, format: uuid }
+        sku: { type: string }
+        name: { type: string }
+        quantity: { type: integer, minimum: 1 }
+        unitPrice: { $ref: '#/components/schemas/Money' }
+        lineTotal: { $ref: '#/components/schemas/Money' }
+        mainImageUrl: { type: string, nullable: true }
+        purchasable:
+          type: boolean
+          description: false si el producto fue descatalogado o ya no existe — la línea se muestra señalizada y bloquea el checkout.
+
+    AddItemRequest:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId: { type: string, format: uuid }
+        quantity: { type: integer, minimum: 1, example: 1 }
+
+    ChangeQuantityRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity: { type: integer, minimum: 1, example: 2 }
+
+    ShippingAddress:
+      type: object
+      description: Dirección de envío. Snapshot inmutable copiado al pedido; obligatoria salvo pedido 100 % digital.
+      required: [recipient, street, postalCode, city, province, countryCode, phone]
+      properties:
+        recipient: { type: string, example: "Ada Lovelace" }
+        street: { type: string, example: "Calle Mayor 1" }
+        line2: { type: string, nullable: true, example: "3º B" }
+        postalCode: { type: string, example: "28013" }
+        city: { type: string, example: "Madrid" }
+        province: { type: string, example: "Madrid" }
+        countryCode: { type: string, pattern: '^[A-Z]{2}$', example: "ES" }
+        phone: { type: string, example: "+34600123456" }
+
+    CheckoutRequest:
+      type: object
+      description: El carrito se toma del usuario autenticado; aquí solo viaja la dirección (o nada si es digital).
+      properties:
+        shippingAddress:
+          allOf: [{ $ref: '#/components/schemas/ShippingAddress' }]
+          nullable: true
+
+    OrderLine:
+      type: object
+      required: [productId, sku, name, type, quantity, unitPrice, lineTotal, taxRatePct]
+      properties:
+        productId: { type: string, format: uuid }
+        sku: { type: string }
+        name: { type: string }
+        type: { $ref: '#/components/schemas/ProductType' }
+        quantity: { type: integer, minimum: 1 }
+        unitPrice:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          description: PVP con IVA incluido, congelado en el checkout (A-2).
+        lineTotal: { $ref: '#/components/schemas/Money' }
+        taxRatePct:
+          type: number
+          format: double
+          description: Porcentaje de IVA congelado en el snapshot.
+          example: 21.0
+        digitalAssetRef:
+          type: string
+          nullable: true
+          description: Referencia del artefacto de entrega (solo líneas digitales).
+
+    TaxBreakdownLine:
+      type: object
+      description: Desglose de IVA por tipo, calculado hacia atrás desde el PVP.
+      required: [ratePct, base, tax]
+      properties:
+        ratePct: { type: number, format: double, example: 21.0 }
+        base: { $ref: '#/components/schemas/Money' }
+        tax: { $ref: '#/components/schemas/Money' }
+
+    OrderResponse:
+      type: object
+      required: [id, status, createdAt, total, taxTotal, taxBreakdown, lines, paymentAttemptsUsed, paymentAttemptsMax, fullyDigital]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        createdAt: { type: string, format: date-time }
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Fin de la ventana de pago para la cuenta atrás del cliente; null si el pedido ya salió de PENDING_PAYMENT.
+        total: { $ref: '#/components/schemas/Money' }
+        taxTotal: { $ref: '#/components/schemas/Money' }
+        taxBreakdown:
+          type: array
+          items: { $ref: '#/components/schemas/TaxBreakdownLine' }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/OrderLine' }
+        shippingAddress:
+          allOf: [{ $ref: '#/components/schemas/ShippingAddress' }]
+          nullable: true
+          description: null en pedidos 100 % digitales.
+        fullyDigital:
+          type: boolean
+          description: true si todas las líneas son digitales (entrega directa al pagar).
+        paymentAttemptsUsed: { type: integer, minimum: 0, example: 0 }
+        paymentAttemptsMax: { type: integer, example: 3 }
+
+    OrderSummary:
+      type: object
+      required: [id, status, createdAt, total, itemCount]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        createdAt: { type: string, format: date-time }
+        total: { $ref: '#/components/schemas/Money' }
+        itemCount: { type: integer, description: Número total de unidades del pedido }
+
+    OrderPageResponse:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/OrderSummary' }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+
+    PaymentStartedResponse:
+      type: object
+      required: [paymentIntentId, paymentStatus, orderStatus, attemptsUsed, attemptsMax]
+      properties:
+        paymentIntentId: { type: string, format: uuid }
+        paymentStatus:
+          type: string
+          enum: [CREATED, SUBMITTED, AUTHORIZED, REJECTED, ABANDONED, REFUNDED]
+          description: Estado del intento tras el envío al banco (normalmente SUBMITTED; el desenlace llega por callback).
+        orderStatus: { $ref: '#/components/schemas/OrderStatus' }
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Fin de la ventana de pago (cuenta atrás).
+        attemptsUsed: { type: integer, example: 1 }
+        attemptsMax: { type: integer, example: 3 }
+
+    ReceiveStockRequest:
+      type: object
+      required: [quantity, reference]
+      properties:
+        quantity: { type: integer, minimum: 1, example: 100 }
+        reference:
+          type: string
+          description: Albarán o motivo de la entrada (auditoría del movimiento).
+          example: "ALB-2026-0042"
+
+    StockResponse:
+      type: object
+      required: [productId, onHand, available]
+      properties:
+        productId: { type: string, format: uuid }
+        onHand: { type: integer, description: Existencias físicas totales }
+        available: { type: integer, description: Disponible = onHand − reservas activas }
+
+    BankCallbackRequest:
+      type: object
+      description: Desenlace del cobro que envía el banco mock.
+      required: [chargeReference, outcome]
+      properties:
+        chargeReference:
+          type: string
+          description: Referencia de cobro = idempotencyKey del intento (correlación).
+        outcome:
+          type: string
+          enum: [AUTHORIZED, REJECTED]
+        bankReference:
+          type: string
+          nullable: true
+          description: Identificador del cobro en el banco (presente si AUTHORIZED).
+        failureCode:
+          type: string
+          nullable: true
+          description: Código de rechazo; determina si es recuperable (reintentable) o definitivo.
+        recoverable:
+          type: boolean
+          nullable: true
+          description: Solo en REJECTED — true deja el pedido en PENDING_PAYMENT para reintentar; false fuerza PAYMENT_FAILED.
+
+    ErrorResponse:
+      type: object
+      description: Error estándar del microservicio.
+      required: [status, code, message, timestamp]
+      properties:
+        status: { type: integer, example: 409 }
+        code:
+          type: string
+          description: Código técnico estable para distinguir el error programáticamente.
+          example: INSUFFICIENT_STOCK
+        message: { type: string, example: "No hay stock suficiente del producto" }
+        timestamp: { type: string, format: date-time }
+
+    UnpurchasableLinesResponse:
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+        - type: object
+          required: [lines]
+          properties:
+            lines:
+              type: array
+              description: Líneas que impiden el checkout; el front ofrece quitarlas y reintentar.
+              items:
+                type: object
+                required: [productId, reason]
+                properties:
+                  productId: { type: string, format: uuid }
+                  name: { type: string, nullable: true }
+                  reason:
+                    type: string
+                    enum: [DISCONTINUED, NOT_FOUND]
+
+    InsufficientStockResponse:
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+        - type: object
+          required: [productId, available]
+          properties:
+            productId: { type: string, format: uuid }
+            requested: { type: integer }
+            available: { type: integer }
