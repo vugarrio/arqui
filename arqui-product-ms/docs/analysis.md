@@ -447,8 +447,8 @@ catalog-ms — réplica local sembrada por migración hasta que existan.
 
 | # | Asunción | Impacto si cambia |
 |---|---|---|
-| A-1 | Moneda única EUR en fase 1; el modelo lleva moneda explícita | Bajo: el VO Money ya la contempla |
-| A-2 | El precio del producto es **PVP con IVA incluido** (B2C: es lo que fija marketing y ve el cliente); el `tipo_iva_id` sirve para el desglose en factura/pedido | Medio: si fuera base imponible, cambia el payload de PriceChanged y el cálculo en order-ms |
+| A-1 | Moneda única EUR en fase 1; el modelo lleva moneda explícita — **✅ CONFIRMADA por el PO (2026-07-07): solo EUR de momento** | Bajo: el VO Money ya la contempla |
+| A-2 | El precio del producto es **PVP con IVA incluido** (B2C: es lo que fija marketing y ve el cliente); el `tipo_iva_id` sirve para el desglose en factura/pedido — **✅ CONFIRMADA por el PO (2026-07-07)** | Medio: si fuera base imponible, cambia el payload de PriceChanged y el cálculo en order-ms |
 | A-3 | Los eventos de masterdata de catalog-ms no existen al arrancar; siembra por migración | Nulo en el modelo: solo cambia la carga inicial |
 | A-4 | `BrandChanged` se añadirá al contrato de catalog-ms (architecture.md solo lista Category/TaxRate) | Bajo: réplica de marcas sembrada a mano mientras tanto |
 | A-5 | Peso/dimensiones del producto físico se aplazan a fase 2+ (los pide el transportista, fase 4) | Bajo: columnas nuevas + evento versionado |
