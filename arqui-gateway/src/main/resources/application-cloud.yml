@@ -6,6 +6,7 @@ services:
   catalog: ${SERVICES_CATALOG_URI}
   notification: ${SERVICES_NOTIFICATION_URI}
   product: ${SERVICES_PRODUCT_URI}
+  order: ${SERVICES_ORDER_URI}
 
 spring:
   security:

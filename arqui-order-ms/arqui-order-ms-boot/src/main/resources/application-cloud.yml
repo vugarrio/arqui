@@ -1,0 +1,46 @@
+# Configuración cloud: TODO por variables de entorno, sin valores hardcodeados.
+# Sin DB_URL/DB_USER/DB_PD, KAFKA_BROKERS, REDIS_HOST o BANK_HMAC_SECRET el arranque
+# falla rápido — mejor que arrancar contra un localhost que no existe
+# (conventions.md#perfiles-de-configuración).
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${JWT_JWKS_URI}
+
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PD}
+
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS}
+
+  liquibase:
+    # Nunca 'local': la semilla de desarrollo no entra en cloud
+    contexts: ${LIQUIBASE_CONTEXTS:cloud}
+
+order:
+  bank:
+    hmac-secret: ${BANK_HMAC_SECRET}
+    callback-url: ${BANK_CALLBACK_URL}
+
+# En cloud se deshabilita la documentación API por seguridad
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true

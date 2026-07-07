@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Semilla de desarrollo de md_tax_rate (design.md §7, A-3): mientras catalog-ms no
+         publique TaxRateChanged, los tipos de IVA se siembran por migración. SOLO contexto
+         local — jamás en el changelog incondicional (spring.liquibase.contexts=local).
+         Los ids coinciden con la semilla de md_tipo_iva de product-ms para que los snapshots
+         de línea del checkout resuelvan el % correctamente. -->
+
+    <changeSet id="0012-tax-rate-seed-local" author="dev-backend-boot4" context="local">
+        <comment>Tipos de IVA de desarrollo (mismos ids que la réplica de product-ms)</comment>
+        <sql dbms="postgresql">
+            INSERT INTO md_tax_rate (id, name, pct) VALUES
+                ('iva-general', 'IVA general', 21.00),
+                ('iva-reducido', 'IVA reducido', 10.00),
+                ('iva-superreducido', 'IVA superreducido', 4.00);
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">
+                DELETE FROM md_tax_rate WHERE id IN ('iva-general','iva-reducido','iva-superreducido');
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

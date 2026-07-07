@@ -39,6 +39,10 @@ public class SecurityConfig {
                         // Defensa en profundidad: el micro declara el mismo permitAll y
                         // el resto de /api/products/** sigue exigiendo JWT + ROLE_ADMIN.
                         .pathMatchers(HttpMethod.GET, "/api/products/published/**").permitAll()
+                        // Callback del banco a order-ms: sistema externo SIN JWT. order-ms
+                        // verifica el HMAC-SHA256 del body (defensa en profundidad); el resto
+                        // de /api/payments/** y todo cart/orders/stock sigue exigiendo JWT.
+                        .pathMatchers(HttpMethod.POST, "/api/payments/bank-callback").permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(

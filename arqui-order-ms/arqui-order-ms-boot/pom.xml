@@ -13,29 +13,91 @@
     <artifactId>arqui-order-ms-boot</artifactId>
     <packaging>jar</packaging>
     <name>arqui-order-ms-boot</name>
-    <description>Único JAR ejecutable (:8084). BeanConfiguration (casos de uso como beans transaccionales), SecurityConfig (JWT + HMAC callback), Liquibase (orderdb), application.yml. TERRITORIO DEL DEV — ver docs/design.md</description>
+    <description>Único JAR ejecutable (:8084). BeanConfiguration (casos de uso como beans transaccionales), SecurityConfig (JWT + HMAC callback), Liquibase (orderdb), ArchUnit (frontera del módulo payment)</description>
 
-    <!--
-        TODO(dev-backend-boot4): implementar siguiendo arqui-order-ms/docs/design.md.
-          - OrderMsApplication + BeanConfiguration: cada XxxUseCaseImpl declarado como bean
-            envuelto en TransactionTemplate/proxy transaccional (patrón user-ms/product-ms).
-            OJO: CheckoutUseCase, HandleBankCallbackUseCase y ExpireOrderUseCase son
-            fronteras transaccionales completas (diseño, secciones 4.2 y 4.4).
-          - SecurityConfig: resource server JWT (JWKS de user-ms :8081); /api/cart/** y
-            /api/orders/** ROLE_USER; /api/stock/** ROLE_ADMIN;
-            /api/payments/bank-callback permitAll en la cadena JWT (verificación HMAC en el adapter).
-          - Liquibase: changelogs de las 11 tablas de orderdb + índice parcial de expiración
-            + siembra md_tax_rate (contexto local, A-3).
-          - application.yml / -local / -cloud: puerto 8084, virtual threads, Redis, Kafka.
-          - ArchitectureTest (ArchUnit): reglas hexagonales + frontera del módulo payment (I-18).
-        DEPENDENCIAS a añadir: infrastructure, starter-security, oauth2-resource-server,
-        liquibase-core, starter-actuator, archunit-junit5 (test), testcontainers (test).
-    -->
     <dependencies>
+        <!-- El boot ensambla el grafo completo -->
         <dependency>
             <groupId>com.arqui.order</groupId>
             <artifactId>arqui-order-ms-infrastructure</artifactId>
         </dependency>
+
+        <!-- Liquibase en Boot 4: liquibase-core NO basta — la autoconfiguracion vive en el
+             modulo spring-boot-liquibase (autoconfigure modularizado). Sin el, spring.liquibase.*
+             se ignora en silencio y el esquema nunca se crea (gotcha de product-ms). -->
+        <dependency>
+            <groupId>org.liquibase</groupId>
+            <artifactId>liquibase-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-liquibase</artifactId>
+        </dependency>
+
+        <!-- Actuator para health check y metricas -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- Resource server: valida los JWT RS256 emitidos por user-ms (JWKS) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+
+        <!-- Micrometer Tracing (OTel): en Boot 4 hacen falta las dos piezas -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing-bridge-otel</artifactId>
+        </dependency>
+
+        <!-- Tests: ArchUnit (fronteras + naming + frontera del modulo payment, I-18) -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Boot 4 modulariza los slices de test: @WebMvcTest vive en su starter propio -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Spring Boot Plugin: genera el uber-JAR ejecutable -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring-boot.version}</version>
+                <configuration>
+                    <mainClass>com.arqui.order.boot.OrderMsApplication</mainClass>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 
 </project>

@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Esquema inicial de orderdb (esquema lógico: analysis.md §6, design.md §7).
+         Los *_id hacia otros contextos (product_id, user_id, tax_rate_id) son referencias
+         LÓGICAS sin FK real; dentro de orderdb sí hay FK reales entre tablas propias, con la
+         excepción deliberada de la frontera del módulo payment (pay_* → orders sin FK, †). -->
+
+    <!-- ── Pedidos ─────────────────────────────────────────────────────────── -->
+    <changeSet id="0001-orders" author="dev-backend-boot4">
+        <comment>Agregado Order: dirección embebida (snapshot), estado desnormalizado a token + timestamps</comment>
+        <sql dbms="postgresql">
+            CREATE TABLE orders (
+                id                UUID PRIMARY KEY,
+                user_id           UUID          NOT NULL,   -- referencia lógica a user-ms
+                status            VARCHAR(20)   NOT NULL,   -- PENDING_PAYMENT|PAID|SHIPPED|DELIVERED|EXPIRED|PAYMENT_FAILED|CANCELLED
+                total_amount      NUMERIC(12,2) NOT NULL,
+                currency          CHAR(3)       NOT NULL,
+                tax_total_amount  NUMERIC(12,2) NOT NULL,
+                idempotency_key   VARCHAR(64)   NOT NULL,   -- I-14
+                expires_at        TIMESTAMPTZ,              -- solo en PENDING_PAYMENT
+                created_at        TIMESTAMPTZ   NOT NULL,
+                paid_at           TIMESTAMPTZ,
+                shipped_at        TIMESTAMPTZ,
+                delivered_at      TIMESTAMPTZ,
+                expired_at        TIMESTAMPTZ,
+                failed_at         TIMESTAMPTZ,
+                cancelled_at      TIMESTAMPTZ,
+                cancelled_reason  TEXT,
+                -- Dirección embebida (snapshot inmutable); todo NULL si 100 % digital (I-9)
+                ship_recipient    VARCHAR(255),
+                ship_street       VARCHAR(255),
+                ship_line2        VARCHAR(255),
+                ship_postal_code  VARCHAR(20),
+                ship_city         VARCHAR(120),
+                ship_province     VARCHAR(120),
+                ship_country      CHAR(2),
+                ship_phone        VARCHAR(40),
+                version           BIGINT        NOT NULL,   -- optimistic locking (@Version)
+                CONSTRAINT uq_orders_user_idempotency UNIQUE (user_id, idempotency_key)  -- I-14
+            );
+
+            -- Índice PARCIAL de expiración: el poller solo mira PENDING_PAYMENT vencidos (decisión 1)
+            CREATE INDEX idx_orders_due_expiration ON orders(expires_at)
+                WHERE status = 'PENDING_PAYMENT';
+            CREATE INDEX idx_orders_user ON orders(user_id);
+        </sql>
+        <rollback><sql dbms="postgresql">DROP TABLE IF EXISTS orders;</sql></rollback>
+    </changeSet>
+
+    <changeSet id="0002-order-line" author="dev-backend-boot4">
+        <comment>Líneas snapshot dentro del agregado (I-2): sku/nombre/precio/% IVA congelados</comment>
+        <sql dbms="postgresql">
+            CREATE TABLE order_line (
+                order_id            UUID          NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+                seq                 INT           NOT NULL,  -- índice de la lista (Spring Data JDBC keyColumn)
+                product_id          UUID          NOT NULL,  -- referencia lógica a product-ms
+                sku                 VARCHAR(40)   NOT NULL,
+                name                VARCHAR(255)  NOT NULL,
+                product_type        VARCHAR(10)   NOT NULL,  -- PHYSICAL | DIGITAL
+                quantity            INT           NOT NULL,
+                unit_price_amount   NUMERIC(12,2) NOT NULL,  -- PVP con IVA (snapshot, A-2)
+                unit_price_currency CHAR(3)       NOT NULL,
+                tax_rate_id         VARCHAR(64)   NOT NULL,  -- referencia lógica a catalog-ms
+                tax_rate_pct        NUMERIC(5,2)  NOT NULL,  -- % IVA congelado (snapshot)
+                line_total_amount   NUMERIC(12,2) NOT NULL,
+                digital_asset_ref   VARCHAR(1024),           -- solo digitales
+                PRIMARY KEY (order_id, seq)
+            );
+        </sql>
+        <rollback><sql dbms="postgresql">DROP TABLE IF EXISTS order_line;</sql></rollback>
+    </changeSet>
+
+    <!-- ── Stock (order-ms es el dueño) ────────────────────────────────────── -->
+    <changeSet id="0003-stock-item" author="dev-backend-boot4">
+        <comment>Agregado StockItem: on_hand ≥ 0; disponible se calcula (nunca columna, I-7)</comment>
+        <sql dbms="postgresql">
+            CREATE TABLE stock_item (
+                product_id UUID        PRIMARY KEY,   -- = id de la réplica
+                on_hand    INT         NOT NULL CHECK (on_hand >= 0),
+                version    BIGINT      NOT NULL,       -- optimistic locking (red del lock pesimista)
+                updated_at TIMESTAMPTZ NOT NULL
+            );
+        </sql>
+        <rollback><sql dbms="postgresql">DROP TABLE IF EXISTS stock_item;</sql></rollback>
+    </changeSet>
+
+    <changeSet id="0004-stock-reservation" author="dev-backend-boot4">
+        <comment>Reserva dentro del agregado StockItem: ACTIVE → CONFIRMED xor RELEASED (I-8)</comment>
+        <sql dbms="postgresql">
+            CREATE TABLE stock_reservation (
+                id          UUID        PRIMARY KEY,
+                product_id  UUID        NOT NULL REFERENCES stock_item(product_id) ON DELETE CASCADE,
+                order_id    UUID        NOT NULL,      -- referencia lógica al pedido
+                quantity    INT         NOT NULL,
+                status      VARCHAR(10) NOT NULL,      -- ACTIVE | CONFIRMED | RELEASED
+                expires_at  TIMESTAMPTZ,               -- solo relevante en ACTIVE
+                resolved_at TIMESTAMPTZ
+            );
+            CREATE INDEX idx_stock_reservation_product ON stock_reservation(product_id);
+            CREATE INDEX idx_stock_reservation_order ON stock_reservation(order_id);
+        </sql>
+        <rollback><sql dbms="postgresql">DROP TABLE IF EXISTS stock_reservation;</sql></rollback>
+    </changeSet>
+
+    <changeSet id="0005-stock-movement" author="dev-backend-boot4">
+        <comment>Libro auditable (I-11): solo INSERT; on_hand_after cuenta la historia completa</comment>
+        <sql dbms="postgresql">
+            CREATE TABLE stock_movement (
+                id             UUID        PRIMARY KEY,
+                product_id     UUID        NOT NULL REFERENCES stock_item(product_id) ON DELETE CASCADE,
+                type           VARCHAR(10) NOT NULL,   -- ENTRADA | VENTA | AJUSTE
+                quantity_delta INT         NOT NULL,
+                on_hand_after  INT         NOT NULL,
+                reference      VARCHAR(255) NOT NULL,  -- orderId | albarán | motivo
+                actor          VARCHAR(255) NOT NULL,  -- userId gestor o 'system'
+                created_at     TIMESTAMPTZ  NOT NULL
+            );
+            CREATE INDEX idx_stock_movement_product ON stock_movement(product_id);
+        </sql>
+        <rollback><sql dbms="postgresql">DROP TABLE IF EXISTS stock_movement;</sql></rollback>
+    </changeSet>
+
+    <!-- ── Réplicas (read models; escribe solo el consumidor o la migración) ── -->
+    <changeSet id="0006-product-replica" author="dev-backend-boot4">
+        <comment>Read model producto/precio (event-carried state transfer); lo escribe el consumidor de arqui.product.events</comment>
+        <sql dbms="postgresql">
+            CREATE TABLE product_replica (
+                product_id        UUID          PRIMARY KEY,   -- el de product-ms
+                sku               VARCHAR(40)   NOT NULL,
+                name              VARCHAR(255)  NOT NULL,
+                type              VARCHAR(10)   NOT NULL,       -- PHYSICAL | DIGITAL
+                price_amount      NUMERIC(12,2) NOT NULL,
+                price_currency    CHAR(3)       NOT NULL,
+                tax_rate_id       VARCHAR(64)   NOT NULL,       -- referencia lógica a catalog-ms
+                main_image_url    VARCHAR(1024),
+                digital_asset_ref VARCHAR(1024),
+                purchasable       BOOLEAN       NOT NULL DEFAULT true,
+                discontinued_at   TIMESTAMPTZ,
+                last_event_at     TIMESTAMPTZ                   -- occurredOn del último evento aplicado
+            );
+        </sql>
+        <rollback><sql dbms="postgresql">DROP TABLE IF EXISTS product_replica;</sql></rollback>
+    </changeSet>
+
+    <changeSet id="0007-md-tax-rate" author="dev-backend-boot4">
+        <comment>Réplica de tipos de IVA (A-3): % para el desglose; sembrada por migración hasta que exista TaxRateChanged</comment>
+        <sql dbms="postgresql">
+            CREATE TABLE md_tax_rate (
+                id         VARCHAR(64)  PRIMARY KEY,   -- el id de catalog-ms
+                name       VARCHAR(255) NOT NULL,
+                pct        NUMERIC(5,2) NOT NULL,
+                active     BOOLEAN      NOT NULL DEFAULT true,
+                updated_at TIMESTAMPTZ  NOT NULL DEFAULT now()
+            );
+        </sql>
+        <rollback><sql dbms="postgresql">DROP TABLE IF EXISTS md_tax_rate;</sql></rollback>
+    </changeSet>
+
+    <!-- ── Módulo payment (prefijo pay_; SOLO lo toca el módulo, I-18) ──────── -->
+    <changeSet id="0008-pay-payment-intent" author="dev-backend-boot4">
+        <comment>Agregado PaymentIntent: order_id es referencia lógica SIN FK (frontera del módulo, †)</comment>
+        <sql dbms="postgresql">
+            CREATE TABLE pay_payment_intent (
+                id                  UUID          PRIMARY KEY,
+                order_id            UUID          NOT NULL,    -- † referencia lógica SIN FK a orders
+                attempt_no          INT           NOT NULL,
+                amount              NUMERIC(12,2) NOT NULL,
+                currency            CHAR(3)       NOT NULL,
+                status              VARCHAR(12)   NOT NULL,    -- CREATED|SUBMITTED|AUTHORIZED|REJECTED|ABANDONED|REFUNDED
+                idempotency_key     VARCHAR(64)   NOT NULL,    -- I-12
+                bank_reference      VARCHAR(255),
+                failure_code        VARCHAR(64),
+                failure_recoverable BOOLEAN,
+                created_at          TIMESTAMPTZ   NOT NULL,
+                submitted_at        TIMESTAMPTZ,
+                resolved_at         TIMESTAMPTZ,
+                CONSTRAINT uq_pay_intent_idempotency UNIQUE (idempotency_key)  -- I-12
+            );
+            -- I-12: como mucho un intento EN CURSO (CREATED/SUBMITTED) por pedido
+            CREATE UNIQUE INDEX uq_pay_intent_in_flight ON pay_payment_intent(order_id)
+                WHERE status IN ('CREATED', 'SUBMITTED');
+            CREATE INDEX idx_pay_intent_order ON pay_payment_intent(order_id);
+        </sql>
+        <rollback><sql dbms="postgresql">DROP TABLE IF EXISTS pay_payment_intent;</sql></rollback>
+    </changeSet>
+
+    <changeSet id="0009-pay-payment-event" author="dev-backend-boot4">
+        <comment>Registro auditable del pago (2c): raw_payload solo en CALLBACK_RECEIVED</comment>
+        <sql dbms="postgresql">
+            CREATE TABLE pay_payment_event (
+                id          UUID        PRIMARY KEY,
+                intent_id   UUID        NOT NULL REFERENCES pay_payment_intent(id) ON DELETE CASCADE,
+                type        VARCHAR(20) NOT NULL,   -- CREATED|SUBMITTED|CALLBACK_RECEIVED|AUTHORIZED|REJECTED|ABANDONED|REFUND_REQUESTED|REFUNDED
+                raw_payload JSONB,                  -- el callback crudo del banco, tal cual llegó
+                created_at  TIMESTAMPTZ NOT NULL
+            );
+            CREATE INDEX idx_pay_event_intent ON pay_payment_event(intent_id);
+        </sql>
+        <rollback><sql dbms="postgresql">DROP TABLE IF EXISTS pay_payment_event;</sql></rollback>
+    </changeSet>
+
+    <!-- ── Fontanería de eventos (drivers obligatorios) ────────────────────── -->
+    <changeSet id="0010-outbox" author="dev-backend-boot4">
+        <comment>Patrón Outbox: se escribe en LA MISMA transacción que la transición del pedido (I-10)</comment>
+        <sql dbms="postgresql">
+            CREATE TABLE outbox (
+                id                   UUID        PRIMARY KEY,  -- UUID v7: orden de inserción = orden de publicación
+                aggregate_type       VARCHAR(30) NOT NULL,     -- 'Order'
+                aggregate_id         UUID        NOT NULL,
+                event_type           VARCHAR(40) NOT NULL,
+                event_schema_version INT         NOT NULL,
+                payload              JSONB       NOT NULL,
+                occurred_on          TIMESTAMPTZ NOT NULL,
+                created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+                published_at         TIMESTAMPTZ               -- NULL = pendiente de publicar
+            );
+            CREATE INDEX idx_outbox_pending ON outbox(id) WHERE published_at IS NULL;
+        </sql>
+        <rollback><sql dbms="postgresql">DROP TABLE IF EXISTS outbox;</sql></rollback>
+    </changeSet>
+
+    <changeSet id="0011-processed-events" author="dev-backend-boot4">
+        <comment>Idempotencia como consumidor de arqui.product.events (I-17): PK = event_id</comment>
+        <sql dbms="postgresql">
+            CREATE TABLE processed_events (
+                event_id     UUID        PRIMARY KEY,
+                event_type   VARCHAR(40) NOT NULL,
+                processed_at TIMESTAMPTZ NOT NULL
+            );
+        </sql>
+        <rollback><sql dbms="postgresql">DROP TABLE IF EXISTS processed_events;</sql></rollback>
+    </changeSet>
+
+</databaseChangeLog>

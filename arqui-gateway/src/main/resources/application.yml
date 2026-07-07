@@ -44,6 +44,12 @@ spring:
               uri: ${services.product}
               predicates:
                 - Path=/api/products/**
+            # order expone las MISMAS rutas que el gateway: sin rewrite
+            # (carrito, pedidos, stock y el callback del banco van todos a :8084)
+            - id: order
+              uri: ${services.order}
+              predicates:
+                - Path=/api/cart/**,/api/orders/**,/api/stock/**,/api/payments/**
 
 management:
   endpoints:

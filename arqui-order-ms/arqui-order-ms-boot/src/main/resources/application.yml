@@ -1,0 +1,105 @@
+# Capa común (conventions.md#perfiles-de-configuración): SIN URLs ni credenciales.
+# Lo que depende del entorno vive en application-local.yml / application-cloud.yml.
+
+spring:
+  application:
+    name: arqui-order-ms
+
+  profiles:
+    default: local   # arrancar sin argumentos = desarrollo local
+
+  threads:
+    virtual:
+      enabled: true  # Virtual Threads: I/O-bound imperativo, sin WebFlux
+
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:10}
+      minimum-idle: ${HIKARI_MIN_IDLE:2}
+      connection-timeout: ${HIKARI_CONN_TIMEOUT:30000}
+      pool-name: order-hikari-pool
+
+  liquibase:
+    change-log: classpath:db/changelog.xml
+    enabled: true
+
+  kafka:
+    template:
+      observation-enabled: true
+    producer:
+      # Relay de outbox: durabilidad máxima sin duplicados (acks=all + idempotencia)
+      acks: all
+      retries: 3
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        retry.backoff.ms: 1000
+        delivery.timeout.ms: 60000
+    consumer:
+      # Primer consumer del monorepo: grupo order-ms, mensajes String (envelope JSON del contrato)
+      group-id: order-ms
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      observation-enabled: true
+
+server:
+  port: ${SERVER_PORT:8084}
+
+# order-ms: eventos, outbox, carrito, banco mock, expiración, reintentos de pago
+order:
+  events:
+    topic: arqui.order.events
+  outbox:
+    relay-delay-ms: ${OUTBOX_RELAY_DELAY_MS:1000}
+    batch-size: ${OUTBOX_BATCH_SIZE:50}
+  consumer:
+    product-events:
+      topic: arqui.product.events
+      group: order-ms
+      dlq: arqui.order.dlq.product-events
+  cart:
+    ttl: ${CART_TTL:P7D}                 # TTL deslizante del carrito (~7 días, A-6)
+  payment:
+    window: ${PAYMENT_WINDOW:PT15M}      # ventana de pago (decisión de negocio 1 del PO)
+    max-attempts: ${PAYMENT_MAX_ATTEMPTS:3}  # máximo de intentos (decisión de negocio 2)
+  expiration:
+    poll-delay-ms: ${EXPIRATION_POLL_DELAY_MS:30000}
+    batch-size: ${EXPIRATION_BATCH_SIZE:100}
+  bank:
+    # Secreto compartido del HMAC del callback. En cloud viene por variable de entorno.
+    hmac-secret: ${BANK_HMAC_SECRET:local-dev-bank-secret}
+    callback-url: ${BANK_CALLBACK_URL:http://localhost:8084/api/payments/bank-callback}
+    callback-delay-ms: ${BANK_CALLBACK_DELAY_MS:300}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,env
+  endpoint:
+    health:
+      show-details: when-authorized
+  tracing:
+    baggage:
+      remote-fields: x-user-id, x-external-request-id
+      correlation:
+        fields: x-user-id, x-external-request-id
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+    enabled: true
+  api-docs:
+    path: /v3/api-docs
+    enabled: true
+    version: openapi_3_0
+
+logging:
+  level:
+    com.arqui.order: INFO

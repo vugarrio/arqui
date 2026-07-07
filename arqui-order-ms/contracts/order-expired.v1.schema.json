@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arqui.local/contracts/order-expired.v1.schema.json",
+  "title": "OrderExpired v1",
+  "description": "El pedido expiró sin pago (UC-08). Sin consumidor en fase 2; futuro: notification-ms ('tu reserva expiró') y analítica de abandono. Líneas mínimas: quien quiera la ficha completa tiene su réplica.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "schemaVersion", "occurredOn", "aggregateId", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "const": "OrderExpired" },
+    "schemaVersion": { "const": 1 },
+    "occurredOn": { "type": "string", "format": "date-time" },
+    "aggregateId": { "type": "string", "format": "uuid" },
+    "payload": { "$ref": "#/$defs/orderExpiredPayload" }
+  },
+  "$defs": {
+    "money": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amount", "currency"],
+      "properties": {
+        "amount": { "type": "number", "minimum": 0 },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3 }
+      }
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["productId", "sku", "name", "quantity"],
+      "properties": {
+        "productId": { "type": "string", "format": "uuid" },
+        "sku": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "orderExpiredPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["orderId", "userId", "expiredAt", "total", "lines"],
+      "properties": {
+        "orderId": { "type": "string", "format": "uuid" },
+        "userId": { "type": "string", "format": "uuid" },
+        "expiredAt": { "type": "string", "format": "date-time" },
+        "total": { "$ref": "#/$defs/money" },
+        "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/line" } }
+      }
+    }
+  }
+}

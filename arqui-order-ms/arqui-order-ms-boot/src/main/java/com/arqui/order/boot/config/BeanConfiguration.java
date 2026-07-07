@@ -1,0 +1,250 @@
+package com.arqui.order.boot.config;
+
+import com.arqui.order.application.cart.usecase.AddItemToCartUseCaseImpl;
+import com.arqui.order.application.cart.usecase.ChangeCartLineQuantityUseCaseImpl;
+import com.arqui.order.application.cart.usecase.ClearCartUseCaseImpl;
+import com.arqui.order.application.cart.usecase.GetCartUseCaseImpl;
+import com.arqui.order.application.cart.usecase.RemoveCartLineUseCaseImpl;
+import com.arqui.order.application.cart.usecase.support.CartViewProjector;
+import com.arqui.order.application.checkout.usecase.CheckoutUseCaseImpl;
+import com.arqui.order.application.order.usecase.ExpireOrderUseCaseImpl;
+import com.arqui.order.application.order.usecase.FindOrdersDueForExpirationUseCaseImpl;
+import com.arqui.order.application.order.usecase.GetOrderUseCaseImpl;
+import com.arqui.order.application.order.usecase.HandlePaymentOutcomeUseCaseImpl;
+import com.arqui.order.application.order.usecase.ListMyOrdersUseCaseImpl;
+import com.arqui.order.application.payment.usecase.AbandonInFlightPaymentUseCaseImpl;
+import com.arqui.order.application.payment.usecase.HandleBankCallbackUseCaseImpl;
+import com.arqui.order.application.payment.usecase.StartPaymentUseCaseImpl;
+import com.arqui.order.application.port.in.cart.AddItemToCartUseCase;
+import com.arqui.order.application.port.in.cart.ChangeCartLineQuantityUseCase;
+import com.arqui.order.application.port.in.cart.ClearCartUseCase;
+import com.arqui.order.application.port.in.cart.GetCartUseCase;
+import com.arqui.order.application.port.in.cart.RemoveCartLineUseCase;
+import com.arqui.order.application.port.in.checkout.CheckoutUseCase;
+import com.arqui.order.application.port.in.order.ExpireOrderUseCase;
+import com.arqui.order.application.port.in.order.FindOrdersDueForExpirationUseCase;
+import com.arqui.order.application.port.in.order.GetOrderUseCase;
+import com.arqui.order.application.port.in.order.HandlePaymentOutcomeUseCase;
+import com.arqui.order.application.port.in.order.ListMyOrdersUseCase;
+import com.arqui.order.application.port.in.payment.AbandonInFlightPaymentUseCase;
+import com.arqui.order.application.port.in.payment.HandleBankCallbackUseCase;
+import com.arqui.order.application.port.in.payment.StartPaymentUseCase;
+import com.arqui.order.application.port.in.replica.ApplyProductEventUseCase;
+import com.arqui.order.application.port.in.stock.ReceiveStockUseCase;
+import com.arqui.order.application.port.out.cart.CartRepository;
+import com.arqui.order.application.port.out.messaging.OrderEventPublisher;
+import com.arqui.order.application.port.out.payment.BankPaymentGateway;
+import com.arqui.order.application.port.out.persistence.OrderRepository;
+import com.arqui.order.application.port.out.persistence.PaymentIntentRepository;
+import com.arqui.order.application.port.out.persistence.ProcessedEventRepository;
+import com.arqui.order.application.port.out.persistence.ProductReplicaRepository;
+import com.arqui.order.application.port.out.persistence.StockItemRepository;
+import com.arqui.order.application.port.out.persistence.StockMovementRepository;
+import com.arqui.order.application.replica.usecase.ApplyProductEventUseCaseImpl;
+import com.arqui.order.application.stock.usecase.ReceiveStockUseCaseImpl;
+import com.arqui.order.infrastructure.payment.HmacSigner;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.interceptor.DefaultTransactionAttribute;
+import org.springframework.transaction.interceptor.MatchAlwaysTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
+
+import java.time.Clock;
+import java.time.Duration;
+
+/**
+ * Composition root (patrón user-ms/product-ms): los XxxUseCaseImpl de application no llevan
+ * @Service ni @Transactional — aquí se declaran como beans y aquí se les pone la FRONTERA
+ * TRANSACCIONAL. Fronteras críticas (mismo commit agregado + outbox, decisión 2 del diseño):
+ * CheckoutUseCase, HandlePaymentOutcomeUseCase, HandleBankCallbackUseCase (misma tx física
+ * con el anterior), ExpireOrderUseCase, ApplyProductEventUseCase.
+ *
+ * El carrito (Redis) NO tiene tx SQL: sus use cases se declaran sin proxy transaccional —
+ * el delete diferido a after-commit del checkout lo gestiona el adapter Redis.
+ */
+@Configuration
+public class BeanConfiguration {
+
+    @Bean
+    public Clock clock() {
+        return Clock.systemUTC();
+    }
+
+    /** Ventana de pago (decisión de negocio 1 del PO); configurable por order.payment.window. */
+    @Bean
+    public Duration paymentWindow(@Value("${order.payment.window:PT15M}") Duration window) {
+        return window;
+    }
+
+    @Bean
+    public HmacSigner bankHmacSigner(@Value("${order.bank.hmac-secret}") String secret) {
+        return new HmacSigner(secret);
+    }
+
+    @Bean
+    public org.springframework.web.client.RestClient.Builder restClientBuilder() {
+        return org.springframework.web.client.RestClient.builder();
+    }
+
+    // ------------------------------------------------------- carrito (sin tx SQL)
+
+    @Bean
+    public CartViewProjector cartViewProjector(ProductReplicaRepository productReplicaRepository) {
+        return new CartViewProjector(productReplicaRepository);
+    }
+
+    @Bean
+    public GetCartUseCase getCartUseCase(CartRepository cartRepository, CartViewProjector projector) {
+        return new GetCartUseCaseImpl(cartRepository, projector);
+    }
+
+    @Bean
+    public AddItemToCartUseCase addItemToCartUseCase(CartRepository cartRepository,
+                                                     ProductReplicaRepository productReplicaRepository,
+                                                     CartViewProjector projector, Clock clock) {
+        return new AddItemToCartUseCaseImpl(cartRepository, productReplicaRepository, projector, clock);
+    }
+
+    @Bean
+    public ChangeCartLineQuantityUseCase changeCartLineQuantityUseCase(CartRepository cartRepository,
+                                                                       CartViewProjector projector) {
+        return new ChangeCartLineQuantityUseCaseImpl(cartRepository, projector);
+    }
+
+    @Bean
+    public RemoveCartLineUseCase removeCartLineUseCase(CartRepository cartRepository, CartViewProjector projector) {
+        return new RemoveCartLineUseCaseImpl(cartRepository, projector);
+    }
+
+    @Bean
+    public ClearCartUseCase clearCartUseCase(CartRepository cartRepository) {
+        return new ClearCartUseCaseImpl(cartRepository);
+    }
+
+    // ------------------------------------------------- checkout (tx central, I-6)
+
+    @Bean
+    public CheckoutUseCase checkoutUseCase(OrderRepository orderRepository,
+                                           CartRepository cartRepository,
+                                           ProductReplicaRepository productReplicaRepository,
+                                           StockItemRepository stockItemRepository,
+                                           StockMovementRepository stockMovementRepository,
+                                           Duration paymentWindow, Clock clock,
+                                           PlatformTransactionManager tx) {
+        return transactional(new CheckoutUseCaseImpl(orderRepository, cartRepository,
+                productReplicaRepository, stockItemRepository, stockMovementRepository, paymentWindow, clock),
+                CheckoutUseCase.class, tx);
+    }
+
+    // ------------------------------------------------------- pedido (consultas + desenlaces)
+
+    @Bean
+    public GetOrderUseCase getOrderUseCase(OrderRepository orderRepository) {
+        return new GetOrderUseCaseImpl(orderRepository);
+    }
+
+    @Bean
+    public ListMyOrdersUseCase listMyOrdersUseCase(OrderRepository orderRepository) {
+        return new ListMyOrdersUseCaseImpl(orderRepository);
+    }
+
+    @Bean
+    public FindOrdersDueForExpirationUseCase findOrdersDueForExpirationUseCase(OrderRepository orderRepository,
+                                                                               Clock clock) {
+        return new FindOrdersDueForExpirationUseCaseImpl(orderRepository, clock);
+    }
+
+    @Bean
+    public HandlePaymentOutcomeUseCase handlePaymentOutcomeUseCase(OrderRepository orderRepository,
+                                                                   StockItemRepository stockItemRepository,
+                                                                   StockMovementRepository stockMovementRepository,
+                                                                   OrderEventPublisher orderEventPublisher,
+                                                                   Clock clock,
+                                                                   PlatformTransactionManager tx) {
+        return transactional(new HandlePaymentOutcomeUseCaseImpl(orderRepository, stockItemRepository,
+                stockMovementRepository, orderEventPublisher, clock), HandlePaymentOutcomeUseCase.class, tx);
+    }
+
+    @Bean
+    public ExpireOrderUseCase expireOrderUseCase(OrderRepository orderRepository,
+                                                 StockItemRepository stockItemRepository,
+                                                 OrderEventPublisher orderEventPublisher,
+                                                 AbandonInFlightPaymentUseCase abandonInFlightPayment,
+                                                 Clock clock,
+                                                 PlatformTransactionManager tx) {
+        return transactional(new ExpireOrderUseCaseImpl(orderRepository, stockItemRepository,
+                orderEventPublisher, abandonInFlightPayment, clock), ExpireOrderUseCase.class, tx);
+    }
+
+    // -------------------------------------------------------- pago (módulo payment)
+
+    @Bean
+    public StartPaymentUseCase startPaymentUseCase(OrderRepository orderRepository,
+                                                   PaymentIntentRepository paymentIntentRepository,
+                                                   BankPaymentGateway bankPaymentGateway,
+                                                   Clock clock,
+                                                   PlatformTransactionManager tx) {
+        return transactional(new StartPaymentUseCaseImpl(orderRepository, paymentIntentRepository,
+                bankPaymentGateway, clock), StartPaymentUseCase.class, tx);
+    }
+
+    @Bean
+    public HandleBankCallbackUseCase handleBankCallbackUseCase(PaymentIntentRepository paymentIntentRepository,
+                                                               HandlePaymentOutcomeUseCase handlePaymentOutcome,
+                                                               BankPaymentGateway bankPaymentGateway,
+                                                               Clock clock,
+                                                               PlatformTransactionManager tx) {
+        return transactional(new HandleBankCallbackUseCaseImpl(paymentIntentRepository, handlePaymentOutcome,
+                bankPaymentGateway, clock), HandleBankCallbackUseCase.class, tx);
+    }
+
+    @Bean
+    public AbandonInFlightPaymentUseCase abandonInFlightPaymentUseCase(PaymentIntentRepository paymentIntentRepository,
+                                                                       Clock clock) {
+        // Sin proxy propio: se invoca DENTRO de la tx de ExpireOrderUseCase (misma tx física).
+        return new AbandonInFlightPaymentUseCaseImpl(paymentIntentRepository, clock);
+    }
+
+    // ------------------------------------------------------------- stock + réplica
+
+    @Bean
+    public ReceiveStockUseCase receiveStockUseCase(StockItemRepository stockItemRepository,
+                                                   StockMovementRepository stockMovementRepository,
+                                                   Clock clock,
+                                                   PlatformTransactionManager tx) {
+        return transactional(new ReceiveStockUseCaseImpl(stockItemRepository, stockMovementRepository, clock),
+                ReceiveStockUseCase.class, tx);
+    }
+
+    @Bean
+    public ApplyProductEventUseCase applyProductEventUseCase(ProductReplicaRepository productReplicaRepository,
+                                                             StockItemRepository stockItemRepository,
+                                                             StockMovementRepository stockMovementRepository,
+                                                             ProcessedEventRepository processedEventRepository,
+                                                             PlatformTransactionManager tx) {
+        return transactional(new ApplyProductEventUseCaseImpl(productReplicaRepository, stockItemRepository,
+                stockMovementRepository, processedEventRepository), ApplyProductEventUseCase.class, tx);
+    }
+
+    // ------------------------------------------------------------------ privados
+
+    /**
+     * Envuelve el caso de uso en un proxy con {@link TransactionInterceptor}
+     * (PROPAGATION_REQUIRED): equivale a @Transactional en cada método del port, sin
+     * acoplar application a Spring. La tx cubre el save del agregado + la escritura de la
+     * outbox (mismo commit: garantía del patrón Outbox, I-10).
+     */
+    private static <T> T transactional(T target, Class<T> port, PlatformTransactionManager transactionManager) {
+        var attributeSource = new MatchAlwaysTransactionAttributeSource();
+        attributeSource.setTransactionAttribute(
+                new DefaultTransactionAttribute(TransactionDefinition.PROPAGATION_REQUIRED));
+        var proxyFactory = new ProxyFactory(target);
+        proxyFactory.setInterfaces(port);
+        proxyFactory.addAdvice(new TransactionInterceptor(transactionManager, attributeSource));
+        return port.cast(proxyFactory.getProxy());
+    }
+}

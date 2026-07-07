@@ -1,0 +1,83 @@
+package com.arqui.order.infrastructure.rest.controller;
+
+import com.arqui.order.application.cart.command.AddItemToCartCommand;
+import com.arqui.order.application.cart.command.ChangeCartLineQuantityCommand;
+import com.arqui.order.application.cart.command.RemoveCartLineCommand;
+import com.arqui.order.application.port.in.cart.AddItemToCartUseCase;
+import com.arqui.order.application.port.in.cart.ChangeCartLineQuantityUseCase;
+import com.arqui.order.application.port.in.cart.ClearCartUseCase;
+import com.arqui.order.application.port.in.cart.GetCartUseCase;
+import com.arqui.order.application.port.in.cart.RemoveCartLineUseCase;
+import com.arqui.order.infrastructure.rest.AuthenticatedUser;
+import com.arqui.order.infrastructure.rest.api.CartApi;
+import com.arqui.order.infrastructure.rest.mapper.OrderRestMapper;
+import com.arqui.order.infrastructure.rest.model.AddItemRequest;
+import com.arqui.order.infrastructure.rest.model.CartResponse;
+import com.arqui.order.infrastructure.rest.model.ChangeQuantityRequest;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+/**
+ * Superficie carrito (ROLE_USER). cartId = userId del JWT (el cliente no lo envía).
+ * Implementa la interfaz generada (API-first) e invoca los ports in directamente — sin
+ * mediator ni bus de comandos (decisión PO 2026-07-06).
+ */
+@RestController
+public class CartController implements CartApi {
+
+    private final GetCartUseCase getCartUseCase;
+    private final AddItemToCartUseCase addItemToCartUseCase;
+    private final ChangeCartLineQuantityUseCase changeCartLineQuantityUseCase;
+    private final RemoveCartLineUseCase removeCartLineUseCase;
+    private final ClearCartUseCase clearCartUseCase;
+
+    public CartController(GetCartUseCase getCartUseCase,
+                          AddItemToCartUseCase addItemToCartUseCase,
+                          ChangeCartLineQuantityUseCase changeCartLineQuantityUseCase,
+                          RemoveCartLineUseCase removeCartLineUseCase,
+                          ClearCartUseCase clearCartUseCase) {
+        this.getCartUseCase = getCartUseCase;
+        this.addItemToCartUseCase = addItemToCartUseCase;
+        this.changeCartLineQuantityUseCase = changeCartLineQuantityUseCase;
+        this.removeCartLineUseCase = removeCartLineUseCase;
+        this.clearCartUseCase = clearCartUseCase;
+    }
+
+    @Override
+    public ResponseEntity<CartResponse> getCart() {
+        var view = getCartUseCase.execute(cartId());
+        return ResponseEntity.ok(OrderRestMapper.toCartResponse(view));
+    }
+
+    @Override
+    public ResponseEntity<CartResponse> addItemToCart(AddItemRequest request) {
+        var view = addItemToCartUseCase.execute(
+                new AddItemToCartCommand(cartId(), request.getProductId(), request.getQuantity()));
+        return ResponseEntity.ok(OrderRestMapper.toCartResponse(view));
+    }
+
+    @Override
+    public ResponseEntity<CartResponse> changeCartLineQuantity(UUID productId, ChangeQuantityRequest request) {
+        var view = changeCartLineQuantityUseCase.execute(
+                new ChangeCartLineQuantityCommand(cartId(), productId, request.getQuantity()));
+        return ResponseEntity.ok(OrderRestMapper.toCartResponse(view));
+    }
+
+    @Override
+    public ResponseEntity<CartResponse> removeCartLine(UUID productId) {
+        var view = removeCartLineUseCase.execute(new RemoveCartLineCommand(cartId(), productId));
+        return ResponseEntity.ok(OrderRestMapper.toCartResponse(view));
+    }
+
+    @Override
+    public ResponseEntity<Void> clearCart() {
+        clearCartUseCase.execute(cartId());
+        return ResponseEntity.noContent().build();
+    }
+
+    private static String cartId() {
+        return AuthenticatedUser.currentUserId().toString();
+    }
+}

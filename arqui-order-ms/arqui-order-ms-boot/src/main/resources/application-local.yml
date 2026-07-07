@@ -1,0 +1,36 @@
+# Desarrollo local: infraestructura del docker-compose del monorepo
+# (postgres :5432, redis :6379, kafka :9092) y JWKS de user-ms en :8081.
+# NO commitar credenciales reales en este fichero.
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${JWT_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/orderdb?connectTimeout=3&socketTimeout=5
+    username: arqui_owner
+    password: arqui_password
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 3000
+      initialization-fail-timeout: 3000
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+
+  liquibase:
+    # Ejecuta también la semilla de md_tax_rate (changeset context="local", A-3)
+    contexts: local
+
+logging:
+  level:
+    com.arqui.order: DEBUG

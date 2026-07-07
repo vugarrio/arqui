@@ -43,6 +43,14 @@
             <artifactId>swagger-annotations</artifactId>
         </dependency>
 
+        <!-- Los controllers leen el userId del JWT validado (principal Jwt): necesitan los
+             tipos de resource-server en compilacion. La cadena de seguridad la ensambla boot;
+             aqui solo se lee el principal del SecurityContext. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+
         <!-- Persistencia: Spring Data JDBC (NO JPA - decision PO 2026-07-06) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
