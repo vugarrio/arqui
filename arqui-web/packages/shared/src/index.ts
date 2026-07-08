@@ -3,6 +3,8 @@
 
 export { authApi } from './api/auth.api';
 export { api, setAuthHandlers } from './api/axios';
+export { cartApi } from './api/cart.api';
+export { ordersApi } from './api/orders.api';
 export { productsApi } from './api/products.api';
 export { rolesApi } from './api/roles.api';
 export { usersApi } from './api/users.api';
@@ -12,6 +14,8 @@ export type {
   RegisterFormValues,
 } from './schemas/auth.schema';
 export { loginSchema, registerSchema } from './schemas/auth.schema';
+export type { ShippingAddressFormValues } from './schemas/checkout.schema';
+export { shippingAddressSchema } from './schemas/checkout.schema';
 export {
   authGetters,
   rolesFromToken,
@@ -24,6 +28,7 @@ export {
   useUserName,
 } from './stores/authStore';
 export type * from './types/auth.types';
+export type * from './types/order.types';
 export type * from './types/product.types';
 export {
   PRODUCT_BRANDS,

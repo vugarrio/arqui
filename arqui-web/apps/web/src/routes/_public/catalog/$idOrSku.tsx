@@ -1,7 +1,10 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { selectIsAuthenticated, useAuthStore } from '@arqui/shared';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { AxiosError } from 'axios';
-import { ImageOff } from 'lucide-react';
+import { ImageOff, Loader2, ShoppingCart } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { useAddCartItem } from '@/features/cart/hooks/useCart';
 import { usePublishedProductQuery } from '@/features/catalog/hooks/useCatalog';
 
 function formatMoney(amount: number, currency: string): string {
@@ -14,6 +17,21 @@ function formatMoney(amount: number, currency: string): string {
 function ProductDetailPage() {
   const { idOrSku } = Route.useParams();
   const { data: product, isLoading, error } = usePublishedProductQuery(idOrSku);
+  const isAuthenticated = useAuthStore(selectIsAuthenticated);
+  const navigate = useNavigate();
+  const addItem = useAddCartItem();
+
+  function handleAddToCart() {
+    if (!product) return;
+    if (!isAuthenticated) {
+      navigate({ to: '/' });
+      return;
+    }
+    addItem.mutate([{ productId: product.id, quantity: 1 }], {
+      onSuccess: () => toast.success(`${product.name} añadido al carrito`),
+      onError: () => toast.error('No se pudo añadir el producto al carrito'),
+    });
+  }
 
   const notFound =
     error instanceof AxiosError && error.response?.status === 404;
@@ -74,6 +92,18 @@ function ProductDetailPage() {
               {product.description}
             </p>
           )}
+          <Button
+            onClick={handleAddToCart}
+            disabled={addItem.isPending}
+            className="mt-2 w-fit"
+          >
+            {addItem.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ShoppingCart className="h-4 w-4" />
+            )}
+            Añadir al carrito
+          </Button>
         </div>
       </div>
     </div>
