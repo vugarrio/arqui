@@ -19,10 +19,11 @@ public final class PaymentIntentPersistenceMapper {
     private PaymentIntentPersistenceMapper() {
     }
 
-    public static PaymentIntentEntity toEntity(PaymentIntent intent) {
+    public static PaymentIntentEntity toEntity(PaymentIntent intent, long version) {
         var status = intent.status();
         return new PaymentIntentEntity(
                 intent.id().value(),
+                version,
                 intent.orderId().value(),
                 intent.attemptNo(),
                 intent.amount().amount(),

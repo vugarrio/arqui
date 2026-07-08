@@ -9,6 +9,7 @@ import com.arqui.order.infrastructure.persistence.entity.StockReservationEntity;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Mapper explícito entity ↔ domain del agregado StockItem. Reconstitución con
@@ -23,7 +24,7 @@ public final class StockItemPersistenceMapper {
     public static StockItemEntity toEntity(StockItem item, long version, Instant updatedAt) {
         var reservations = item.reservations().stream()
                 .map(StockItemPersistenceMapper::toEntity)
-                .toList();
+                .collect(Collectors.toSet());
         return new StockItemEntity(item.productId(), item.onHand(), version, updatedAt, reservations);
     }
 

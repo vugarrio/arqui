@@ -41,7 +41,10 @@ public class JdbcPaymentIntentRepository implements PaymentIntentRepository {
 
     @Override
     public PaymentIntent save(PaymentIntent intent) {
-        var saved = springDataRepository.save(PaymentIntentPersistenceMapper.toEntity(intent));
+        // Versión actual de BD (0 si el intento es nuevo): Spring Data JDBC la usa para
+        // decidir INSERT vs UPDATE, porque el @Id lo asigna el dominio (UUIDv7), no la BD.
+        long version = currentVersion(intent.id().value());
+        var saved = springDataRepository.save(PaymentIntentPersistenceMapper.toEntity(intent, version));
         List<PaymentAuditEntry> entries = intent.pullAuditEntries();
         for (PaymentAuditEntry entry : entries) {
             jdbcTemplate.update(INSERT_EVENT_SQL, new MapSqlParameterSource()
@@ -75,6 +78,13 @@ public class JdbcPaymentIntentRepository implements PaymentIntentRepository {
     @Override
     public int countByOrderId(OrderId orderId) {
         return springDataRepository.countByOrderId(orderId.value());
+    }
+
+    private long currentVersion(java.util.UUID id) {
+        var versions = jdbcTemplate.queryForList(
+                "SELECT version FROM pay_payment_intent WHERE id = :id",
+                new MapSqlParameterSource("id", id), Long.class);
+        return versions.isEmpty() ? 0L : versions.getFirst();
     }
 
     /**

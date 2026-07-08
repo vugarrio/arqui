@@ -179,6 +179,7 @@
                 created_at          TIMESTAMPTZ   NOT NULL,
                 submitted_at        TIMESTAMPTZ,
                 resolved_at         TIMESTAMPTZ,
+                version             BIGINT        NOT NULL,   -- @Version: distingue INSERT (0) de UPDATE en Spring Data JDBC (@Id asignado a mano)
                 CONSTRAINT uq_pay_intent_idempotency UNIQUE (idempotency_key)  -- I-12
             );
             -- I-12: como mucho un intento EN CURSO (CREATED/SUBMITTED) por pedido

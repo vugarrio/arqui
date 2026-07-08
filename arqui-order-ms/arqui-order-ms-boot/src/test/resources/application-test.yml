@@ -1,0 +1,30 @@
+# Perfil de IT: Postgres/Kafka/Redis los inyecta la clase base con @DynamicPropertySource
+# (Testcontainers). Liquibase crea el esquema REAL (mismos changelogs que producción) e
+# incluye la semilla de md_tax_rate (context=local). Sin JWKS: los IT no pasan por la
+# cadena de seguridad (invocan los casos de uso directamente, no el REST).
+spring:
+  liquibase:
+    contexts: local
+  data:
+    redis:
+      # host/port los sobrescribe la clase base con las coordenadas del contenedor
+      host: localhost
+      port: 6379
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # No se descarga ningún JWKS en los IT (no se ejerce el resource server).
+          jwk-set-uri: http://localhost:0/none
+
+order:
+  bank:
+    hmac-secret: test-bank-secret
+    # El banco mock no se invoca en estos IT; URL de relleno.
+    callback-url: http://localhost:0/none
+
+logging:
+  level:
+    com.arqui.order: INFO
+    liquibase: WARN

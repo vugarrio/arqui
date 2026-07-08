@@ -1,6 +1,7 @@
 package com.arqui.order.infrastructure.payment.persistence;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
@@ -16,10 +17,15 @@ import java.util.UUID;
  *
  * Los asientos de auditoría NO son colección anidada: se insertan aparte con cada save
  * (append incremental), como el libro de movimientos de stock.
+ *
+ * @Version es obligatorio: el @Id es UUIDv7 asignado a mano por el dominio; sin @Version
+ * Spring Data JDBC no distingue INSERT de UPDATE y siempre haría UPDATE (0 filas) — la raíz
+ * nunca se insertaría y el asiento de auditoría violaría la FK. version=0 ⇒ INSERT.
  */
 @Table("pay_payment_intent")
 public record PaymentIntentEntity(
         @Id UUID id,
+        @Version long version,
         @Column("order_id") UUID orderId,
         @Column("attempt_no") int attemptNo,
         BigDecimal amount,

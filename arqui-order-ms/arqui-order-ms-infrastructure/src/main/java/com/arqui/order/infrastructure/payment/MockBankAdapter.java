@@ -7,6 +7,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.RestClient;
 
 /**
@@ -45,7 +47,22 @@ public class MockBankAdapter implements BankPaymentGateway {
         log.info("Banco mock: cobro aceptado para intent {} (ref {})", intent.id().value(), bankReference);
         // El desenlace se decide ya, pero el callback se envía asíncrono (como un PSP real).
         boolean recoverableRejection = isRejectionTrigger(intent);
-        scheduleCallback(intent.idempotencyKey(), recoverableRejection);
+        String chargeReference = intent.idempotencyKey();
+        // Un PSP real llama de vuelta DESPUÉS de que confirmemos el cobro: el callback tiene que
+        // ver el intento ya COMMITEADO. submitCharge se invoca dentro de la tx de StartPayment,
+        // así que diferimos el disparo a after-commit — si no, hay carrera callback-vs-commit y
+        // el callback busca un intento que aún no es visible (404). Mismo principio que el
+        // borrado diferido del carrito (design §4.2). Sin tx activa (tests), se envía directo.
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    scheduleCallback(chargeReference, recoverableRejection);
+                }
+            });
+        } else {
+            scheduleCallback(chargeReference, recoverableRejection);
+        }
         return bankReference;
     }
 
