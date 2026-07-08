@@ -6,6 +6,7 @@ import com.arqui.order.domain.shared.OrderId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -15,9 +16,11 @@ import java.util.List;
  * Poller de expiración (decisión 1 del diseño): cada ~30 s busca pedidos PENDING_PAYMENT
  * con expires_at vencido y expira cada uno en SU PROPIA transacción (ExpireOrderUseCase).
  *
- * Multi-instancia sin claim distribuido: ExpireOrderUseCase reconsulta el estado y devuelve
- * false como no-op si otra instancia ya lo expiró; @Version resuelve la carrera. Un fallo
- * puntual sobre un pedido no corta el barrido de los demás (se reintenta en el siguiente ciclo).
+ * Multi-instancia sin claim distribuido: dos instancias pueden intentar expirar el mismo
+ * pedido a la vez. El optimistic locking (@Version) las serializa: una gana y la otra choca
+ * con OptimisticLockingFailureException en el commit → es el perdedor esperado de la carrera,
+ * NO un error. Se trata como no-op (log DEBUG), el pedido lo dejó EXPIRED la instancia ganadora.
+ * Un fallo puntual sobre un pedido no corta el barrido de los demás.
  */
 @Component
 public class OrderExpirationScheduler {
@@ -48,7 +51,12 @@ public class OrderExpirationScheduler {
                 if (expireOrder.execute(orderId)) {
                     expired++;
                 }
+            } catch (OptimisticLockingFailureException e) {
+                // Perdedor esperado de la carrera multi-instancia: otra instancia expiró este
+                // pedido primero (@Version). No es un error; el estado final ya es correcto.
+                log.debug("Otra instancia expiró el pedido {}: {}", orderId.value(), e.getMessage());
             } catch (RuntimeException e) {
+                // Fallo real sobre un pedido: se registra y se sigue con el resto del lote.
                 log.warn("No se pudo expirar el pedido {} en este ciclo: {}",
                         orderId.value(), e.getMessage());
             }

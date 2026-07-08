@@ -53,21 +53,17 @@ class ExpirationConcurrencyIT extends AbstractIntegrationTest {
     }
 
     /**
-     * HALLAZGO de este IT (documentado, NO tapado — no se toca producción): bajo dos
-     * ExpireOrder REALMENTE simultáneos, AMBAS invocaciones pueden devolver {@code true}.
-     * El {@code @Version} de {@code orders} NO impide el doble éxito porque el adapter
-     * {@link com.arqui.order.infrastructure.persistence.adapter.JdbcOrderRepository#save}
-     * relee la versión de BD justo antes de guardar ({@code currentVersion}) en vez de usar
-     * la que se cargó al leer el agregado: las dos escrituras usan cada una la versión más
-     * reciente y ninguna detecta el conflicto. La red de seguridad que SÍ funciona es la
-     * IDEMPOTENCIA de efecto: {@code order.expire()} deja el mismo estado terminal y
-     * {@code releaseReservation} es no-op sobre una reserva ya resuelta, de modo que el
-     * ESTADO FINAL es correcto (un EXPIRED, una RELEASED, un OrderExpired). El riesgo real
-     * es un OrderExpired duplicado en la outbox si ambas transiciones se materializan; este
-     * test verifica cuántos hay y lo deja como evidencia. Ver reporte.
+     * Correcto tras el fix del optimistic locking: bajo dos ExpireOrder REALMENTE simultáneos,
+     * EXACTAMENTE UNO gana. La versión de concurrencia (@Version) viaja con el agregado —la
+     * leída en findById, no una releída en el save—, así que las dos transacciones parten de
+     * la misma versión y solo una puede materializar el UPDATE; la otra choca con
+     * OptimisticLockingFailureException y hace rollback (no publica nada). Resultado: un solo
+     * EXPIRED, una sola reserva RELEASED y UNA sola fila OrderExpired en la outbox (sin
+     * duplicado). La idempotencia de efecto sigue ahí como segunda red, pero ya no se depende
+     * de ella para evitar la doble publicación.
      */
     @Test
-    @DisplayName("dos ExpireOrder concurrentes: el estado final es coherente (un EXPIRED, una reserva liberada)")
+    @DisplayName("dos ExpireOrder concurrentes: exactamente un ganador, un EXPIRED y un solo OrderExpired en outbox")
     void concurrentExpirationConvergesToSingleExpired() throws Exception {
         var userId = UUID.randomUUID();
         var orderId = anExpiredOrder(userId);
@@ -80,7 +76,7 @@ class ExpirationConcurrencyIT extends AbstractIntegrationTest {
                 try {
                     return expireOrderUseCase.execute(orderId);
                 } catch (RuntimeException e) {
-                    // Si el optimistic lock disparara, el perdedor cuenta como "no expiró".
+                    // El perdedor de la carrera (OptimisticLockingFailureException) cuenta como "no expiró".
                     return false;
                 }
             };
@@ -96,10 +92,10 @@ class ExpirationConcurrencyIT extends AbstractIntegrationTest {
             pool.shutdownNow();
         }
 
-        // Documenta el comportamiento ACTUAL: al menos uno gana; puede que ambos (ver javadoc).
-        assertThat(winners).isBetween(1L, 2L);
+        // El optimistic locking garantiza UN solo ganador: el otro hace rollback.
+        assertThat(winners).isEqualTo(1L);
 
-        // Lo que SÍ garantiza la idempotencia de efecto: estado final coherente.
+        // Estado final coherente.
         String status = jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId.value());
         assertThat(status).isEqualTo("EXPIRED");
 
@@ -113,12 +109,11 @@ class ExpirationConcurrencyIT extends AbstractIntegrationTest {
                 Integer.class, orderId.value());
         assertThat(active).isZero();
 
-        // EVIDENCIA del riesgo de doble publicación: cuántos OrderExpired hay en la outbox.
-        // Con el patrón currentVersion actual, dos ganadores dejan DOS filas. Se deja registrado.
+        // Sin doble publicación: el perdedor hizo rollback → UNA sola fila OrderExpired.
         Integer outboxExpired = jdbc.queryForObject(
                 "SELECT count(*) FROM outbox WHERE aggregate_id = ? AND event_type = 'OrderExpired'",
                 Integer.class, orderId.value());
-        assertThat(outboxExpired).isEqualTo((int) winners);
+        assertThat(outboxExpired).isEqualTo(1);
     }
 
     @Test

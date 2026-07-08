@@ -6,8 +6,6 @@ import com.arqui.order.domain.shared.OrderId;
 import com.arqui.order.infrastructure.persistence.entity.OrderEntity;
 import com.arqui.order.infrastructure.persistence.mapper.OrderPersistenceMapper;
 import com.arqui.order.infrastructure.persistence.repository.SpringDataOrderRepository;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -17,26 +15,26 @@ import java.util.UUID;
 
 /**
  * Adapter de persistencia del agregado Order (implementa el port {@code OrderRepository}).
- * Spring Data JDBC con optimistic locking (@Version): el dominio no arrastra la versión,
- * así que el adapter la recupera de BD antes de guardar (0 para un pedido nuevo) — el
- * mecanismo de @Version detecta la edición concurrente perdedora.
+ * Spring Data JDBC con optimistic locking (@Version): la versión viaja CON el agregado (la
+ * que se leyó en findById), no se relee de BD en el save — así una edición concurrente
+ * perdedora choca contra @Version y lanza OptimisticLockingFailureException. Tras el save,
+ * se sincroniza la versión del agregado con la que devolvió Spring Data (token de concurrencia).
  */
 @Repository
 public class JdbcOrderRepository implements OrderRepository {
 
     private final SpringDataOrderRepository springDataRepository;
-    private final NamedParameterJdbcTemplate jdbcTemplate;
 
-    public JdbcOrderRepository(SpringDataOrderRepository springDataRepository,
-                               NamedParameterJdbcTemplate jdbcTemplate) {
+    public JdbcOrderRepository(SpringDataOrderRepository springDataRepository) {
         this.springDataRepository = springDataRepository;
-        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
     public Order save(Order order) {
-        long version = currentVersion(order.id().value());
-        var saved = springDataRepository.save(OrderPersistenceMapper.toEntity(order, version));
+        var saved = springDataRepository.save(OrderPersistenceMapper.toEntity(order));
+        // Sincroniza el token de concurrencia en el agregado en memoria (saves posteriores en
+        // la misma tx harán UPDATE con la versión correcta). No es lógica de negocio.
+        order.applyPersistedVersion(saved.version());
         return OrderPersistenceMapper.toDomain(saved);
     }
 
@@ -63,14 +61,5 @@ public class JdbcOrderRepository implements OrderRepository {
         return springDataRepository.findDueForExpiration(now, limit).stream()
                 .map(OrderId::of)
                 .toList();
-    }
-
-    /** Versión @Version actual en BD; 0 si el pedido aún no existe (inserción). */
-    private long currentVersion(UUID id) {
-        var versions = jdbcTemplate.queryForList(
-                "SELECT version FROM orders WHERE id = :id",
-                new MapSqlParameterSource("id", id),
-                Long.class);
-        return versions.isEmpty() ? 0L : versions.getFirst();
     }
 }

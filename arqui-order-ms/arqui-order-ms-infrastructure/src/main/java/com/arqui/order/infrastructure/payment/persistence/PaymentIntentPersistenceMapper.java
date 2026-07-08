@@ -19,11 +19,11 @@ public final class PaymentIntentPersistenceMapper {
     private PaymentIntentPersistenceMapper() {
     }
 
-    public static PaymentIntentEntity toEntity(PaymentIntent intent, long version) {
+    public static PaymentIntentEntity toEntity(PaymentIntent intent) {
         var status = intent.status();
         return new PaymentIntentEntity(
                 intent.id().value(),
-                version,
+                intent.version(),
                 intent.orderId().value(),
                 intent.attemptNo(),
                 intent.amount().amount(),
@@ -47,7 +47,8 @@ public final class PaymentIntentPersistenceMapper {
                 Money.of(e.amount(), e.currency()),
                 e.idempotencyKey(),
                 e.createdAt(),
-                status);
+                status,
+                e.version());
     }
 
     // ------------------------------------------------------------------ estado

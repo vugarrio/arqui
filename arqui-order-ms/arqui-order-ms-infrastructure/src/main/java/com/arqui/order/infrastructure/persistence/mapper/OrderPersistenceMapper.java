@@ -24,7 +24,7 @@ public final class OrderPersistenceMapper {
     private OrderPersistenceMapper() {
     }
 
-    public static OrderEntity toEntity(Order order, long version) {
+    public static OrderEntity toEntity(Order order) {
         var status = order.status();
         var addr = order.shippingAddress();
         var lines = order.lines().stream().map(OrderPersistenceMapper::toEntity).toList();
@@ -53,7 +53,7 @@ public final class OrderPersistenceMapper {
                 addr == null ? null : addr.province(),
                 addr == null ? null : addr.countryCode(),
                 addr == null ? null : addr.phone(),
-                version,
+                order.version(),
                 lines);
     }
 
@@ -70,7 +70,8 @@ public final class OrderPersistenceMapper {
                 address,
                 entity.idempotencyKey(),
                 entity.createdAt(),
-                status);
+                status,
+                entity.version());
     }
 
     // ------------------------------------------------------------------ estado

@@ -41,10 +41,13 @@ public class JdbcPaymentIntentRepository implements PaymentIntentRepository {
 
     @Override
     public PaymentIntent save(PaymentIntent intent) {
-        // Versión actual de BD (0 si el intento es nuevo): Spring Data JDBC la usa para
-        // decidir INSERT vs UPDATE, porque el @Id lo asigna el dominio (UUIDv7), no la BD.
-        long version = currentVersion(intent.id().value());
-        var saved = springDataRepository.save(PaymentIntentPersistenceMapper.toEntity(intent, version));
+        // La versión viaja con el agregado (0 si es nuevo → INSERT; la cargada → UPDATE con
+        // detección de conflicto). Spring Data JDBC la usa para decidir INSERT vs UPDATE porque
+        // el @Id lo asigna el dominio (UUIDv7), no la BD.
+        var saved = springDataRepository.save(PaymentIntentPersistenceMapper.toEntity(intent));
+        // CRÍTICO para el doble save de StartPayment (create→submit sobre el MISMO objeto):
+        // tras el INSERT la versión en memoria pasa a 1, así el segundo save es UPDATE, no INSERT.
+        intent.applyPersistedVersion(saved.version());
         List<PaymentAuditEntry> entries = intent.pullAuditEntries();
         for (PaymentAuditEntry entry : entries) {
             jdbcTemplate.update(INSERT_EVENT_SQL, new MapSqlParameterSource()
@@ -78,13 +81,6 @@ public class JdbcPaymentIntentRepository implements PaymentIntentRepository {
     @Override
     public int countByOrderId(OrderId orderId) {
         return springDataRepository.countByOrderId(orderId.value());
-    }
-
-    private long currentVersion(java.util.UUID id) {
-        var versions = jdbcTemplate.queryForList(
-                "SELECT version FROM pay_payment_intent WHERE id = :id",
-                new MapSqlParameterSource("id", id), Long.class);
-        return versions.isEmpty() ? 0L : versions.getFirst();
     }
 
     /**

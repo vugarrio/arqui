@@ -21,18 +21,18 @@ public final class StockItemPersistenceMapper {
     private StockItemPersistenceMapper() {
     }
 
-    public static StockItemEntity toEntity(StockItem item, long version, Instant updatedAt) {
+    public static StockItemEntity toEntity(StockItem item, Instant updatedAt) {
         var reservations = item.reservations().stream()
                 .map(StockItemPersistenceMapper::toEntity)
                 .collect(Collectors.toSet());
-        return new StockItemEntity(item.productId(), item.onHand(), version, updatedAt, reservations);
+        return new StockItemEntity(item.productId(), item.onHand(), item.version(), updatedAt, reservations);
     }
 
     public static StockItem toDomain(StockItemEntity entity) {
         List<StockReservation> reservations = entity.reservations().stream()
                 .map(StockItemPersistenceMapper::toDomain)
                 .toList();
-        return StockItem.reconstitute(entity.productId(), entity.onHand(), reservations);
+        return StockItem.reconstitute(entity.productId(), entity.onHand(), reservations, entity.version());
     }
 
     // ------------------------------------------------------------------ reservas

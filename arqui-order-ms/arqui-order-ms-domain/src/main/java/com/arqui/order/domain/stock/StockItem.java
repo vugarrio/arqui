@@ -29,7 +29,13 @@ public class StockItem {
     private final List<StockReservation> reservations;
     private final List<StockMovement> pendingMovements = new ArrayList<>();
 
-    private StockItem(UUID productId, int onHand, List<StockReservation> reservations) {
+    /**
+     * Token de concurrencia opaco (@Version). No es lógica de negocio: solo lo transporta el
+     * agregado para que el save use la versión leída al cargar, no una releída de BD. 0 en alta.
+     */
+    private long version;
+
+    private StockItem(UUID productId, int onHand, List<StockReservation> reservations, long version) {
         if (productId == null) {
             throw new InvalidOrderDataException("El stock requiere productId");
         }
@@ -39,6 +45,7 @@ public class StockItem {
         this.productId = productId;
         this.onHand = onHand;
         this.reservations = new ArrayList<>(reservations);
+        this.version = version;
     }
 
     /**
@@ -46,12 +53,12 @@ public class StockItem {
      * comprable hasta la primera reposición del gestor.
      */
     public static StockItem register(UUID productId) {
-        return new StockItem(productId, 0, List.of());
+        return new StockItem(productId, 0, List.of(), 0L);
     }
 
     public static StockItem reconstitute(UUID productId, int onHand,
-                                         List<StockReservation> reservations) {
-        return new StockItem(productId, onHand, reservations);
+                                         List<StockReservation> reservations, long version) {
+        return new StockItem(productId, onHand, reservations, version);
     }
 
     /** I-7: disponible, calculado. */
@@ -130,5 +137,18 @@ public class StockItem {
 
     public List<StockReservation> reservations() {
         return List.copyOf(reservations);
+    }
+
+    /** Token de concurrencia (@Version). Opaco: no participa en ninguna regla de negocio. */
+    public long version() {
+        return version;
+    }
+
+    /**
+     * Sincroniza el token de concurrencia con el valor devuelto por la persistencia tras save.
+     * Lo llama SOLO el adapter JDBC. No es lógica de negocio.
+     */
+    public void applyPersistedVersion(long persistedVersion) {
+        this.version = persistedVersion;
     }
 }

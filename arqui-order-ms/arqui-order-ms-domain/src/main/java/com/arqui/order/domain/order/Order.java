@@ -37,10 +37,17 @@ public class Order {
     private final TaxBreakdown taxBreakdown;
     private OrderStatus status;
 
+    /**
+     * Token de concurrencia opaco (optimistic locking, @Version). NO es lógica de negocio:
+     * el dominio solo lo transporta a lo largo del hexágono para que el save del adapter use
+     * la versión que se leyó al cargar el agregado, no una releída de BD. 0 en creación.
+     */
+    private long version;
+
     private final List<OrderEvent> domainEvents = new ArrayList<>();
 
     private Order(OrderId id, UUID userId, List<OrderLine> lines, ShippingAddress shippingAddress,
-                  String idempotencyKey, Instant createdAt, OrderStatus status) {
+                  String idempotencyKey, Instant createdAt, OrderStatus status, long version) {
         this.id = id;
         this.userId = userId;
         this.lines = List.copyOf(lines);
@@ -48,6 +55,7 @@ public class Order {
         this.idempotencyKey = idempotencyKey;
         this.createdAt = createdAt;
         this.status = status;
+        this.version = version;
         // I-3: derivado de las líneas, nunca almacenado a mano
         var currency = lines.getFirst().unitPrice().currency();
         this.total = lines.stream().map(OrderLine::lineTotal).reduce(Money.zero(currency), Money::plus);
@@ -85,14 +93,17 @@ public class Order {
             throw new InvalidOrderDataException("Un pedido 100 % digital no lleva dirección de envío (I-9)");
         }
         return new Order(id, userId, lines, shippingAddress, idempotencyKey, now,
-                new OrderStatus.PendingPayment(now.plus(paymentWindow)));
+                new OrderStatus.PendingPayment(now.plus(paymentWindow)), 0L);
     }
 
-    /** Reconstitución desde persistencia (adapter JDBC). No re-valida transiciones. */
+    /**
+     * Reconstitución desde persistencia (adapter JDBC). No re-valida transiciones.
+     * {@code version} es el token de concurrencia leído de BD (@Version).
+     */
     public static Order reconstitute(OrderId id, UUID userId, List<OrderLine> lines,
                                      ShippingAddress shippingAddress, String idempotencyKey,
-                                     Instant createdAt, OrderStatus status) {
-        return new Order(id, userId, lines, shippingAddress, idempotencyKey, createdAt, status);
+                                     Instant createdAt, OrderStatus status, long version) {
+        return new Order(id, userId, lines, shippingAddress, idempotencyKey, createdAt, status, version);
     }
 
     /**
@@ -226,6 +237,21 @@ public class Order {
 
     public OrderStatus status() {
         return status;
+    }
+
+    /** Token de concurrencia (@Version). Opaco: no participa en ninguna regla de negocio. */
+    public long version() {
+        return version;
+    }
+
+    /**
+     * Sincroniza el token de concurrencia con el valor que devolvió la persistencia tras un
+     * save. Lo llama SOLO el adapter JDBC, nunca el dominio ni la application: permite que un
+     * agregado guardado dos veces en la misma transacción (p. ej. StartPayment: create→submit)
+     * haga UPDATE en el segundo save con la versión que dejó el primero. No es lógica de negocio.
+     */
+    public void applyPersistedVersion(long persistedVersion) {
+        this.version = persistedVersion;
     }
 
     public boolean hasPhysicalLines() {

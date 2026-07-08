@@ -42,9 +42,11 @@ public class JdbcStockItemRepository implements StockItemRepository {
 
     @Override
     public StockItem save(StockItem item) {
-        long version = currentVersion(item.productId());
-        var entity = StockItemPersistenceMapper.toEntity(item, version, clock.instant());
+        // La versión viaja con el agregado (la leída en findByIdLocking/findById), no se relee.
+        var entity = StockItemPersistenceMapper.toEntity(item, clock.instant());
         var saved = springDataRepository.save(entity);
+        // Sincroniza el token de concurrencia por consistencia (saves posteriores en la misma tx).
+        item.applyPersistedVersion(saved.version());
         return StockItemPersistenceMapper.toDomain(saved);
     }
 
@@ -82,12 +84,5 @@ public class JdbcStockItemRepository implements StockItemRepository {
             return Optional.empty();
         }
         return springDataRepository.findById(productId).map(StockItemPersistenceMapper::toDomain);
-    }
-
-    private long currentVersion(UUID productId) {
-        var versions = jdbcTemplate.queryForList(
-                "SELECT version FROM stock_item WHERE product_id = :id",
-                new MapSqlParameterSource("id", productId), Long.class);
-        return versions.isEmpty() ? 0L : versions.getFirst();
     }
 }

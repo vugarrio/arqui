@@ -36,10 +36,19 @@ public class PaymentIntent {
     private final Instant createdAt;
     private PaymentIntentStatus status;
 
+    /**
+     * Token de concurrencia opaco (@Version). No es lógica de negocio: el agregado solo lo
+     * transporta. Crítico aquí porque StartPayment guarda el MISMO intent dos veces por
+     * transacción (create→submit) sin reasignarlo: tras el primer save (INSERT) su versión
+     * debe quedar en 1 para que el segundo save sea UPDATE. 0 al crear.
+     */
+    private long version;
+
     private final List<PaymentAuditEntry> pendingAuditEntries = new ArrayList<>();
 
     private PaymentIntent(PaymentIntentId id, OrderId orderId, int attemptNo, Money amount,
-                          String idempotencyKey, Instant createdAt, PaymentIntentStatus status) {
+                          String idempotencyKey, Instant createdAt, PaymentIntentStatus status,
+                          long version) {
         if (id == null || orderId == null) {
             throw new InvalidOrderDataException("El intento de pago requiere id y pedido");
         }
@@ -59,19 +68,22 @@ public class PaymentIntent {
         this.idempotencyKey = idempotencyKey;
         this.createdAt = createdAt;
         this.status = status;
+        this.version = version;
     }
 
     public static PaymentIntent create(PaymentIntentId id, OrderId orderId, int attemptNo,
                                        Money amount, String idempotencyKey, Instant now) {
-        var intent = new PaymentIntent(id, orderId, attemptNo, amount, idempotencyKey, now, new Created());
+        var intent = new PaymentIntent(id, orderId, attemptNo, amount, idempotencyKey, now,
+                new Created(), 0L);
         intent.pendingAuditEntries.add(new PaymentAuditEntry(PaymentAuditType.CREATED, null, now));
         return intent;
     }
 
     public static PaymentIntent reconstitute(PaymentIntentId id, OrderId orderId, int attemptNo,
                                              Money amount, String idempotencyKey, Instant createdAt,
-                                             PaymentIntentStatus status) {
-        return new PaymentIntent(id, orderId, attemptNo, amount, idempotencyKey, createdAt, status);
+                                             PaymentIntentStatus status, long version) {
+        return new PaymentIntent(id, orderId, attemptNo, amount, idempotencyKey, createdAt, status,
+                version);
     }
 
     /** El cobro salió hacia el banco (vía ACL). */
@@ -174,5 +186,19 @@ public class PaymentIntent {
 
     public PaymentIntentStatus status() {
         return status;
+    }
+
+    /** Token de concurrencia (@Version). Opaco: no participa en ninguna regla de negocio. */
+    public long version() {
+        return version;
+    }
+
+    /**
+     * Sincroniza el token de concurrencia con el valor devuelto por la persistencia tras save.
+     * Lo llama SOLO el adapter JDBC. Imprescindible para el doble save de StartPayment
+     * (create INSERT → submit UPDATE) sobre el mismo objeto. No es lógica de negocio.
+     */
+    public void applyPersistedVersion(long persistedVersion) {
+        this.version = persistedVersion;
     }
 }
