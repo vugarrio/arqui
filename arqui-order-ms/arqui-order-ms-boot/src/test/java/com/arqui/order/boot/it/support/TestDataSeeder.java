@@ -3,13 +3,14 @@ package com.arqui.order.boot.it.support;
 import com.arqui.order.application.port.in.stock.ReceiveStockUseCase;
 import com.arqui.order.application.port.out.cart.CartRepository;
 import com.arqui.order.application.port.out.persistence.ProductReplicaRepository;
+import com.arqui.order.application.port.out.persistence.StockItemRepository;
 import com.arqui.order.application.stock.command.ReceiveStockCommand;
 import com.arqui.order.domain.cart.Cart;
 import com.arqui.order.domain.replica.ProductReplica;
 import com.arqui.order.domain.shared.Money;
 import com.arqui.order.domain.shared.ProductType;
+import com.arqui.order.domain.stock.StockItem;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -29,14 +30,14 @@ public class TestDataSeeder {
     @Autowired
     private ReceiveStockUseCase receiveStockUseCase;
     @Autowired
-    private CartRepository cartRepository;
+    private StockItemRepository stockItemRepository;
     @Autowired
-    private JdbcTemplate jdbcTemplate;
+    private CartRepository cartRepository;
 
     /** Réplica de un producto físico comprable, con precio PVP (IVA incluido, A-2). */
     public UUID seedPhysicalProduct(String sku, String priceAmount) {
         UUID productId = UUID.randomUUID();
-        productReplicaRepository.upsert(new ProductReplica(productId, sku, "Producto " + sku,
+        productReplicaRepository.upsert(new ProductReplica(productId, shortSku(sku), "Producto " + sku,
                 ProductType.PHYSICAL, Money.of(new BigDecimal(priceAmount), "EUR"),
                 "iva-general", null, null, null, true), Instant.now());
         return productId;
@@ -45,21 +46,26 @@ public class TestDataSeeder {
     /** Réplica de un producto digital comprable (con digitalAssetRef). */
     public UUID seedDigitalProduct(String sku, String priceAmount) {
         UUID productId = UUID.randomUUID();
-        productReplicaRepository.upsert(new ProductReplica(productId, sku, "Digital " + sku,
+        productReplicaRepository.upsert(new ProductReplica(productId, shortSku(sku), "Digital " + sku,
                 ProductType.DIGITAL, Money.of(new BigDecimal(priceAmount), "EUR"),
-                "iva-general", null, "s3://assets/" + sku + ".pdf", null, true), Instant.now());
+                "iva-general", null, null, "s3://assets/asset.pdf", true), Instant.now());
         return productId;
     }
 
-    /** Crea el StockItem (a 0) y le da existencias vía UC-10 (entrada de gestor). */
+    /** El sku es VARCHAR(40) en BD; recorta las etiquetas de test que incrustan un UUID. */
+    private static String shortSku(String sku) {
+        return sku.length() <= 40 ? sku : sku.substring(0, 40);
+    }
+
+    /**
+     * Crea el StockItem por el camino real (register + save, como el consumer) y le da
+     * existencias vía UC-10 (entrada de gestor). El save del register inserta con @Version;
+     * la entrada posterior actualiza — mismo flujo que producción, sin INSERT a mano.
+     */
     public void seedStock(UUID productId, int onHand) {
-        // El StockItem del físico normalmente nace al consumir ProductPublished; aquí lo
-        // creamos con un INSERT directo (mínimo) y luego damos existencias por el use case real.
-        jdbcTemplate.update("""
-                INSERT INTO stock_item (product_id, on_hand, version, updated_at)
-                VALUES (?, 0, 0, now())
-                ON CONFLICT (product_id) DO NOTHING
-                """, productId);
+        if (stockItemRepository.findById(productId).isEmpty()) {
+            stockItemRepository.save(StockItem.register(productId));
+        }
         if (onHand > 0) {
             receiveStockUseCase.execute(new ReceiveStockCommand(productId, onHand, "albaran-test", "gestor-test"));
         }

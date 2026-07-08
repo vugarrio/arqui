@@ -117,6 +117,21 @@
 
     <build>
         <plugins>
+            <!-- Surefire incluye los IT (*IT) además de los *Test: en este monorepo la
+                 verificacion es `mvn test` y los IT de flujo (Testcontainers) deben correr
+                 ahi. Estan marcados con @Tag("it"): sin Docker se saltan limpiamente con
+                 `mvn test -DexcludedGroups=it`, dejando dominio + contract + ArchUnit verdes. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <includes>
+                        <include>**/*Test.java</include>
+                        <include>**/*IT.java</include>
+                    </includes>
+                </configuration>
+            </plugin>
+
             <!-- Spring Boot Plugin: genera el uber-JAR ejecutable -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
