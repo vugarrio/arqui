@@ -9,7 +9,7 @@ Liquibase es la herramienta de **migración versionada de esquemas de base de da
 
 ## 1. Dónde está inyectado y configurado
 
-Los cuatro micros usan Liquibase, cada uno ilustrando una variante (todas válidas, ver §6):
+Los cinco micros usan Liquibase, cada uno ilustrando una variante (todas válidas, ver §6):
 
 ### arqui-catalog-ms — changelogs en el módulo de persistencia
 
@@ -67,6 +67,23 @@ Convención de user-ms: igual que catalog (XML estructurado, `ddl/` numerado 001
 > se ignora **en silencio** y el esquema nunca se crea (descubierto en la verificación
 > E2E de product-ms: la app arranca perfectamente y falla en la primera query). En
 > Boot 3 (user-ms) basta `liquibase-core`.
+
+### arqui-order-ms — mismo patrón que product-ms, 11 tablas + índices parciales
+
+| Pieza | Fichero | Qué hace |
+|---|---|---|
+| Dependencia runtime | `arqui-order-ms-boot/pom.xml` → `liquibase-core` **+ `spring-boot-liquibase`** | El gotcha ya se conocía de product-ms; aplicado desde el primer commit |
+| Changelogs | `arqui-order-ms-boot/src/main/resources/db/changelogs/` | `changelog-0001-schema.xml`: las 11 tablas de `orderdb` (orders, order_line, stock_item, stock_reservation, stock_movement, product_replica, pay_payment_intent, pay_payment_event, outbox, processed_events, md_tax_rate) |
+| Índices parciales | mismo changelog | expiración (`WHERE status='PENDING_PAYMENT'`) y "como mucho un intento de pago en vuelo" (`uq_pay_intent_in_flight ... WHERE status IN ('CREATED','SUBMITTED')`, I-12) — ambos exigen `PostgreSQL`, Liquibase los declara con `<sql>` crudo |
+| Config runtime | `application.yml` → `spring.liquibase.change-log: classpath:db/changelog.xml` | Agregador único, mismo patrón que product-ms |
+| Filtro por entorno | `application-local.yml` → `contexts: local` | Siembra de `md_tax_rate` solo en local |
+| Tests | los IT de `boot` (`AbstractIntegrationTest`) arrancan el contexto Spring completo con Liquibase real, no un espejo SQL — a diferencia de product-ms, aquí el DDL de producción se ejercita directamente en cada test |
+
+> **Versión de concurrencia y Liquibase**: las 3 tablas de agregados con `@Version`
+> (`orders`, `stock_item`, `pay_payment_intent`) llevan su columna `version BIGINT NOT NULL`
+> desde el changelog inicial — no fue necesario un changeset de migración porque el bug de
+> optimistic locking (ver [architecture.md](architecture.md#persistencia)) estaba en el
+> código de los adapters, no en el esquema.
 
 ---
 

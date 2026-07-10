@@ -11,6 +11,7 @@ Workspace de referencia con arquitectura hexagonal multi-módulo (Java 21/25 + S
 | `arqui-user-ms/` | Gestión de usuarios, roles y autenticación JWT | Java 21 · Boot 3.5 |
 | `arqui-notification-ms/` | Notificaciones por email, SMS y web (SSE) | Java 25 · Boot 4 |
 | `arqui-product-ms/` | Ficha de producto y precio — fuente de verdad de la tienda | Java 25 · Boot 4.1 |
+| `arqui-order-ms/` | Carrito, checkout, pedidos, stock/reservas, pago con banco mock | Java 25 · Boot 4.1 |
 | `arqui-web/` | Frontend (React 19 + Vite + TanStack Router + shadcn/ui) | Node |
 | `arqui-web-vue/` | Frontend legado (Vue 3 + PrimeVue) — reemplazado por `arqui-web/` | Node |
 | `docker/` | Entorno local unificado (compose con profiles) | — |
@@ -20,9 +21,10 @@ Cada micro sigue el patrón multi-módulo Maven: `domain` (Java puro) → `appli
 
 ## Arquitectura
 
-Estado tras **product-ms** (fase 1 en curso; trazo continuo = operativo; punteado = diseñado,
-resto de fases 1-3 de la tienda). El detalle vive en [docs/architecture.md](docs/architecture.md)
-y las premisas que justifican el diseño en [docs/design-drivers.md](docs/design-drivers.md).
+Estado tras **fase 2** (product-ms + order-ms operativos; trazo continuo = operativo,
+punteado = diseñado pero sin cablear — masterdata de catalog-ms y consumo de notification-ms
+llegan en fase 3). El detalle vive en [docs/architecture.md](docs/architecture.md) y las
+premisas que justifican el diseño en [docs/design-drivers.md](docs/design-drivers.md).
 
 ```mermaid
 flowchart TB
@@ -44,15 +46,12 @@ flowchart TB
         emails · resource server"]
         PROD["product-ms :8085
         fichas y precios · productdb · outbox"]
-        KAFKA(["Kafka :9092 — bus de eventos
-        (product-ms ya publica; sin consumidores todavía)"])
-    end
-
-    subgraph TIENDA["Tienda — diseñada, fases 2-3"]
         ORDER["order-ms :8084
-        carrito · pedidos · stock · módulo payment · orderdb"]
+        carrito (Redis) · pedidos · stock · módulo payment · orderdb"]
         PAY(["banco (mock) — adapter del módulo payment,
-        callback asíncrono"])
+        callback asíncrono HMAC"])
+        KAFKA(["Kafka :9092 — bus de eventos
+        product-ms publica · order-ms publica y CONSUME (1er consumer real)"])
     end
 
     WEB -->|REST + JWT directo (cutover pendiente)| USER
@@ -62,22 +61,23 @@ flowchart TB
     GW -->|/api/catalog| CAT
     GW -->|/api/notifications| NOTIF
     GW -->|/api/products| PROD
-    CAT -.->|eventos masterdata| KAFKA
+    GW -->|/api/cart · /api/orders · /api/stock · /api/payments| ORDER
+    CAT -.->|eventos masterdata — no implementado| KAFKA
     PROD -->|ProductPublished · PriceChanged · outbox| KAFKA
-    ORDER -.->|OrderPaid · OrderExpired| KAFKA
-    KAFKA -.->|OrderPaid| NOTIF
-    KAFKA -.->|"Product*"| ORDER
-    ORDER -.-> PAY
+    ORDER -->|OrderPaid · OrderExpired · outbox| KAFKA
+    KAFKA -.->|OrderPaid — sin consumidor todavía| NOTIF
+    KAFKA -->|"Product* (idempotente + DLQ)"| ORDER
+    ORDER --> PAY
 
-    class ORDER,PAY disenado
+    class CAT disenado
 ```
 
 Reglas clave: solo user-ms emite tokens (RS256; los demás validan contra su JWKS — el gateway
-validará en el edge pero cada micro re-valida), cero llamadas síncronas entre micros en el
+valida en el edge pero cada micro re-valida), cero llamadas síncronas entre micros en el
 checkout (el stock es transacción local de order-ms), pagos es un **módulo** de order-ms con
-frontera vigilada (no un micro: sus disparadores de extracción están escritos en
+frontera vigilada por ArchUnit (no un micro: sus disparadores de extracción están escritos en
 [docs/architecture.md](docs/architecture.md)), y catalog-ms (masterdata) nunca está en un
-camino crítico.
+camino crítico — hoy además catalog-ms aún no publica esos eventos (marcado punteado arriba).
 
 ## Documentación
 
@@ -109,14 +109,14 @@ Qué hace, en orden:
 1. **Infraestructura**: levanta postgres, redis, mailpit, kafka y kafka-ui con
    Docker Compose (idempotente: si ya están, no hace nada) y espera a que
    PostgreSQL responda.
-2. **Builds**: compila gateway y los 4 micros con su JDK correcto (catalog,
-   notification, product y gateway con Java 25; user con Java 21) y hace
+2. **Builds**: compila gateway y los 5 micros con su JDK correcto (catalog,
+   notification, product, order y gateway con Java 25; user con Java 21) y hace
    `npm install` si falta. Los quality gates (SpotBugs, Checkstyle...) se
    saltan — eso es trabajo del CI. Si un build falla, muestra el error y para.
 3. **Una ventana de Terminal por servicio**: gateway, catalog, user,
-   notification, product, web y cms corren cada uno en su propia ventana
-   con los logs en vivo. **Ctrl+C en una ventana cancela solo ese servicio.**
-   Cada log se duplica en `.logs/`.
+   notification, product, order, web y cms corren cada uno en su propia
+   ventana con los logs en vivo. **Ctrl+C en una ventana cancela solo ese
+   servicio.** Cada log se duplica en `.logs/`.
 4. **Verificación de arranque**: comprueba los puertos antes de lanzar (si uno
    está ocupado, dice qué proceso lo ocupa y el `kill` exacto para liberarlo) y
    espera al health de cada servicio. Si alguno falla, extrae del log la causa
@@ -129,6 +129,7 @@ Qué hace, en orden:
   ✓ notification-ms listo   http://localhost:8082/swagger-ui/index.html
   ✓ catalog-ms listo        http://localhost:8083/api/v1/openapi/ui.html
   ✓ product-ms listo        http://localhost:8085/swagger-ui/index.html
+  ✓ order-ms listo          http://localhost:8084/swagger-ui/index.html
   ✓ web listo               http://localhost:5174
   ✓ cms listo               http://localhost:5175
 ```
@@ -167,27 +168,28 @@ docker compose down -v
 > `mvn clean package -DskipTests`
 
 La infraestructura levanta **un solo PostgreSQL** con una base de datos lógica
-por micro (`userdb`, `notificationdb`, `catalogdb`, `productdb`) — *database
-per service* se mantiene a nivel lógico en local.
+por micro (`userdb`, `notificationdb`, `catalogdb`, `productdb`, `orderdb`) —
+*database per service* se mantiene a nivel lógico en local.
 
 ### Credenciales (entorno local)
 
-Usuario único de BD para las cuatro bases lógicas — credenciales de desarrollo,
+Usuario único de BD para las cinco bases lógicas — credenciales de desarrollo,
 no usar en cloud/producción:
 
 | Recurso | Usuario | Password |
 |---|---|---|
-| PostgreSQL (`userdb`, `catalogdb`, `notificationdb`, `productdb`) | `arqui_owner` | `arqui_password` |
+| PostgreSQL (`userdb`, `catalogdb`, `notificationdb`, `productdb`, `orderdb`) | `arqui_owner` | `arqui_password` |
 | pgAdmin (http://localhost:5050) | `admin@admin.com` | `admin` |
 
 Para conectar pgAdmin a PostgreSQL: nuevo servidor → Host `postgres` (o
 `localhost` si pgAdmin corre fuera de Docker), Port `5432`, Database `userdb`,
 Username/Password como arriba.
 
-> **Si ya tenías el volumen de Postgres creado antes de `productdb`** (init
-> solo corre en el primer arranque del volumen): créala a mano con
+> **Si ya tenías el volumen de Postgres creado antes de `productdb`/`orderdb`**
+> (init solo corre en el primer arranque del volumen): créalas a mano con
 > `docker exec arqui_postgres psql -U arqui_owner -d postgres -c "CREATE DATABASE productdb WITH OWNER = arqui_owner ENCODING = 'UTF8';"`
-> — o `docker compose down -v` para un reset total (borra todos los datos).
+> y lo mismo con `orderdb` — o `docker compose down -v` para un reset total
+> (borra todos los datos).
 
 ### Usuarios de la aplicación (seed)
 
@@ -216,6 +218,7 @@ Más detalle en [arqui-user-ms/docs/security_design.md](arqui-user-ms/docs/secur
 | user | 8081 | http://localhost:8081/swagger-ui/index.html |
 | notification | 8082 | http://localhost:8082/swagger-ui/index.html |
 | product | 8085 | http://localhost:8085/swagger-ui/index.html |
+| order | 8084 | http://localhost:8084/swagger-ui/index.html |
 | web (Vite) | 5174 | http://localhost:5174 |
 | cms (Vite) | 5175 | http://localhost:5175 |
 

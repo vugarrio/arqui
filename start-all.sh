@@ -5,8 +5,8 @@
 #   - logs en vivo en la ventana (y copia en .logs/<servicio>.log)
 #   - Ctrl+C en esa ventana cancela SOLO ese servicio
 #
-# La infraestructura (postgres, redis, mailpit) sí va en Docker:
-# si no está levantada, este script la arranca automáticamente.
+# La infraestructura (postgres, redis, mailpit, kafka, kafka-ui) sí va en
+# Docker: si no está levantada, este script la arranca automáticamente.
 #
 # Servicios:
 #   gateway          :8080  (Java 25, punto único de entrada /api/**)
@@ -51,7 +51,7 @@ for _ in $(seq 1 30); do
   printf "."; sleep 1
 done
 echo ""
-ok "Infraestructura lista (postgres :5432, redis :6379, mailpit :1025/:8025)"
+ok "Infraestructura lista (postgres :5432, redis :6379, mailpit :1025/:8025, kafka :9092, kafka-ui :8090)"
 
 # ─── 2. Builds (rápido fallar aquí, con el error a la vista) ─────────────────
 build() {
@@ -241,5 +241,5 @@ if [ "$RESULT" -eq 0 ]; then
 else
   fail "Algún servicio falló (detalle arriba). Los demás siguen corriendo en sus ventanas."
 fi
-echo "  Logs persistentes en .logs/  ·  Mailpit UI: http://localhost:8025  ·  pgAdmin: http://localhost:5050"
+echo "  Logs persistentes en .logs/  ·  Mailpit UI: http://localhost:8025  ·  pgAdmin: http://localhost:5050  ·  Kafka UI: http://localhost:8090"
 exit "$RESULT"

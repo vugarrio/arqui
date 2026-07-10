@@ -11,12 +11,13 @@ no copian. Si un micro se desvía, su `docs/decisions.md` debe decir por qué.
 | arqui-catalog-ms | 25 | 4.0.x | línea adelantada: valida la convivencia de Boot 4 en el mismo producto |
 | arqui-notification-ms | 25 | 4.0.x | ídem catalog |
 | arqui-product-ms | 25 | 4.1.x | primer micro nuevo de la tienda: valida Boot 4.1 en convivencia con el 4.0.x de catalog/notification |
+| arqui-order-ms | 25 | 4.1.x | segundo micro nuevo: mismo Boot 4.1 que product-ms, dominio más rico del monorepo |
 
 Esto es un monorepo de referencia: la convivencia de versiones es **intencional** (probar
 migraciones y coexistencia), no deuda. `start-all.sh` gestiona los dos JAVA_HOME (los micros
 Boot 4.x comparten JDK 25 aunque difieran en versión de Boot).
 
-## Arquitectura hexagonal multi-módulo (los 4 micros)
+## Arquitectura hexagonal multi-módulo (los 5 micros)
 
 ```
 arqui-<micro>/
@@ -43,11 +44,13 @@ arqui-<micro>/
 | catalog-ms | `io.github.icesoft` |
 | notification-ms | `com.empresa.notification` |
 | product-ms | `com.arqui.product` |
+| order-ms | `com.arqui.order` |
 
 Cuatro raíces distintas por origen histórico (las tres primeras) o por ser la convención
-**objetivo** elegida para los micros nuevos (`com.arqui.<contexto>`, ver `product-ms`). Al
-crear código nuevo, **respeta la raíz del micro donde trabajas**; la unificación de las
-raíces antiguas sería una migración aparte, no un efecto lateral de otra tarea.
+**objetivo** elegida para los micros nuevos (`com.arqui.<contexto>`, ver `product-ms` y
+`order-ms`). Al crear código nuevo, **respeta la raíz del micro donde trabajas**; la
+unificación de las raíces antiguas sería una migración aparte, no un efecto lateral de otra
+tarea.
 
 ## API-first
 
@@ -70,9 +73,9 @@ Cada micro estructura su configuración en tres capas de Spring profiles:
 - Si un valor está duplicado entre `local` y `cloud`, pertenece a `application.yml`.
 - Ver el porqué (aplazamiento consciente de K8s/entornos) en [design-drivers.md](design-drivers.md#aplazado-no-ahora--sí-más-adelante-cuando-el-sistema-lo-pida).
 
-## Logging (unificado en los 5 servicios)
+## Logging (unificado en los 6 servicios)
 
-- **Logback en los 5** (el default de Boot: sin exclusiones ni starters extra) con un
+- **Logback en los 6** (el default de Boot: sin exclusiones ni starters extra) con un
   `logback-spring.xml` **idéntico** en cada `src/main/resources` (el nombre de app sale
   de `springProperty`; niveles por paquete en `application.yml`, nunca en el xml).
   Se descartó unificar sobre Log4j2 (lo usaba solo catalog): exigía cirugía de exclusiones
@@ -95,17 +98,22 @@ Cada micro estructura su configuración en tres capas de Spring profiles:
 
 ## Otras convenciones transversales
 
-- **Virtual Threads activados en los 4 micros** (`spring.threads.virtual.enabled: true`):
+- **Virtual Threads activados en los 5 micros** (`spring.threads.virtual.enabled: true`):
   servicios I/O-bound con modelo imperativo, sin WebFlux. **Excepción documentada**: el
   gateway (operativo desde fase 1) usa Spring Cloud Gateway clásico (reactivo) — decisión y
   porqué en [architecture.md](architecture.md#reparto-de-responsabilidades).
-- **Liquibase** en los 4 micros para migraciones → política y comandos en [liquibase.md](liquibase.md).
+- **Liquibase** en los 5 micros para migraciones → política y comandos en [liquibase.md](liquibase.md).
 - **Database-per-service**: ver [architecture.md](architecture.md#persistencia).
 - **Persistencia**: user-ms usa JPA; **los micros nuevos usan Spring Data JDBC** (decisión
-  2026-07-06, empezando por product-ms) — persistencia orientada al agregado, sin proxies
-  ni lazy-loading entre agregados. No mezcles JPA y JDBC dentro de un mismo micro.
+  2026-07-06, empezando por product-ms, seguido por order-ms) — persistencia orientada al
+  agregado, sin proxies ni lazy-loading entre agregados. No mezcles JPA y JDBC dentro de un
+  mismo micro.
+- **Optimistic locking (`@Version`) correcto**: la versión de concurrencia viaja CON el
+  agregado (se carga en `reconstitute`, nunca se relee de BD antes de guardar) y se sincroniza
+  tras `save`. Releerla de BD en el adapter anula la detección de conflictos — bug real cazado
+  y corregido en order-ms (2026-07-08); aplica a cualquier adapter JDBC nuevo del monorepo.
 - **Lombok**: catalog-ms lo usa (`lombok.config`); user-ms, notification-ms y **los micros
-  nuevos** (product-ms en adelante, decisión 2026-07-06) prefieren records/código explícito.
+  nuevos** (product-ms, order-ms, decisión 2026-07-06) prefieren records/código explícito.
   No lo introduzcas donde no está.
 - Frontend oficial: `arqui-web/` (npm workspaces, React 19); su stack y estructura interna
   viven en su propio [AGENTS.md](../arqui-web/AGENTS.md), no aquí.
