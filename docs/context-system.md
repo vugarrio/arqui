@@ -74,19 +74,23 @@ llama `roles`, las authorities llevan prefijo `ROLE_`, notification-ms usa Lombo
 user-ms no, el SSE de notification-ms es single-pod a propósito. Sin este fichero, un agente
 puede proponer con total lógica algo que el equipo ya descartó explícitamente.
 
-Los subagentes especializados (`arch21`, `dev-java`, `front-vue`, `qa`, etc.) leen este mismo
-árbol de documentación: la inversión en los niveles 1 a 4 mejora también su trabajo, no solo el
-de la conversación principal.
+Los subagentes especializados (`arch21`, `dev-java`, `dev-backend-boot4`, `react-expert`, `qa`, etc.)
+leen este mismo árbol de documentación: la inversión en los niveles 1 a 4 mejora también su
+trabajo, no solo el de la conversación principal.
 
 ### Nivel 5 — capacidades, cuerpo bajo demanda (pero descripción siempre cargada)
 
 Esta capa no es conocimiento sobre el proyecto, sino **procedimiento y ejecución**:
 
-- **`.claude/agents/`** (8 subagentes: `arch21`, `analyst`, `dev-java`, `front-vue`, `qa`,
-  `react-expert`, más los expertos Indra) — cada uno arranca con su propia ventana de contexto,
+- **`.claude/agents/`** (7 subagentes: `analyst`, `arch21`, `dev-java`, `dev-backend-boot4`,
+  `api-designer`, `react-expert`, `qa`) — cada uno arranca con su propia ventana de contexto,
   así que una investigación larga de `arch21` no consume tokens de la conversación principal.
-- **`.claude/skills/`** (33 skills) — el **cuerpo** de cada skill se carga solo al invocarse
-  (`arch-review`, `decision-tree`, `gen-domain`, `kafka-curso`, etc.).
+  El frontend Vue (`front-vue`) se retiró junto con `arqui-web-vue` (legado, ver más abajo); el
+  agente Java 25/Boot 4 quedó unificado en `dev-backend-boot4`.
+- **`.claude/skills/`** (10 skills de proyecto) — el **cuerpo** de cada skill se carga solo al
+  invocarse (`arch-review`, `decision-tree`, `gen-domain`, `kafka-curso`, etc.). Las skills de
+  metodología genérica (TDD, debugging sistemático, planes) viven en `~/.claude/skills/` a nivel
+  de usuario porque aplican a cualquier proyecto, no solo a este monorepo.
 
 Matiz importante para el presupuesto: la **descripción** de cada skill y de cada subagente sí
 viaja en el prompt de sistema de **todas** las sesiones (es lo que permite al agente saber que

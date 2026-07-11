@@ -394,7 +394,7 @@ Define el patrón que los demás copiarán. Reparto adapter (infra) ↔ caso de 
 - **Contract test consumidor↔productor** contra los JSON Schema de
   `arqui-product-ms/contracts/` (driver duro: primer par productor-consumidor real).
 
-## 5. API REST fase 2 (recursos y seguridad; el YAML lo hace indra-sdd-expert-api)
+## 5. API REST fase 2 (recursos y seguridad; el YAML lo hace api-designer)
 
 Base gateway: `/api/cart`, `/api/orders`, `/api/stock`, `/api/payments`.
 
@@ -481,7 +481,7 @@ TTL:    deslizante ~7 días — RedisCartRepository lo renueva en CADA save/find
 
 *Pendientes que deja este diseño (para el dev y el PO):* JSON Schemas de `contracts/` antes de
 publicar; `orderdb` en el init de Postgres; entrada en `start-all.sh`; DDL Liquibase de las 11
-tablas; el YAML OpenAPI (indra-sdd-expert-api).
+tablas; el YAML OpenAPI (api-designer).
 
 ### Decisiones de negocio del PO — RESUELTAS (2026-07-07)
 

@@ -1,5 +1,5 @@
 ---
-name: indra-sdd-expert-api
+name: api-designer
 description: "Agente experto en diseño y evolución de contratos OpenAPI en formato YAML. Usar cuando se deban crear, refactorizar o versionar especificaciones API-first con calidad de producción, trazabilidad y compatibilidad evolutiva." 
 ---
 
