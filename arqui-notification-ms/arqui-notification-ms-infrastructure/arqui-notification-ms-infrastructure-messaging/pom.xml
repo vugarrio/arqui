@@ -33,6 +33,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
+        <!-- Boot 4 modulariza las autoconfiguraciones (mismo gotcha que Liquibase/tracing):
+             sin este modulo NO existe el bean RestClient.Builder y el contexto no arranca. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-restclient</artifactId>
+        </dependency>
 
         <!-- Contract test del consumidor: valida el sample contra el schema v1 de order-ms -->
         <dependency>
