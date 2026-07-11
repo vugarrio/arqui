@@ -76,12 +76,16 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
   key = `orderId`, eventos `OrderPaid` y `OrderExpired`. JSON Schema en
   [arqui-order-ms/contracts/](../arqui-order-ms/contracts/). Detalle:
   [arqui-order-ms/docs/design.md](../arqui-order-ms/docs/design.md#44-outbox).
-  **Sin consumidor todavía** — notification-ms lo consumirá en fase 3.
+- **notification-ms consume `OrderPaid`** (fase 3): email de confirmación de compra +
+  entrega digital (`digitalAssetRef` enlazados). Mismo patrón de consumer que order-ms
+  (idempotencia `processed_events` + DLQ `arqui.notification.dlq.order-events`); ignora
+  `OrderExpired` con ack. Como el evento no lleva email (sin PII en el bus), resuelve el
+  destinatario con `GET /users/{id}` a user-ms **fuera del camino crítico**, autenticado
+  con una cuenta de servicio interina (seed 104, hasta OAuth2/fase 5). Diseño:
+  [arqui-notification-ms/docs/design-fase3-order-paid.md](../arqui-notification-ms/docs/design-fase3-order-paid.md).
 - catalog-ms sigue sin producer/consumer hasta que se implemente su masterdata (categorías,
   IVA, marcas) — hoy product-ms y order-ms mantienen sus réplicas de masterdata sembradas
   por Liquibase (contexto `local`), no por evento.
-- Los eventos de dominio de notification-ms siguen existiendo solo **in-process**
-  (p. ej. `NotificationSentEvent`); no publica a Kafka.
 
 ## Persistencia
 
@@ -144,8 +148,8 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
 
 > **Estado a 2026-07-08**: gateway, product-ms y order-ms están **implementados y verificados**
 > (fases 0-2, ver tabla de fases más abajo). Lo que sigue sin cablear es la masterdata de
-> catalog-ms (`CategoryChanged`/`TaxRateChanged`) y el consumo de `OrderPaid` por
-> notification-ms (fase 3) — marcado explícitamente abajo. Las premisas que justifican el
+> catalog-ms (`CategoryChanged`/`TaxRateChanged`) — marcado explícitamente abajo. El
+> consumo de `OrderPaid` por notification-ms está implementado (fase 3). Las premisas que justifican el
 > diseño completo (escala de campaña, equipos por dominio) están en
 > [design-drivers.md](design-drivers.md) — toda decisión de esta sección se evalúa contra ellas.
 
@@ -169,7 +173,7 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
    ══════════════════════ Kafka :9092 ══════════════════════════════
      publican: product-ms (Product*, PriceChanged) ✅ · order-ms (OrderPaid,
      OrderExpired) ✅ · catalog-ms (CategoryChanged, TaxRateChanged) ⏳ no implementado
-     consumen: order-ms (Product*) ✅ · notification-ms (OrderPaid) ⏳ fase 3
+     consumen: order-ms (Product*) ✅ · notification-ms (OrderPaid) ✅
 ```
 
 ### Reparto de responsabilidades
@@ -181,7 +185,7 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
 | order-ms :8084 | **Nuevo.** Carrito (Redis, TTL), pedidos, **stock y reservas** (transacción local en `orderdb`), réplica local de producto/precio (primer consumer del monorepo), y **módulo interno `payment`** con banco mock + callback HMAC — ver abajo. Publica `OrderPaid`, `OrderExpired`. | **implementado**: una compra completa funciona por API y por navegador |
 | catalog-ms | **Se redefine como masterdata**: taxonomía de categorías, tipos de IVA, marcas. Publica eventos de referencia; **nunca en camino crítico** (se consume por eventos/caché). | existente |
 | user-ms | Suma direcciones de envío (el pedido copia la dirección como snapshot inmutable). | existente |
-| notification-ms | Consume `OrderPaid` → email de confirmación y entrega de productos digitales. | existente |
+| notification-ms | Consume `OrderPaid` → email de confirmación y entrega de productos digitales (submódulo `-messaging` nuevo; el resto del micro, intacto). | **implementado** (fase 3) |
 
 **Pagos: módulo, no micro (decisión 2026-07).** El dominio de pagos (máquina de estados
 `PaymentIntent → AUTHORIZED/FAILED/...`, idempotencia de cobros, registro auditable, adapter
@@ -226,7 +230,7 @@ según el resultado del pago — todo local a order-ms; solo la notificación vi
 | 0 ✅ | Kafka en compose + resource server JWT en **todos** los micros | **Completada 2026-07**: evento de prueba fluyó; 401 sin token / 200 con token verificados en catalog y notification |
 | 1 ✅ | product-ms + gestión de productos en CMS + cutover de frontends al gateway | **Completada 2026-07-07**: alta de producto desde CMS visible en web, pasando por el gateway — verificado E2E |
 | 2 ✅ | order-ms: carrito, checkout, módulo `payment` con banco mock (callback asíncrono), outbox | **Completada 2026-07-08**: compra completa verificada por API y por navegador (login → stock → carrito → checkout → pago → PAID, `OrderPaid` publicado) |
-| 3 | notification consume `OrderPaid`; frontend de checkout pulido; entrega digital | email real (mailpit) tras comprar |
+| 3 ✅ | notification consume `OrderPaid`; entrega digital (email + web); frontend | **Completada 2026-07-11**: compra digital en vivo → DELIVERED directo → email real en mailpit con "Tus descargas" + tarjeta de descargas en la web |
 | 4 | cupones, facturación, transportista, reviews, wishlist | incremental, cada uno con su diseño previo |
 | 5 (futura, **sin decidir**) | OAuth2/OIDC: Keycloak como authorization server, Google como IdP federado, user-ms queda solo como perfil | plan completo en [security-oauth2.md](security-oauth2.md) — se decidirá tras la tienda |
 
