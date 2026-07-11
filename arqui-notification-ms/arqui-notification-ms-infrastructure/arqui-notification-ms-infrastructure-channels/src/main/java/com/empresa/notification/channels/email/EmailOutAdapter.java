@@ -3,8 +3,8 @@ package com.empresa.notification.channels.email;
 import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.domain.model.NotificationChannel;
 import com.empresa.notification.output.EmailSenderOutPort;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
@@ -23,10 +23,16 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class EmailOutAdapter implements EmailSenderOutPort {
 
     private final JavaMailSender mailSender;
+    private final String fromAddress;
+
+    public EmailOutAdapter(JavaMailSender mailSender,
+                           @Value("${notification.email.from:tienda@arqui.local}") String fromAddress) {
+        this.mailSender = mailSender;
+        this.fromAddress = fromAddress;
+    }
 
     @Override
     public void send(Notification notification) {
@@ -36,6 +42,7 @@ public class EmailOutAdapter implements EmailSenderOutPort {
                 emailChannel.address(), notification.getId());
 
         SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(fromAddress);   // F3-A2: remitente de la tienda (configurable)
         message.setTo(emailChannel.address());
         message.setSubject(notification.getContent().subject() != null
                 ? notification.getContent().subject()

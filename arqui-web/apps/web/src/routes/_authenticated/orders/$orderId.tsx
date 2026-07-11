@@ -126,12 +126,40 @@ function OrderDetailPage() {
             </div>
           )}
 
-          {order.fullyDigital && (
+          {order.fullyDigital && order.status === 'PENDING_PAYMENT' && (
             <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
               Pedido 100% digital: se entrega automáticamente al confirmarse el
               pago.
             </div>
           )}
+
+          {/* Entrega digital (fase 3): tras el pago, los digitalAssetRef son
+              accionables aquí y en el email de confirmación. */}
+          {['PAID', 'SHIPPED', 'DELIVERED'].includes(order.status) &&
+            order.lines.some((line) => line.digitalAssetRef) && (
+              <div className="rounded-xl border bg-card p-4">
+                <h2 className="mb-3 text-sm font-semibold">Tus descargas</h2>
+                <ul className="space-y-2 text-sm">
+                  {order.lines
+                    .filter((line) => line.digitalAssetRef)
+                    .map((line) => (
+                      <li key={line.productId}>
+                        <a
+                          href={line.digitalAssetRef ?? '#'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary hover:underline"
+                        >
+                          {line.name}
+                        </a>
+                      </li>
+                    ))}
+                </ul>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  También los tienes en tu email de confirmación.
+                </p>
+              </div>
+            )}
         </div>
 
         {/* key: fuerza remount al cambiar de intento de pago, así el panel
