@@ -56,6 +56,10 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
 
 ## Comunicación asíncrona (eventos) — order-ms ya PRODUCE y CONSUME
 
+> El **porqué** de Outbox vs `KafkaTemplate` directo y de serialización manual vs
+> deserializer automático está en [messaging-patterns.md](messaging-patterns.md); aquí solo
+> el qué implementa cada micro.
+
 - **Kafka está levantado** en [docker/docker-compose.yml](../docker/docker-compose.yml)
   (KRaft, un broker): `localhost:9092` desde el host, `kafka:29092` entre contenedores.
   UI de inspección: kafka-ui en `http://localhost:8090`.

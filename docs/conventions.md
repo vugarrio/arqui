@@ -103,6 +103,9 @@ Cada micro estructura su configuración en tres capas de Spring profiles:
   gateway (operativo desde fase 1) usa Spring Cloud Gateway clásico (reactivo) — decisión y
   porqué en [architecture.md](architecture.md#reparto-de-responsabilidades).
 - **Liquibase** en los 5 micros para migraciones → política y comandos en [liquibase.md](liquibase.md).
+- **Kafka**: Outbox + relay (nunca `KafkaTemplate` directo) para eventos que reconcilian
+  estado de BD; serialización manual con `JsonMapper` (Jackson 3) contra JSON Schema, no
+  deserializer automático → criterio completo en [messaging-patterns.md](messaging-patterns.md).
 - **Database-per-service**: ver [architecture.md](architecture.md#persistencia).
 - **Persistencia**: user-ms usa JPA; **los micros nuevos usan Spring Data JDBC** (decisión
   2026-07-06, empezando por product-ms, seguido por order-ms) — persistencia orientada al

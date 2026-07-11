@@ -1,0 +1,104 @@
+# Patrones de mensajería Kafka en Arqui
+
+Este documento explica el **porqué** de las decisiones de mensajería del monorepo. El **qué**
+implementa cada micro (topics, eventos, tablas) vive en
+[architecture.md](architecture.md#comunicación-asíncrona-eventos--order-ms-ya-produce-y-consume);
+aquí no se repite, solo se enlaza.
+
+---
+
+## 1. Por qué Outbox y no `KafkaTemplate` directo
+
+### El problema: doble escritura sin transacción compartida
+
+Un caso como "marcar el pedido como PAID y publicar `OrderPaid`" toca dos sistemas —
+Postgres y Kafka — que no comparten transacción. Publicar antes o después del commit de BD
+deja una ventana de inconsistencia:
+
+- Commit en BD → crash antes de publicar → el pedido queda PAID pero **nadie se entera**
+  (notification-ms nunca manda el email).
+- Publicar primero → rollback de BD → se anunció un pago **que no existe**.
+
+Las transacciones de Kafka (`transactional.id`) no arreglan esto: coordinan producciones
+**dentro** de Kafka, no un commit de Postgres con un `send` a Kafka.
+
+### La solución: una sola transacción local + relay asíncrono
+
+```
+                TRANSACCIÓN ÚNICA (Postgres)
+┌─────────────────────────────────────────────┐
+│  UPDATE orders SET status='PAID' ...        │
+│  INSERT INTO outbox (event_id, payload,...) │   ← el evento se "publica"
+└─────────────────────────────────────────────┘      escribiéndolo en una tabla
+                      │ commit atómico: las dos filas o ninguna
+                      ▼
+              ┌──────────────┐    poll cada N ms     ┌───────┐
+              │ OutboxRelay  │ ────────────────────► │ Kafka │
+              │ (@Scheduled) │    marca published    └───────┘
+              └──────────────┘
+```
+
+Si el relay muere a medias, las filas pendientes siguen en la tabla y se publican al
+siguiente ciclo: **at-least-once garantizado**. La contrapartida es que el consumidor puede
+recibir duplicados — por eso el patrón siempre va acompañado de idempotencia en el otro
+extremo (tabla `processed_events`, dedupe por `eventId`; ver `design.md` de cada micro). Un
+outbox sin consumidor idempotente es el patrón a medias.
+
+### Criterio de cuándo usar cada uno
+
+| | Outbox + relay | `KafkaTemplate` directo |
+|---|---|---|
+| **Cuándo** | El evento debe ser consistente con un commit de BD: si la BD dice PAID, el evento *tiene* que salir; si hay rollback, *no puede* salir | El evento no reconcilia estado de BD, o perder uno en un crash es tolerable (telemetría, métricas de negocio) |
+| **Coste** | Tabla outbox + relay + latencia de polling + limpieza de filas publicadas | Ninguno extra — un `send()` |
+| **En este repo** | `ProductPublished`, `PriceChanged`, `OrderPaid`, `OrderExpired` — todos mueven stock o dinero | Ningún caso todavía |
+
+Todos los eventos publicados hoy en el monorepo son del primer tipo: la decisión de usar
+Outbox en product-ms y order-ms (`arch21`, fase 1) es la correcta y no debería revisarse sin
+que aparezca un evento del segundo tipo.
+
+> Si el polling del relay se quedara corto en throughput o latencia, el siguiente escalón es
+> CDC (Debezium leyendo el WAL de Postgres) en vez de polling — pero es infraestructura
+> adicional (Kafka Connect) que no se justifica a la escala de
+> [design-drivers.md](design-drivers.md).
+
+---
+
+## 2. Por qué serialización manual (`JsonMapper`) y no `JacksonJsonSerializer`/`Deserializer`
+
+El (de)serializer automático de spring-kafka bindea el mensaje directamente contra una clase
+Java del productor o del consumidor. Para eventos **entre servicios** eso trae dos problemas:
+
+1. **El contrato de red queda acoplado a la jerarquía de clases.** Renombrar un campo de un
+   record rompe a todos los consumidores sin tocar "nada de Kafka".
+2. **Evolución de esquema incómoda.** El envelope versionado del monorepo (`eventId`,
+   `schemaVersion`, `occurredOn`, `payload`) necesita mirar la versión **antes** de
+   deserializar el payload — para poder mandar al DLQ lo que no se reconoce
+   (`schemaVersion` desconocida). Con un binding automático no hay ese punto natural.
+
+Por eso `OrderEventJsonMapper` / `ProductEventEnvelope` mapean a mano con `JsonMapper`
+(Jackson 3, `tools.jackson`): la fuente de verdad del contrato es el **JSON Schema en
+`contracts/`**, no una clase Java — coherente con el API-first que ya se sigue en REST
+(ver [conventions.md](conventions.md#api-first)). Los tests de contrato de productor/consumidor
+validan contra ese schema.
+
+**Cuándo sí usar el deserializer automático:** mensajería interna de una sola aplicación,
+prototipos, o material didáctico (la skill `kafka-curso` lo enseña porque su contexto es
+justamente ese). Si alguna vez se usa en este repo, debe envolverse en
+`ErrorHandlingDeserializer` — sin él, un payload venenoso deja el listener en bucle infinito.
+
+> Alternativa seria para evolución de esquema: Avro + Confluent Schema Registry (enforcement
+> de compatibilidad en el broker). Para 6 micros y equipo de 1, es infraestructura extra que
+> el envelope versionado + JSON Schema ya cubre al 80% del beneficio con el 20% del coste.
+
+---
+
+## 3. Convención de paquetes: `messaging/{outbox,consumer}`
+
+product-ms, order-ms y notification-ms agrupan el código Kafka en
+`infrastructure/messaging/{outbox,consumer}` (por capacidad técnica), no en
+`infrastructure/adapter/{in,out}/kafka` (por dirección del puerto, como enseña `kafka-curso`).
+Es un empate técnico entre dos convenciones igual de válidas; se mantiene `messaging/` por
+consistencia entre los tres micros que ya lo usan — migrar el naming ahora sería un refactor
+sin beneficio de comportamiento. Un micro nuevo desde cero podría elegir cualquiera de las
+dos, pero uno que ya tiene hermanos con `messaging/` debe seguir esa convención, no inventar
+una tercera.

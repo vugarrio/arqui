@@ -12,6 +12,7 @@
 | Análisis y diseño de order-ms (carrito, checkout, pago, stock, frontera de `payment`) | [arqui-order-ms/docs/analysis.md](../arqui-order-ms/docs/analysis.md) + [design.md](../arqui-order-ms/docs/design.md) |
 | Convenciones comunes (stacks, naming hexagonal, paquetes, BD) | [conventions.md](conventions.md) |
 | Política de migraciones de BD | [liquibase.md](liquibase.md) |
+| Por qué Outbox y no KafkaTemplate directo, JsonMapper vs deserializer automático | [messaging-patterns.md](messaging-patterns.md) |
 | Probar las APIs a mano | [postman/](postman/) |
 | Planes de implementación (histórico) | [plans/](plans/) |
 | Contexto interno de un micro | `arqui-<micro>/AGENTS.md` → su `docs/` |
