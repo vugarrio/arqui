@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.order</groupId>
+        <artifactId>arqui-order-ms-infrastructure</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-order-ms-infrastructure-scheduling</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-order-ms-infrastructure-scheduling</name>
+    <description>Jobs programados: expiración de pedidos PENDING_PAYMENT (ventana 15 min). Módulo propio: crecerá con más jobs (limpieza de outbox publicada, reconciliación)</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-application</artifactId>
+        </dependency>
+
+        <!-- @Scheduled/@Component (spring-context via starter base) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- El scheduler trata OptimisticLockingFailureException (org.springframework.dao,
+             vive en spring-tx) como no-op limpio en carreras de expiración -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

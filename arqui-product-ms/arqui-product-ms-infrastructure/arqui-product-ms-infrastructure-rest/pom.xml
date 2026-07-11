@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.product</groupId>
+        <artifactId>arqui-product-ms-infrastructure</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-product-ms-infrastructure-rest</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-product-ms-infrastructure-rest</name>
+    <description>Adapter REST API-first: el codegen del openapi.yaml vive aquí (ningún otro submódulo consume los DTOs generados)</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.arqui.product</groupId>
+            <artifactId>arqui-product-ms-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.product</groupId>
+            <artifactId>arqui-product-ms-application</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations</artifactId>
+        </dependency>
+
+        <!-- El RestExceptionHandler traduce OptimisticLockingFailureException (org.springframework.dao)
+             a HTTP 409; el paquete dao vive en spring-tx -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- API-first: interfaces + DTOs desde openapi.yaml; el controller implementa
+                 lo generado y lo generado no se edita jamas.
+                 openApiNullable=false: jackson-databind-nullable es Jackson 2 y Boot 4
+                 serializa con Jackson 3 (tools.jackson) - JsonNullable no se registraria. -->
+            <plugin>
+                <groupId>org.openapitools</groupId>
+                <artifactId>openapi-generator-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>generate-product-api</id>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <inputSpec>${project.basedir}/src/main/resources/openapi/openapi.yaml</inputSpec>
+                            <generatorName>spring</generatorName>
+                            <apiPackage>com.arqui.product.infrastructure.rest.api</apiPackage>
+                            <modelPackage>com.arqui.product.infrastructure.rest.model</modelPackage>
+                            <configOptions>
+                                <delegatePattern>false</delegatePattern>
+                                <interfaceOnly>true</interfaceOnly>
+                                <useSpringBoot3>true</useSpringBoot3>
+                                <useTags>true</useTags>
+                                <dateLibrary>java8</dateLibrary>
+                                <openApiNullable>false</openApiNullable>
+                                <useJakartaEe>true</useJakartaEe>
+                            </configOptions>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

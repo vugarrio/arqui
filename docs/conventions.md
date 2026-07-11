@@ -23,10 +23,17 @@ Boot 4.x comparten JDK 25 aunque difieran en versión de Boot).
 arqui-<micro>/
 ├── *-domain/          ← Java PURO, cero framework
 ├── *-application/     ← ports (in/out) + casos de uso; depende solo de domain
-├── *-infrastructure/  ← adapters (persistencia, REST, gRPC, canales, mensajería)
+├── *-infrastructure/  ← POM agregador con UN SUBMÓDULO POR ADAPTER (ver abajo)
+│   ├── *-infrastructure-persistence/ · *-infrastructure-rest/ · *-infrastructure-messaging/ · …
 └── *-boot(strap)/     ← único JAR ejecutable
 ```
 
+- **Infrastructure en submódulos (decisión PO 2026-07-11, los 5 micros)**: un submódulo por
+  adapter/capacidad (`-persistence`, `-rest`, `-messaging`, y los propios de cada micro:
+  `-security` en user-ms, `-channels` en notification-ms, `-api`/`-cart`/`-payment`/`-scheduling`
+  en order-ms…). El POM `-infrastructure` es solo agregador. Los paquetes Java no cambian por
+  trocear. Codegen OpenAPI en `-rest`, o extraído a `-api` si varios submódulos consumen los
+  DTOs (order-ms). Dependencias entre submódulos: unidireccionales, sin ciclos.
 - El compilador es la policía: las dependencias entre módulos van en una sola dirección.
 - **Naming Ports & Adapters estricto**: `XxxRepository` (port out), `XxxUseCase` (port in),
   `JpaXxxRepository`/`JdbcXxxRepository` (adapter out según el micro). Prohibido: `Dao`,

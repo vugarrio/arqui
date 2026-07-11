@@ -14,6 +14,15 @@
 
 ## 1. Estructura de módulos: multi-módulo (salida de `decision-tree`)
 
+> **Evolución 2026-07-11 (decisión PO)**: `infrastructure` pasó de módulo plano a POM
+> agregador con un submódulo por adapter (`-api`, `-persistence`, `-cart`, `-payment`,
+> `-messaging`, `-rest`, `-scheduling`), alineado con el resto del monorepo. Los paquetes
+> Java no cambiaron. El codegen OpenAPI vive en `-api` porque sus DTOs los consumen `rest`
+> Y `payment` (sin ese submódulo habría ciclo). La frontera de `payment` (I-18) ahora es
+> además submódulo Maven en infraestructura, no solo paquete + ArchUnit. Convención en
+> [conventions.md](../../docs/conventions.md); el diagrama de abajo refleja el diseño
+> original de fase 2.
+
 Recorrido del árbol:
 
 ```

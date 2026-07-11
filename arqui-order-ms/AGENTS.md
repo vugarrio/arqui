@@ -14,14 +14,14 @@ repiten aquí).
 |---|---|
 | `arqui-order-ms-domain` | Java puro: agregados `Order`, `StockItem`, `PaymentIntent`, `Cart`, read model `ProductReplica`; `OrderStatus`/`PaymentIntentStatus`/`ReservationState` sellados; VOs y eventos (`OrderPaid`, `OrderExpired`). **Sin ports** — territorio exclusivo de arch21. |
 | `arqui-order-ms-application` | ports `in`/`out` por feature (`cart`, `checkout`, `order`, `payment`, `stock`, `replica`) + 16 casos de uso, sin mediator ni CQRS |
-| `arqui-order-ms-infrastructure` | adapters: REST (OpenAPI codegen), persistencia Spring Data JDBC, Redis (carrito), outbox + relay, consumer de `arqui.product.events`, scheduler de expiración, ACL banco mock (HMAC) |
+| `arqui-order-ms-infrastructure` | POM agregador con un submódulo por adapter: `-api` (codegen OpenAPI, DTOs compartidos por rest y payment), `-persistence` (Spring Data JDBC), `-cart` (Redis), `-payment` (ACL banco mock + HMAC + persistencia del intent), `-messaging` (outbox + relay + consumer de `arqui.product.events`), `-rest` (controllers), `-scheduling` (expiración) |
 | `arqui-order-ms-boot` | arranque, wiring transaccional, seguridad, `application*.yml` (:8084), Liquibase (11 tablas) |
 
 ## Contexto por tarea
 
 - Bounded context, Event Storming (carrito/checkout/pago/stock/réplica), invariantes I-1..I-18 → [docs/analysis.md](docs/analysis.md)
 - Diseño técnico: módulos, frontera de `payment`, outbox, consumer, API, integración → [docs/design.md](docs/design.md)
-- Contrato REST → [arqui-order-ms-infrastructure/src/main/resources/openapi/openapi.yaml](arqui-order-ms-infrastructure/src/main/resources/openapi/openapi.yaml)
+- Contrato REST → [arqui-order-ms-infrastructure/arqui-order-ms-infrastructure-api/src/main/resources/openapi/openapi.yaml](arqui-order-ms-infrastructure/arqui-order-ms-infrastructure-api/src/main/resources/openapi/openapi.yaml)
 - Contratos de eventos versionados (JSON Schema) → [contracts/](contracts/)
 
 ## Reglas de oro del micro
@@ -30,12 +30,13 @@ repiten aquí).
 - **Sin Mediator/bus de comandos-queries y sin ports en `domain`** — misma convención que
   product-ms (ver [docs/design.md](docs/design.md#41-ports-por-feature-naming-estricto-viven-en-application)).
 - **Spring Data JDBC, no JPA**; **sin Lombok** — decisión del PO para los micros nuevos.
-- **Frontera del módulo `payment` = paquete vigilado por ArchUnit, no módulo Maven** (I-18):
-  vive dentro de `domain`/`application`/`infrastructure` en subpaquete `payment`; nadie fuera
-  de ese subpaquete importa `domain.payment` — comparte transacción física con el pedido
-  (misma BD `orderdb`), pero se le habla solo por dos interfaces
-  (`HandlePaymentOutcomeUseCase`, `AbandonInFlightPaymentUseCase`). Si algún día se extrae a
-  micro (disparadores en `architecture.md`), esas interfaces ya son el contrato de eventos.
+- **Frontera de `payment`** (I-18): en `domain` y `application` es un subpaquete vigilado por
+  ArchUnit; en `infrastructure` es además **submódulo Maven propio**
+  (`arqui-order-ms-infrastructure-payment`, desde 2026-07-11). Nadie fuera de esa frontera
+  importa `domain.payment` — comparte transacción física con el pedido (misma BD `orderdb`),
+  pero se le habla solo por dos interfaces (`HandlePaymentOutcomeUseCase`,
+  `AbandonInFlightPaymentUseCase`). Si algún día se extrae a micro (disparadores en
+  `architecture.md`), esas interfaces ya son el contrato de eventos.
 - **La versión de concurrencia (`@Version`) viaja CON el agregado**: se carga en
   `reconstitute`, nunca se relee de BD antes de guardar. Los adapters sincronizan la versión
   nueva tras `save` con `applyPersistedVersion(long)` — necesario porque `StartPaymentUseCaseImpl`

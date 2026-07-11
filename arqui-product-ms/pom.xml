@@ -68,7 +68,23 @@
             </dependency>
             <dependency>
                 <groupId>com.arqui.product</groupId>
-                <artifactId>arqui-product-ms-infrastructure</artifactId>
+                <artifactId>arqui-product-ms-infrastructure-persistence</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.product</groupId>
+                <artifactId>arqui-product-ms-infrastructure-persistence</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.product</groupId>
+                <artifactId>arqui-product-ms-infrastructure-messaging</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.product</groupId>
+                <artifactId>arqui-product-ms-infrastructure-rest</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

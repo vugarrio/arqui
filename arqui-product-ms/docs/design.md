@@ -14,6 +14,12 @@
 
 ## 1. Estructura de módulos: multi-módulo (salida de `decision-tree`)
 
+> **Evolución 2026-07-11 (decisión PO)**: `infrastructure` pasó de módulo plano a POM
+> agregador con un submódulo por adapter (`-persistence`, `-messaging`, `-rest`), alineado
+> con el resto del monorepo. Los paquetes Java no cambiaron. Convención en
+> [conventions.md](../../docs/conventions.md); el diagrama de abajo refleja el diseño
+> original de fase 1.
+
 Recorrido del árbol:
 
 ```

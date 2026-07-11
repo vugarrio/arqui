@@ -19,7 +19,31 @@
         <!-- El boot ensambla el grafo completo -->
         <dependency>
             <groupId>com.arqui.order</groupId>
-            <artifactId>arqui-order-ms-infrastructure</artifactId>
+            <artifactId>arqui-order-ms-infrastructure-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-infrastructure-persistence</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-infrastructure-cart</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-infrastructure-payment</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-infrastructure-messaging</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-infrastructure-rest</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-infrastructure-scheduling</artifactId>
         </dependency>
 
         <!-- Liquibase en Boot 4: liquibase-core NO basta — la autoconfiguracion vive en el

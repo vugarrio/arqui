@@ -16,10 +16,18 @@
     <description>Composition root: unico JAR ejecutable. BeanConfiguration (use cases + frontera transaccional), seguridad, perfiles, Liquibase, ArchUnit</description>
 
     <dependencies>
-        <!-- El boot ensambla el grafo completo -->
+        <!-- El boot ensambla el grafo completo: todos los adapters en el classpath -->
         <dependency>
             <groupId>com.arqui.product</groupId>
-            <artifactId>arqui-product-ms-infrastructure</artifactId>
+            <artifactId>arqui-product-ms-infrastructure-persistence</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.product</groupId>
+            <artifactId>arqui-product-ms-infrastructure-messaging</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.product</groupId>
+            <artifactId>arqui-product-ms-infrastructure-rest</artifactId>
         </dependency>
 
         <!-- Liquibase en Boot 4: liquibase-core NO basta — la autoconfiguracion vive

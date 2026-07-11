@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.order</groupId>
+        <artifactId>arqui-order-ms-infrastructure</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-order-ms-infrastructure-rest</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-order-ms-infrastructure-rest</name>
+    <description>Controllers REST escritos a mano que implementan las interfaces generadas del submódulo api (carrito, pedidos, stock, pagos + bank-callback)</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-application</artifactId>
+        </dependency>
+
+        <!-- Interfaces + DTOs generados del openapi.yaml -->
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-infrastructure-api</artifactId>
+        </dependency>
+
+        <!-- OrdersController arranca el pago (StartPaymentHandler) y PaymentsController
+             verifica HMAC del callback (HmacSigner, CachedBodyHttpServletRequest) -->
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-infrastructure-payment</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations</artifactId>
+        </dependency>
+
+        <!-- AuthenticatedUser lee el userId del JWT validado (principal Jwt): necesita los
+             tipos de resource-server en compilacion. La cadena de seguridad la ensambla boot. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+
+        <!-- El RestExceptionHandler traduce OptimisticLockingFailureException (org.springframework.dao)
+             a HTTP 409; el paquete dao vive en spring-tx -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

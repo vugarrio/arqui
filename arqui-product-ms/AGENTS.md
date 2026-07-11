@@ -12,14 +12,14 @@ repiten aquí).
 |---|---|
 | `arqui-product-ms-domain` | Java puro: agregado `Product`, VOs (`Sku`, `Money`, `PricePeriod`...), `ProductStatus`/`ProductEvent` sellados, excepciones de dominio. **Sin ports** — territorio exclusivo de arch21. |
 | `arqui-product-ms-application` | ports `in`/`out` (estilo `arqui-user-ms`, sin mediator ni CQRS) + casos de uso por feature (`product/usecase`, `product/command`) |
-| `arqui-product-ms-infrastructure` | adapters: REST (OpenAPI codegen), persistencia Spring Data JDBC, outbox + relay a Kafka |
+| `arqui-product-ms-infrastructure` | POM agregador con un submódulo por adapter: `-persistence` (Spring Data JDBC), `-messaging` (outbox + relay a Kafka), `-rest` (OpenAPI codegen + controllers) |
 | `arqui-product-ms-boot` | arranque, wiring transaccional, seguridad, `application*.yml` (:8085), Liquibase |
 
 ## Contexto por tarea
 
 - Bounded context, Event Storming, invariantes de negocio → [docs/analysis.md](docs/analysis.md)
 - Diseño técnico: estructura de módulos, agregado, outbox, API, integración → [docs/design.md](docs/design.md)
-- Contrato REST → [arqui-product-ms-infrastructure/src/main/resources/openapi/openapi.yaml](arqui-product-ms-infrastructure/src/main/resources/openapi/openapi.yaml)
+- Contrato REST → [arqui-product-ms-infrastructure/arqui-product-ms-infrastructure-rest/src/main/resources/openapi/openapi.yaml](arqui-product-ms-infrastructure/arqui-product-ms-infrastructure-rest/src/main/resources/openapi/openapi.yaml)
 - Contratos de eventos versionados (JSON Schema) → [contracts/](contracts/)
 
 ## Reglas de oro del micro

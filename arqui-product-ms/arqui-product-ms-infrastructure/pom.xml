@@ -11,130 +11,14 @@
     </parent>
 
     <artifactId>arqui-product-ms-infrastructure</artifactId>
-    <packaging>jar</packaging>
+    <packaging>pom</packaging>
     <name>arqui-product-ms-infrastructure</name>
-    <description>Adapters: REST (API-first codegen), Spring Data JDBC (JdbcProductRepository), outbox (OutboxProductEventPublisher + relay Kafka)</description>
+    <description>Módulo contenedor de adapters de infraestructura (un submódulo por adapter)</description>
 
-    <dependencies>
-        <dependency>
-            <groupId>com.arqui.product</groupId>
-            <artifactId>arqui-product-ms-domain</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.arqui.product</groupId>
-            <artifactId>arqui-product-ms-application</artifactId>
-        </dependency>
-
-        <!-- REST adapter -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-validation</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springdoc</groupId>
-            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.swagger.core.v3</groupId>
-            <artifactId>swagger-annotations</artifactId>
-        </dependency>
-
-        <!-- Persistencia: Spring Data JDBC (NO JPA - decision PO 2026-07-06) -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-jdbc</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.postgresql</groupId>
-            <artifactId>postgresql</artifactId>
-            <scope>runtime</scope>
-        </dependency>
-
-        <!-- Relay de outbox: topic arqui.product.events, key = productId -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-kafka</artifactId>
-        </dependency>
-
-        <!-- Tests de integracion: Testcontainers (Postgres + Kafka).
-             Boot 4 modulariza los slices de test: @DataJdbcTest vive en su starter propio -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-jdbc-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-testcontainers</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-postgresql</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-kafka</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.awaitility</groupId>
-            <artifactId>awaitility</artifactId>
-            <scope>test</scope>
-        </dependency>
-
-        <!-- Contract test del productor: valida payloads contra contracts/*.schema.json -->
-        <dependency>
-            <groupId>com.networknt</groupId>
-            <artifactId>json-schema-validator</artifactId>
-            <scope>test</scope>
-        </dependency>
-    </dependencies>
-
-    <build>
-        <plugins>
-            <!-- API-first: interfaces + DTOs desde openapi.yaml; el controller implementa
-                 lo generado y lo generado no se edita jamas.
-                 openApiNullable=false: jackson-databind-nullable es Jackson 2 y Boot 4
-                 serializa con Jackson 3 (tools.jackson) - JsonNullable no se registraria. -->
-            <plugin>
-                <groupId>org.openapitools</groupId>
-                <artifactId>openapi-generator-maven-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>generate-product-api</id>
-                        <goals>
-                            <goal>generate</goal>
-                        </goals>
-                        <configuration>
-                            <inputSpec>${project.basedir}/src/main/resources/openapi/openapi.yaml</inputSpec>
-                            <generatorName>spring</generatorName>
-                            <apiPackage>com.arqui.product.infrastructure.rest.api</apiPackage>
-                            <modelPackage>com.arqui.product.infrastructure.rest.model</modelPackage>
-                            <configOptions>
-                                <delegatePattern>false</delegatePattern>
-                                <interfaceOnly>true</interfaceOnly>
-                                <useSpringBoot3>true</useSpringBoot3>
-                                <useTags>true</useTags>
-                                <dateLibrary>java8</dateLibrary>
-                                <openApiNullable>false</openApiNullable>
-                                <useJakartaEe>true</useJakartaEe>
-                            </configOptions>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-        </plugins>
-    </build>
+    <modules>
+        <module>arqui-product-ms-infrastructure-persistence</module>
+        <module>arqui-product-ms-infrastructure-messaging</module>
+        <module>arqui-product-ms-infrastructure-rest</module>
+    </modules>
 
 </project>

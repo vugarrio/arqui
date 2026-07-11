@@ -26,12 +26,29 @@ Topología de módulos por micro `<ctx>` (ej. `arqui-product-ms`):
 arqui-<ctx>-ms/
 ├── arqui-<ctx>-ms-domain/          ← Java PURO (arch21). Modelo + eventos + excepciones. SIN ports.
 ├── arqui-<ctx>-ms-application/     ← LOS PORTS VIVEN AQUÍ + casos de uso. Depende SOLO de domain.
-├── arqui-<ctx>-ms-infrastructure/  ← adapters (plano por defecto; submódulos solo si crece)
+├── arqui-<ctx>-ms-infrastructure/  ← POM agregador: UN SUBMÓDULO POR ADAPTER (decisión PO 2026-07-11)
+│   ├── ...-infrastructure-persistence/   Spring Data JDBC
+│   ├── ...-infrastructure-messaging/     outbox + relay + consumers Kafka
+│   ├── ...-infrastructure-rest/          controllers que implementan lo generado
+│   └── ...-infrastructure-<otros>/       según el micro: api, cart, payment, scheduling…
 └── arqui-<ctx>-ms-boot/            ← único JAR ejecutable: wiring, config, perfiles, Liquibase
 ```
 
+Reglas de los submódulos de infrastructure (referencia real: product-ms y order-ms):
+
+- **Un submódulo por adapter/capacidad técnica**; el POM `-infrastructure` es solo agregador
+  (`packaging: pom`), no lleva código. Los paquetes Java NO cambian por trocear
+  (`com.arqui.<ctx>.infrastructure.<adapter>...`).
+- **Codegen OpenAPI**: vive en `-rest` por defecto; si otro submódulo necesita los DTOs
+  generados, se extrae a un submódulo `-api` del que dependen ambos (así lo hace order-ms:
+  `payment` y `rest` consumen los DTOs → sin `-api` habría ciclo).
+- **Dependencias entre submódulos**: unidireccionales y explícitas en el POM (ej. `rest → payment`
+  en order-ms). Si necesitas un ciclo, la partición está mal — extrae lo compartido (patrón `-api`).
+- **boot depende de TODOS los submódulos** (el component scan necesita los adapters en classpath).
+- Fronteras de negocio con disparadores de extracción (ej. `payment`) = submódulo propio.
+
 Dirección de dependencias (el compilador es la policía):
-`domain ← application ← infrastructure ← boot`
+`domain ← application ← infrastructure-* ← boot`
 
 Paquetes (raíz de la línea nueva: `com.arqui.<ctx>`; en micros existentes respeta su raíz):
 
@@ -111,8 +128,9 @@ lo dice), `CommandXxxRepository`/`QueryXxxRepository`.
 
 ## 4) API-first (obligatorio)
 
-1. Contrato `openapi.yaml` en `arqui-<ctx>-ms-infrastructure/src/main/resources/openapi/`
-   (lo produce el agente de API o se acuerda antes; nunca lo improvisas tú a posteriori).
+1. Contrato `openapi.yaml` en el submódulo que hace el codegen: `-rest` por defecto, `-api` si
+   los DTOs los consumen varios submódulos (`.../src/main/resources/openapi/openapi.yaml`).
+   Lo produce el agente de API o se acuerda antes; nunca lo improvisas tú a posteriori.
 2. `openapi-generator-maven-plugin` genera interfaces + DTOs; el controller **implementa**
    la interfaz generada. Lo generado no se edita jamás.
 3. El base path del contrato y el expuesto real deben coincidir; si el prefijo lo aporta el

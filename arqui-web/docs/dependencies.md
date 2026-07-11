@@ -30,7 +30,7 @@ nunca directo a un micro. Ver rutas reales en
 
 ## Contrato implícito con product-ms
 
-- Contrato fuente: [`openapi.yaml`](../../arqui-product-ms/arqui-product-ms-infrastructure/src/main/resources/openapi/openapi.yaml).
+- Contrato fuente: [`openapi.yaml`](../../arqui-product-ms/arqui-product-ms-infrastructure/arqui-product-ms-infrastructure-rest/src/main/resources/openapi/openapi.yaml).
 - Masterdata (categorías, marcas, IVA) **hardcodeada** en el front fase 1 — no hay endpoint de
   masterdata todavía. Ver comentario de procedencia en
   `packages/shared/src/types/product.types.ts`.

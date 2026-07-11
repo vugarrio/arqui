@@ -12,8 +12,15 @@ Revisa el código seleccionado o indicado y evalúa si respeta la arquitectura h
 ### 1. Límites de módulo
 
 - ¿El módulo `domain` tiene dependencias de Spring, JPA o Kafka? → **VIOLACIÓN GRAVE**
-- ¿Hay `@Entity` fuera de `infrastructure/adapter/out/persistence`? → **VIOLACIÓN GRAVE**
+- ¿Hay entidades de persistencia (`@Entity` JPA o `@Table` de Spring Data JDBC) fuera del
+  submódulo de persistencia (`*-infrastructure-persistence` o el del propio adapter, como
+  `payment/persistence` en order-ms)? → **VIOLACIÓN GRAVE**
 - ¿El módulo `application` importa de `infrastructure`? → **VIOLACIÓN**
+- **Submódulos de infrastructure** (convención de los 5 micros, ver
+  [docs/conventions.md](../../../docs/conventions.md)): ¿código nuevo de un adapter metido en el
+  submódulo de otro (p. ej. un consumer Kafka en `-rest`)? → **VIOLACIÓN**. ¿Dependencia entre
+  submódulos nueva que crea un ciclo o no está declarada en el POM? → **VIOLACIÓN GRAVE**
+  (si dos submódulos necesitan lo mismo, se extrae — patrón `-api` de order-ms)
 
 ### 2. Nomenclatura Ports & Adapters
 
