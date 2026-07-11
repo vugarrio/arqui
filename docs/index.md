@@ -20,6 +20,7 @@
 | Seguridad JWT en detalle | [arqui-user-ms/docs/security_design.md](../arqui-user-ms/docs/security_design.md) |
 | Seguridad hoy vs futuro OAuth2 (Keycloak, Google federado) | [security-oauth2.md](security-oauth2.md) |
 | Doc de producto del catálogo (AsciiDoc) | `arqui-catalog-ms/catalog-doc/` |
+| Guías técnicas de referencia (pattern matching Java 21, Kafka+Avro, plantilla multi-módulo, Spring Boot 3) | [references/](references/) |
 
 ## Regla de navegación
 
