@@ -102,3 +102,39 @@ consistencia entre los tres micros que ya lo usan — migrar el naming ahora ser
 sin beneficio de comportamiento. Un micro nuevo desde cero podría elegir cualquiera de las
 dos, pero uno que ya tiene hermanos con `messaging/` debe seguir esa convención, no inventar
 una tercera.
+
+---
+
+## 4. Dependencia: `spring-boot-starter-kafka`, no `spring-kafka` a secas
+
+Los tres micros con Kafka declaran el **starter de Boot 4**, y es lo correcto:
+
+```
+spring-boot-starter-kafka
+├── spring-kafka              ← la librería: KafkaTemplate, @KafkaListener, serializers…
+├── spring-boot-kafka         ← el módulo de AUTOCONFIGURACIÓN de Boot 4
+└── spring-boot-starter       ← base de Boot
+```
+
+En **Boot 3** la autoconfiguración vivía en el monolito `spring-boot-autoconfigure` (siempre
+presente): bastaba `org.springframework.kafka:spring-kafka` para que Boot regalara el
+`KafkaTemplate` y el binding de `spring.kafka.*`. En **Boot 4** ese monolito se troceó por
+tecnología, y la autoconfiguración de Kafka vive en `spring-boot-kafka` — que **no** llega
+solo por tener `spring-kafka` en el classpath.
+
+Consecuencia con solo `spring-kafka` en Boot 4:
+
+- `@EnableKafka` + factories declaradas por código → funciona (spring-kafka puro, Boot no
+  interviene). Así sobrevive el material del curso (`kafka-curso`), que las declara a mano
+  con fines didácticos.
+- Confiar en la autoconfiguración → **falla en silencio**: no hay bean `KafkaTemplate`
+  inyectable y todo el `spring.kafka.*` del `application.yml` se ignora sin warning.
+
+Es el **mismo gotcha de modularización de Boot 4** ya cazado dos veces en este repo:
+`liquibase-core` sin `spring-boot-liquibase` (ver [liquibase.md](liquibase.md)) y
+`RestClient.Builder` sin `spring-boot-restclient` (fase 3, notification-ms). La firma
+siempre es igual: la librería está, la autoconfiguración no, y nada avisa.
+
+**Regla para micros nuevos**: usar el starter y configurar por propiedades (la
+recomendación oficial de Boot); no declarar `ProducerFactory`/`ConsumerFactory`/factories
+por código salvo necesidad real de configuración que las propiedades no cubran.
