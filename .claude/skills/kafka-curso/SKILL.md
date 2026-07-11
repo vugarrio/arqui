@@ -18,7 +18,12 @@ description: |
   También cuando el usuario mencione el "curso kafka" o "kafka-curso-basico".
 
   DO NOT USE FOR: Spring Boot 2/3 con Jackson 2 (com.fasterxml) - usa la skill `spring-kafka`,
-  Kafka puro sin Spring, RabbitMQ.
+  Kafka puro sin Spring, RabbitMQ. Tampoco para eventos de dominio de ESTE monorepo (product-ms,
+  order-ms, notification-ms) que deban ser consistentes con un commit de BD: esos usan
+  Outbox + relay (nunca KafkaTemplate directo) y serialización manual JsonMapper contra JSON
+  Schema (nunca JacksonJsonSerializer/Deserializer ni Avro) - ver docs/messaging-patterns.md.
+  Esta skill sirve solo para material puramente didáctico del curso o mensajería que NO
+  necesite esas garantías.
 allowed-tools: Read, Grep, Glob, Write, Edit
 ---
 # Kafka Curso (Spring Boot 4 · Java 21 · Jackson 3) - Quick Reference
@@ -32,6 +37,12 @@ allowed-tools: Read, Grep, Glob, Write, Edit
 >
 > Para los patrones genéricos (con Jackson 2) ver la skill `spring-kafka`. Esta skill
 > refleja el código **real** de `kafka-curso-basico/practicas/solucion-*`.
+>
+> ⚠️ **Para eventos de dominio de este monorepo** (product-ms, order-ms, notification-ms)
+> NO uses el productor/consumidor directo de esta skill: el repo exige patrón Outbox + relay
+> y serialización manual `JsonMapper` contra JSON Schema versionado — ver
+> [docs/messaging-patterns.md](../../../docs/messaging-patterns.md). Esta skill es material
+> didáctico del curso, no la convención de producción del proyecto.
 
 ## Dependencies
 
