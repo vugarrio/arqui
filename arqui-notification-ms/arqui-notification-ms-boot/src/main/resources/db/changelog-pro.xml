@@ -10,5 +10,6 @@
     <!-- REGLA: solo changelogs validados previamente en pre-produccion -->
 
     <include file="db/changelogs/changelog-0001.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelogs/changelog-0002.xml" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>

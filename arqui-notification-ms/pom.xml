@@ -77,6 +77,11 @@
                 <artifactId>arqui-notification-ms-infrastructure-channels</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <dependency>
+                <groupId>com.empresa.notification</groupId>
+                <artifactId>arqui-notification-ms-infrastructure-messaging</artifactId>
+                <version>${project.version}</version>
+            </dependency>
 
             <!-- UUID v7 - time-ordered, eficiente en índices B-tree -->
             <dependency>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Fase 3: idempotencia del consumer de arqui.order.events (patron order-ms).
+         OJO: en local el esquema lo crea db/schema.sql (sql.init), no Liquibase —
+         la tabla vive en AMBOS mecanismos, deuda de coherencia conocida del micro. -->
+    <changeSet id="0002-processed-events" author="fase3">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="processed_events"/></not>
+        </preConditions>
+        <comment>Dedupe por eventId del consumer de OrderPaid (exactamente un email por pedido)</comment>
+        <sql dbms="postgresql">
+            CREATE TABLE processed_events (
+                event_id     UUID PRIMARY KEY,
+                processed_at TIMESTAMP NOT NULL DEFAULT now()
+            );
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">DROP TABLE IF EXISTS processed_events;</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

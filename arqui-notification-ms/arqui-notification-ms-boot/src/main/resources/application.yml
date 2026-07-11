@@ -23,6 +23,23 @@ spring:
     change-log: classpath:db/${LIQUIBASE_CHANGELOG:changelog-dev.xml}
     enabled: true
 
+  # Consumer de arqui.order.events (fase 3). Deserialización String: el envelope
+  # se parsea a mano (OrderPaidEnvelope) — el contrato es el Published Language
+  # de order-ms, no unos records. bootstrap-servers en los perfiles local/cloud.
+  kafka:
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+
+# Fase 3: consumo de OrderPaid → email de confirmación + entrega digital
+notification:
+  order-events:
+    topic: arqui.order.events
+    group: notification-ms
+    dlq: arqui.notification.dlq.order-events
+  # Resolución userId → email contra user-ms (base-url y credenciales en local/cloud)
+
 server:
   port: ${SERVER_PORT:8082}
   servlet:

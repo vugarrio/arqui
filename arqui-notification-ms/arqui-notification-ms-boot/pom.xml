@@ -29,6 +29,10 @@
             <groupId>com.empresa.notification</groupId>
             <artifactId>arqui-notification-ms-infrastructure-channels</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.empresa.notification</groupId>
+            <artifactId>arqui-notification-ms-infrastructure-messaging</artifactId>
+        </dependency>
 
         <!-- Liquibase: declarado aqui para garantizar que LiquibaseAutoConfiguration
              se activa en spring-boot:run (spring-boot:run no resuelve transitivas

@@ -58,6 +58,9 @@ spring:
   #         connectiontimeout: 5000
   #         writetimeout: 5000
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+
   liquibase:
     enabled: false
 
@@ -73,3 +76,13 @@ logging:
     org.springframework.jdbc.core: DEBUG
     org.springframework.jdbc.core.StatementCreatorUtils: OFF
     liquibase: DEBUG
+
+# Fase 3: resolucion del destinatario contra user-ms — DIRECTO (:8081), no por el
+# gateway (trafico interno servicio-a-servicio). Cuenta de servicio INTERINA hasta
+# OAuth2/fase 5 (seed 104 de user-ms, context local); credenciales de desarrollo.
+notification:
+  user-directory:
+    base-url: ${USER_MS_URL:http://localhost:8081}
+    service-account:
+      email: ${SVC_NOTIFICATION_EMAIL:svc-notification@empresa.com}
+      password: ${SVC_NOTIFICATION_PASSWORD:Admin1234!}

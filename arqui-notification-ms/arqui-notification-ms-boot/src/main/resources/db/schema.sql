@@ -23,3 +23,10 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user_id_channel
 
 CREATE INDEX IF NOT EXISTS idx_notifications_created_at
     ON notifications(created_at DESC);
+
+-- Idempotencia del consumer de arqui.order.events (fase 3, patron order-ms):
+-- un OrderPaid procesado no se re-procesa aunque el relay lo re-entregue (at-least-once).
+CREATE TABLE IF NOT EXISTS processed_events (
+    event_id     UUID PRIMARY KEY,
+    processed_at TIMESTAMP NOT NULL DEFAULT now()
+);

@@ -26,6 +26,10 @@ spring:
           starttls:
             enable: ${MAIL_SMTP_STARTTLS:false}
 
+  # Fase 3: consumer de OrderPaid
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS}
+
 # En cloud se deshabilita la documentación API por seguridad
 springdoc:
   api-docs:
@@ -38,3 +42,11 @@ management:
     health:
       probes:
         enabled: true
+
+# Fase 3: resolución del destinatario — todo por variables de entorno
+notification:
+  user-directory:
+    base-url: ${USER_MS_URL}
+    service-account:
+      email: ${SVC_NOTIFICATION_EMAIL}
+      password: ${SVC_NOTIFICATION_PASSWORD}

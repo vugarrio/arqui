@@ -12,5 +12,6 @@
     <include file="db/changelog/dml/101-seed-roles.xml"/>
     <include file="db/changelog/dml/102-seed-base-users.xml"/>
     <include file="db/changelog/dml/103-seed-mock-users.xml"/>
+    <include file="db/changelog/dml/104-seed-service-accounts.xml"/>
 
 </databaseChangeLog>
