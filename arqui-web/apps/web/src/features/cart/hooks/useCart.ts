@@ -48,6 +48,17 @@ export function useRemoveCartItem() {
   );
 }
 
+// Cupones (fase 4): aplicar valida en el backend (409 COUPON_REJECTED con
+// reason si no vale) y devuelve el carrito con el bloque coupon; quitar es
+// idempotente. El descuento del carrito es ESTIMACIÓN: el canje real es del checkout.
+export function useApplyCoupon() {
+  return useCartMutation<[string]>((code) => cartApi.applyCoupon({ code }));
+}
+
+export function useRemoveCoupon() {
+  return useCartMutation<[]>(() => cartApi.removeCoupon());
+}
+
 export function useClearCart() {
   const queryClient = useQueryClient();
   return useMutation({

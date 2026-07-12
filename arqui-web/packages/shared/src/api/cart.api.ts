@@ -1,5 +1,6 @@
 import type {
   AddItemRequest,
+  ApplyCouponRequest,
   CartResponse,
   ChangeQuantityRequest,
 } from '../types/order.types';
@@ -31,5 +32,15 @@ export const cartApi = {
 
   clearCart() {
     return api.delete<void>('/cart').then((r) => r.data);
+  },
+
+  // Cupones (fase 4): aplicar valida HOY y anota (409 COUPON_REJECTED con
+  // reason si no vale); el canje real ocurre en el checkout. Quitar es idempotente.
+  applyCoupon(data: ApplyCouponRequest) {
+    return api.put<CartResponse>('/cart/coupon', data).then((r) => r.data);
+  },
+
+  removeCoupon() {
+    return api.delete<CartResponse>('/cart/coupon').then((r) => r.data);
   },
 };

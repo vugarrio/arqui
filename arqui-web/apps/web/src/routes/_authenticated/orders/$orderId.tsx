@@ -97,6 +97,30 @@ function OrderDetailPage() {
               ))}
             </div>
 
+            {order.discount && order.grossTotal && (
+              <div className="mt-3 space-y-1 border-t pt-3 text-sm">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Subtotal</span>
+                  <span>
+                    {formatMoney(
+                      order.grossTotal.amount,
+                      order.grossTotal.currency
+                    )}
+                  </span>
+                </div>
+                <div className="flex justify-between text-green-700 dark:text-green-400">
+                  <span>Cupón {order.discount.code}</span>
+                  <span>
+                    −
+                    {formatMoney(
+                      order.discount.amount.amount,
+                      order.discount.amount.currency
+                    )}
+                  </span>
+                </div>
+              </div>
+            )}
+
             <div className="mt-3 flex justify-between border-t pt-3 text-base font-semibold">
               <span>Total</span>
               <span>

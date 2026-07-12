@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   LogOut,
   Package,
+  TicketPercent,
   Users,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -34,6 +35,7 @@ const navItems: Array<{
   { title: 'Dashboard', to: '/', icon: LayoutDashboard, exact: true },
   { title: 'Usuarios', to: '/users', icon: Users },
   { title: 'Productos', to: '/products', icon: Package },
+  { title: 'Cupones', to: '/coupons', icon: TicketPercent },
 ];
 
 export function CmsSidebar() {

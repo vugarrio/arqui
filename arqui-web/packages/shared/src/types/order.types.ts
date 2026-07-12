@@ -16,10 +16,37 @@ export interface CartLine {
   purchasable: boolean;
 }
 
+// --- Cupones (fase 4) ---
+
+export type CouponRejectionReason =
+  | 'NOT_FOUND'
+  | 'INACTIVE'
+  | 'NOT_YET_VALID'
+  | 'EXPIRED'
+  | 'EXHAUSTED'
+  | 'ALREADY_USED'
+  | 'MINIMUM_NOT_REACHED';
+
+// Estimación VIVA del cupón anotado: se revalida en cada proyección del carrito.
+// NOT_APPLICABLE no borra la anotación — el cliente decide (quitar o corregir).
+export interface CartCoupon {
+  code: string;
+  status: 'APPLICABLE' | 'NOT_APPLICABLE';
+  reason?: CouponRejectionReason | null;
+  minimumRequired?: MoneyDto | null;
+  discountAmount?: MoneyDto | null;
+  totalAfterDiscount?: MoneyDto | null;
+}
+
+export interface ApplyCouponRequest {
+  code: string;
+}
+
 export interface CartResponse {
   cartId: string;
   lines: CartLine[];
-  total: MoneyDto;
+  total: MoneyDto; // BRUTO: el descuento estimado viaja en coupon
+  coupon?: CartCoupon | null;
 }
 
 export interface AddItemRequest {
@@ -75,12 +102,20 @@ export interface TaxBreakdownLine {
   tax: MoneyDto;
 }
 
+// Snapshot inmutable del cupón aplicado al pedido (solo viaja si hubo cupón).
+export interface OrderDiscount {
+  code: string;
+  type: 'PERCENT' | 'FIXED_AMOUNT';
+  value: number;
+  amount: MoneyDto;
+}
+
 export interface OrderResponse {
   id: string;
   status: OrderStatus;
   createdAt: string;
   expiresAt?: string | null;
-  total: MoneyDto;
+  total: MoneyDto; // NETO de descuento si hubo cupón
   taxTotal: MoneyDto;
   taxBreakdown: TaxBreakdownLine[];
   lines: OrderLine[];
@@ -88,6 +123,8 @@ export interface OrderResponse {
   fullyDigital: boolean;
   paymentAttemptsUsed: number;
   paymentAttemptsMax: number;
+  grossTotal?: MoneyDto | null;
+  discount?: OrderDiscount | null;
 }
 
 export interface OrderSummary {
@@ -155,4 +192,37 @@ export interface InsufficientStockResponse extends OrderErrorResponse {
   productId: string;
   requested?: number;
   available: number;
+}
+
+export interface CouponRejectedResponse extends OrderErrorResponse {
+  code: 'COUPON_REJECTED';
+  reason: CouponRejectionReason;
+  minimumRequired?: MoneyDto | null;
+}
+
+// --- Administración de cupones (CMS, ROLE_ADMIN) ---
+
+export interface CreateCouponRequest {
+  code: string;
+  type: 'PERCENT' | 'FIXED_AMOUNT';
+  value: number;
+  minOrderAmount?: MoneyDto | null;
+  validFrom: string;
+  validUntil: string;
+  maxRedemptions?: number | null;
+}
+
+export interface CouponResponse {
+  id: string;
+  code: string;
+  type: 'PERCENT' | 'FIXED_AMOUNT';
+  value: number;
+  minOrderAmount?: MoneyDto | null;
+  validFrom: string;
+  validUntil: string;
+  maxRedemptions?: number | null;
+  active: boolean;
+  activeRedemptions: number;
+  remainingRedemptions?: number | null;
+  createdAt: string;
 }

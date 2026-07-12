@@ -1,4 +1,5 @@
 import type {
+  CouponRejectedResponse,
   InsufficientStockResponse,
   ShippingAddressFormValues,
   UnpurchasableLinesResponse,
@@ -9,6 +10,7 @@ import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { couponReasonMessage } from '@/features/cart/components/cart-coupon';
 import { useCartQuery, useRemoveCartItem } from '@/features/cart/hooks/useCart';
 import { ShippingAddressForm } from '@/features/checkout/components/shipping-address-form';
 import { useCheckout } from '@/features/checkout/hooks/useCheckout';
@@ -37,6 +39,16 @@ function isInsufficientStockError(
     error instanceof AxiosError &&
     error.response?.status === 409 &&
     error.response.data?.code === 'INSUFFICIENT_STOCK'
+  );
+}
+
+function isCouponRejectedError(
+  error: unknown
+): error is AxiosError<CouponRejectedResponse> {
+  return (
+    error instanceof AxiosError &&
+    error.response?.status === 409 &&
+    error.response.data?.code === 'COUPON_REJECTED'
   );
 }
 
@@ -110,6 +122,15 @@ function CheckoutPage() {
       toast.error('No hay stock suficiente para completar el pedido');
       return;
     }
+    if (isCouponRejectedError(error)) {
+      // El canje se revalida en el checkout (I-19): si el cupón murió entre
+      // el carrito y aquí, nada se crea — el cliente lo quita o corrige.
+      const data = error.response?.data;
+      toast.error(
+        `${couponReasonMessage(data?.reason, data?.minimumRequired)}. Quita el cupón en el carrito o corrige el pedido.`
+      );
+      return;
+    }
     toast.error('No se pudo completar el pedido. Inténtalo de nuevo.');
   }
 
@@ -180,12 +201,46 @@ function CheckoutPage() {
               </li>
             ))}
           </ul>
-          <div className="mt-4 flex justify-between border-t pt-3 text-base font-semibold">
-            <span>Total</span>
-            <span>
-              {cart ? formatMoney(cart.total.amount, cart.total.currency) : '—'}
-            </span>
-          </div>
+          {cart?.coupon?.status === 'APPLICABLE' &&
+          cart.coupon.discountAmount &&
+          cart.coupon.totalAfterDiscount ? (
+            <div className="mt-4 space-y-1 border-t pt-3">
+              <div className="flex justify-between text-sm text-muted-foreground">
+                <span>Subtotal</span>
+                <span>
+                  {formatMoney(cart.total.amount, cart.total.currency)}
+                </span>
+              </div>
+              <div className="flex justify-between text-sm text-green-700 dark:text-green-400">
+                <span>Cupón {cart.coupon.code}</span>
+                <span>
+                  −
+                  {formatMoney(
+                    cart.coupon.discountAmount.amount,
+                    cart.coupon.discountAmount.currency
+                  )}
+                </span>
+              </div>
+              <div className="flex justify-between text-base font-semibold">
+                <span>Total</span>
+                <span>
+                  {formatMoney(
+                    cart.coupon.totalAfterDiscount.amount,
+                    cart.coupon.totalAfterDiscount.currency
+                  )}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-4 flex justify-between border-t pt-3 text-base font-semibold">
+              <span>Total</span>
+              <span>
+                {cart
+                  ? formatMoney(cart.total.amount, cart.total.currency)
+                  : '—'}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="rounded-xl border bg-card p-4">

@@ -4,6 +4,7 @@
 export { authApi } from './api/auth.api';
 export { api, setAuthHandlers } from './api/axios';
 export { cartApi } from './api/cart.api';
+export { couponsApi } from './api/coupons.api';
 export { ordersApi } from './api/orders.api';
 export { productsApi } from './api/products.api';
 export { rolesApi } from './api/roles.api';

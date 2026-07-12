@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { Loader2, ShoppingCart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { CartCouponBox } from '@/features/cart/components/cart-coupon';
 import { CartLineItem } from '@/features/cart/components/cart-line-item';
 import { useCartQuery } from '@/features/cart/hooks/useCart';
 
@@ -56,11 +57,45 @@ function CartPage() {
         </p>
       )}
 
-      <div className="mt-6 flex items-center justify-between rounded-xl border bg-card p-4">
-        <span className="text-lg font-semibold">Total</span>
-        <span className="text-lg font-bold">
-          {cart ? formatMoney(cart.total.amount, cart.total.currency) : '—'}
-        </span>
+      <CartCouponBox coupon={cart?.coupon} />
+
+      <div className="mt-6 rounded-xl border bg-card p-4">
+        {cart?.coupon?.status === 'APPLICABLE' &&
+        cart.coupon.discountAmount &&
+        cart.coupon.totalAfterDiscount ? (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-sm text-muted-foreground">
+              <span>Subtotal</span>
+              <span>{formatMoney(cart.total.amount, cart.total.currency)}</span>
+            </div>
+            <div className="flex items-center justify-between text-sm text-green-700 dark:text-green-400">
+              <span>Cupón {cart.coupon.code}</span>
+              <span>
+                −
+                {formatMoney(
+                  cart.coupon.discountAmount.amount,
+                  cart.coupon.discountAmount.currency
+                )}
+              </span>
+            </div>
+            <div className="flex items-center justify-between border-t pt-2">
+              <span className="text-lg font-semibold">Total</span>
+              <span className="text-lg font-bold">
+                {formatMoney(
+                  cart.coupon.totalAfterDiscount.amount,
+                  cart.coupon.totalAfterDiscount.currency
+                )}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between">
+            <span className="text-lg font-semibold">Total</span>
+            <span className="text-lg font-bold">
+              {cart ? formatMoney(cart.total.amount, cart.total.currency) : '—'}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="mt-6 flex justify-end gap-3">
