@@ -5,8 +5,10 @@
 #   - logs en vivo en la ventana (y copia en .logs/<servicio>.log)
 #   - Ctrl+C en esa ventana cancela SOLO ese servicio
 #
-# La infraestructura (postgres, redis, mailpit, kafka, kafka-ui) sí va en
-# Docker: si no está levantada, este script la arranca automáticamente.
+# La infraestructura (postgres, redis, mailpit, kafka, kafka-ui) y el backend
+# de observabilidad (lgtm: Grafana+Loki+Tempo+Prometheus, plan
+# docs/plans/2026-07-12-observabilidad-lgtm.md) sí van en Docker: si no está
+# levantada, este script la arranca automáticamente.
 #
 # Servicios:
 #   gateway          :8080  (Java 25, punto único de entrada /api/**)
@@ -52,6 +54,21 @@ for _ in $(seq 1 30); do
 done
 echo ""
 ok "Infraestructura lista (postgres :5432, redis :6379, mailpit :1025/:8025, kafka :9092, kafka-ui :8090)"
+
+# Grafana tarda ~15-25s en su primer arranque. No es bloqueante: los micros
+# arrancan igual y los exporters OTLP reintentan solos hasta que esté.
+printf "  Esperando a Grafana (lgtm)"
+GRAFANA_UP=0
+for _ in $(seq 1 30); do
+  curl -sf http://localhost:3000/api/health > /dev/null 2>&1 && { GRAFANA_UP=1; break; }
+  printf "."; sleep 1
+done
+echo ""
+if [ "$GRAFANA_UP" -eq 1 ]; then
+  ok "Observabilidad lista (Grafana :3000, OTLP :4317/:4318)"
+else
+  fail "Grafana no responde aún en :3000 — los micros arrancan igual; la telemetría se reengancha sola"
+fi
 
 # ─── 2. Builds (rápido fallar aquí, con el error a la vista) ─────────────────
 build() {
@@ -242,4 +259,14 @@ else
   fail "Algún servicio falló (detalle arriba). Los demás siguen corriendo en sus ventanas."
 fi
 echo "  Logs persistentes en .logs/  ·  Mailpit UI: http://localhost:8025  ·  pgAdmin: http://localhost:5050  ·  Kafka UI: http://localhost:8090"
+
+# ─── 6. Observabilidad (piloto: de momento solo product-ms emite telemetría) ─
+info ""
+info "Observabilidad — Grafana (usuario anónimo, sin login):"
+echo "      Home:     http://localhost:3000"
+echo "      Métricas: http://localhost:3000/a/grafana-metricsdrilldown-app   (Prometheus)"
+echo "      Trazas:   http://localhost:3000/a/grafana-exploretraces-app      (Tempo)"
+echo "      Logs:     http://localhost:3000/a/grafana-lokiexplore-app        (Loki)"
+echo "      Explore:  http://localhost:3000/explore   (consultas libres a los 3 datasources)"
+echo "      En una traza de Tempo, el botón 'Logs for this span' salta a Loki por traceId."
 exit "$RESULT"

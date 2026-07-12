@@ -33,3 +33,6 @@ management:
     health:
       probes:
         enabled: true
+  # Telemetría OTLP: hereda el OFF de la capa común. Si este micro corre dentro del
+  # compose y se quiere telemetría, encender las tres señales como en -local y apuntar
+  # los endpoints a http://lgtm:4318/v1/{metrics|traces|logs} (red interna del compose).

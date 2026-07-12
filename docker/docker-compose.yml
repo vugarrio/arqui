@@ -240,22 +240,21 @@ services:
       - arqui-network
 
   # ── OBSERVABILIDAD ────────────────────────────────────────────
-  # Descomentar cuando se configure Micrometer + OpenTelemetry.
-  #
-  # prometheus:
-  #   image: prom/prometheus:latest
-  #   ports:
-  #     - "9090:9090"   # http://localhost:9090
-  #
-  # grafana:
-  #   image: grafana/grafana:latest
-  #   ports:
-  #     - "3000:3000"   # http://localhost:3000  admin/admin
-  #
-  # zipkin:
-  #   image: openzipkin/zipkin:latest
-  #   ports:
-  #     - "9411:9411"   # http://localhost:9411
+  # Backend LGTM todo-en-uno para desarrollo local (plan
+  # docs/plans/2026-07-12-observabilidad-lgtm.md): Grafana + Loki +
+  # Tempo + Prometheus + OTel Collector precableados. Los micros
+  # empujan las 3 señales por OTLP a :4318 (HTTP) / :4317 (gRPC).
+  # Sin volumen a propósito: retención efímera aceptada en local.
+  # RAM: cuenta ~1-1.5 GB extra en el límite de Docker Desktop.
+  lgtm:
+    image: grafana/otel-lgtm:0.28.0
+    container_name: arqui_lgtm
+    ports:
+      - "3000:3000"     # Grafana  http://localhost:3000 (anónimo admin)
+      - "4317:4317"     # OTLP gRPC
+      - "4318:4318"     # OTLP HTTP (default de Spring Boot)
+    networks:
+      - arqui-network
 
 volumes:
   postgres_data:
