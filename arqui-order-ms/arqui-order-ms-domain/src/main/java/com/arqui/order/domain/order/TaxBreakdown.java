@@ -13,6 +13,9 @@ import java.util.List;
  * Desglose de IVA calculado hacia atrás desde el PVP (I-3, A-2):
  * base = importe / (1 + %/100), cuota = importe − base, agrupado por tipo.
  * Se calcula al crear el pedido y es inmutable después (deriva de líneas snapshot).
+ * Desde fase 4 el importe de entrada es el NETO de descuento de cada línea (I-23):
+ * el descuento comercial minora la base imponible. Sin cupón, neto = bruto y el
+ * resultado es idéntico al de fase 2.
  */
 public record TaxBreakdown(List<TaxLine> lines) {
 
@@ -31,7 +34,7 @@ public record TaxBreakdown(List<TaxLine> lines) {
     static TaxBreakdown fromLines(List<OrderLine> orderLines) {
         var totalsByRate = new LinkedHashMap<BigDecimal, Money>();
         for (var line : orderLines) {
-            totalsByRate.merge(line.taxRatePct().stripTrailingZeros(), line.lineTotal(), Money::plus);
+            totalsByRate.merge(line.taxRatePct().stripTrailingZeros(), line.netTotal(), Money::plus);
         }
         var taxLines = new ArrayList<TaxLine>();
         totalsByRate.forEach((ratePct, gross) -> {

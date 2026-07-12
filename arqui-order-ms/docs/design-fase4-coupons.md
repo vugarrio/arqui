@@ -81,11 +81,13 @@ aritmética del pedido, no de la promoción.
   `DiscountType` ni nada de promotion (ArchUnit lo impediría). Lo construye el caso de uso
   de checkout desde el resultado del port.
 - `Order.checkout(...)` gana una sobrecarga con `AppliedDiscount` opcional. Con descuento:
-  1. **Prorrateo** (I-23, analysis §2d): `discount_i = round(amount × lineTotal_i / gross, 2)`
-     para todas las líneas menos la de mayor importe, que absorbe el resto
-     (`amount − Σ demás`). Garantía estructural: `Σ line_discount = amount` **siempre** —
-     no es una propiedad que testear con suerte, es cómo está construido (el resto va por
-     diferencia). Tests igualmente (§7).
+  1. **Prorrateo** (I-23, analysis §2d): `discount_i = floor(amount × lineTotal_i / gross, 2)`
+     (redondeo HACIA ABAJO) para todas las líneas menos la de mayor importe, que absorbe
+     el resto (`amount − Σ demás`). DOWN y no HALF_UP: con N líneas iguales redondeando
+     hacia arriba el resto podría quedar negativo; con DOWN el resto es ≥ 0 siempre.
+     Garantía estructural: `Σ line_discount = amount` **siempre** — no es una propiedad
+     que testear con suerte, es cómo está construido (el resto va por diferencia).
+     Tests igualmente (§7).
   2. `OrderLine` gana `lineDiscount` (Money, CERO si no hay cupón) y `netTotal() = lineTotal − lineDiscount`.
   3. `TaxBreakdown.fromLines` agrupa por tipo sobre **`netTotal()`** — el cálculo hacia
      atrás (base = neto / (1 + %)) no cambia de mecánica, solo de entrada. Sin cupón,

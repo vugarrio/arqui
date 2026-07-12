@@ -8,6 +8,7 @@ import com.arqui.order.domain.order.event.OrderPaid;
 import com.arqui.order.domain.shared.Money;
 import com.arqui.order.domain.shared.OrderId;
 
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -32,6 +33,8 @@ public class Order {
     private final ShippingAddress shippingAddress; // null si 100 % digital (I-9)
     private final String idempotencyKey;           // I-14
     private final Instant createdAt;
+    private final AppliedDiscount discount;        // null si sin cupón (I-23)
+    private final Money grossTotal;
     private final Money total;
     private final Money taxTotal;
     private final TaxBreakdown taxBreakdown;
@@ -47,18 +50,28 @@ public class Order {
     private final List<OrderEvent> domainEvents = new ArrayList<>();
 
     private Order(OrderId id, UUID userId, List<OrderLine> lines, ShippingAddress shippingAddress,
-                  String idempotencyKey, Instant createdAt, OrderStatus status, long version) {
+                  String idempotencyKey, Instant createdAt, AppliedDiscount discount,
+                  OrderStatus status, long version) {
         this.id = id;
         this.userId = userId;
         this.lines = List.copyOf(lines);
         this.shippingAddress = shippingAddress;
         this.idempotencyKey = idempotencyKey;
         this.createdAt = createdAt;
+        this.discount = discount;
         this.status = status;
         this.version = version;
-        // I-3: derivado de las líneas, nunca almacenado a mano
+        // I-3 + I-23: derivados de las líneas, nunca almacenados a mano. total = Σ netos.
         var currency = lines.getFirst().unitPrice().currency();
-        this.total = lines.stream().map(OrderLine::lineTotal).reduce(Money.zero(currency), Money::plus);
+        this.grossTotal = lines.stream().map(OrderLine::lineTotal).reduce(Money.zero(currency), Money::plus);
+        this.total = lines.stream().map(OrderLine::netTotal).reduce(Money.zero(currency), Money::plus);
+        var allocated = lines.stream().map(OrderLine::lineDiscount).reduce(Money.zero(currency), Money::plus);
+        var expected = discount == null ? Money.zero(currency) : discount.amount();
+        if (allocated.amount().compareTo(expected.amount()) != 0) {
+            throw new InvalidOrderDataException(
+                    "El prorrateo no cuadra (I-23): líneas suman " + allocated.amount()
+                            + " y el descuento es " + expected.amount());
+        }
         this.taxBreakdown = TaxBreakdown.fromLines(lines);
         this.taxTotal = taxBreakdown.totalTax(currency);
     }
@@ -73,6 +86,21 @@ public class Order {
     public static Order checkout(OrderId id, UUID userId, List<OrderLine> lines,
                                  ShippingAddress shippingAddress, String idempotencyKey,
                                  Instant now, Duration paymentWindow) {
+        return checkout(id, userId, lines, shippingAddress, idempotencyKey, now, paymentWindow, null);
+    }
+
+    /**
+     * Checkout con cupón (UC-18, fase 4): prorratea el descuento entre las líneas
+     * proporcionalmente a su importe (I-23) — las no-mayores redondean HACIA ABAJO y la
+     * de mayor importe absorbe el resto por diferencia, de modo que Σ lineDiscount =
+     * discount.amount() por construcción y el resto nunca es negativo. Empate en la
+     * mayor: la primera en orden de líneas (determinista).
+     * El cupón calculó CUÁNTO se descuenta; el reparto es aritmética del pedido — el
+     * módulo promotion no conoce líneas (I-25).
+     */
+    public static Order checkout(OrderId id, UUID userId, List<OrderLine> lines,
+                                 ShippingAddress shippingAddress, String idempotencyKey,
+                                 Instant now, Duration paymentWindow, AppliedDiscount discount) {
         if (userId == null) {
             throw new InvalidOrderDataException("El pedido requiere userId");
         }
@@ -92,8 +120,42 @@ public class Order {
         if (!hasPhysical && shippingAddress != null) {
             throw new InvalidOrderDataException("Un pedido 100 % digital no lleva dirección de envío (I-9)");
         }
-        return new Order(id, userId, lines, shippingAddress, idempotencyKey, now,
+        var linesWithDiscount = discount == null ? lines : allocateDiscount(lines, discount);
+        return new Order(id, userId, linesWithDiscount, shippingAddress, idempotencyKey, now, discount,
                 new OrderStatus.PendingPayment(now.plus(paymentWindow)), 0L);
+    }
+
+    /** Prorrateo I-23 (ver javadoc del checkout con cupón). */
+    private static List<OrderLine> allocateDiscount(List<OrderLine> lines, AppliedDiscount discount) {
+        var currency = discount.amount().currency();
+        var gross = lines.stream().map(OrderLine::lineTotal).reduce(Money.zero(currency), Money::plus);
+        if (discount.amount().amount().compareTo(gross.amount()) >= 0) {
+            throw new InvalidOrderDataException(
+                    "El descuento no puede alcanzar el total del pedido (I-21): "
+                            + discount.amount().amount() + " sobre " + gross.amount());
+        }
+        int largest = 0;
+        for (int i = 1; i < lines.size(); i++) {
+            if (lines.get(i).lineTotal().amount().compareTo(lines.get(largest).lineTotal().amount()) > 0) {
+                largest = i;
+            }
+        }
+        var result = new OrderLine[lines.size()];
+        var remainder = discount.amount();
+        for (int i = 0; i < lines.size(); i++) {
+            if (i == largest) {
+                continue; // la mayor absorbe el resto al final, por diferencia
+            }
+            var line = lines.get(i);
+            var share = discount.amount().amount()
+                    .multiply(line.lineTotal().amount())
+                    .divide(gross.amount(), 2, RoundingMode.DOWN);
+            var lineDiscount = Money.of(share, currency);
+            remainder = remainder.minus(lineDiscount);
+            result[i] = line.withDiscount(lineDiscount);
+        }
+        result[largest] = lines.get(largest).withDiscount(remainder);
+        return List.of(result);
     }
 
     /**
@@ -102,8 +164,10 @@ public class Order {
      */
     public static Order reconstitute(OrderId id, UUID userId, List<OrderLine> lines,
                                      ShippingAddress shippingAddress, String idempotencyKey,
-                                     Instant createdAt, OrderStatus status, long version) {
-        return new Order(id, userId, lines, shippingAddress, idempotencyKey, createdAt, status, version);
+                                     Instant createdAt, AppliedDiscount discount,
+                                     OrderStatus status, long version) {
+        return new Order(id, userId, lines, shippingAddress, idempotencyKey, createdAt, discount,
+                status, version);
     }
 
     /**
@@ -189,7 +253,11 @@ public class Order {
                 .map(l -> new OrderPaid.Line(l.productId(), l.sku(), l.name(), l.type(),
                         l.quantity(), l.unitPrice(), l.digitalAssetRef()))
                 .toList();
-        return new OrderPaid(id, userId, paidAt, total, taxTotal, taxBreakdown, eventLines);
+        var eventDiscount = discount == null ? null
+                : new OrderPaid.Discount(discount.code(), discount.type(), discount.value(),
+                        discount.amount());
+        return new OrderPaid(id, userId, paidAt, total, taxTotal, taxBreakdown, eventDiscount,
+                eventLines);
     }
 
     private OrderExpired buildOrderExpired(Instant expiredAt) {
@@ -223,6 +291,17 @@ public class Order {
         return createdAt;
     }
 
+    /** Descuento aplicado (snapshot I-23); null si el pedido no llevó cupón. */
+    public AppliedDiscount discount() {
+        return discount;
+    }
+
+    /** Total bruto (Σ líneas a PVP, antes del descuento). Sin cupón, igual a total(). */
+    public Money grossTotal() {
+        return grossTotal;
+    }
+
+    /** Total a cobrar: neto de descuento (I-23). */
     public Money total() {
         return total;
     }

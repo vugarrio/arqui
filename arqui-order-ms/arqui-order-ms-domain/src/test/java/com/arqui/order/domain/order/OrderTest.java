@@ -375,7 +375,7 @@ class OrderTest {
                     List.of(new OrderLine(UUID.randomUUID(), "SKU", "Producto",
                             com.arqui.order.domain.shared.ProductType.PHYSICAL, 1,
                             OrderFixture.eur("10.00"), "IVA", new BigDecimal("21"), null)),
-                    address(), "idem", NOW, new OrderStatus.Delivered(NOW.plusSeconds(200)), 7L);
+                    address(), "idem", NOW, null, new OrderStatus.Delivered(NOW.plusSeconds(200)), 7L);
 
             assertThat(order.status()).isInstanceOf(OrderStatus.Delivered.class);
             assertThat(order.isChargeable()).isFalse();
