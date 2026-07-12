@@ -14,16 +14,20 @@ import java.util.UUID;
 /**
  * Parser explicito del envelope versionado de arqui.order.events → ProcessOrderPaidCommand
  * (Jackson 3, tools.jackson). A mano y no por binding: el contrato es el Published Language
- * de order-ms (arqui-order-ms/contracts/order-paid.v1.schema.json), no unos records.
+ * de order-ms (arqui-order-ms/contracts/order-paid.v1|v2.schema.json), no unos records.
  *
- * El topic tambien lleva OrderExpired: NO nos incumbe en fase 3 → Optional.empty()
- * (se ackea sin procesar, sin DLQ — no es un error). schemaVersion desconocida o payload
- * malformado → excepcion → DLQ (patron order-ms §4.5).
+ * Consumer BILINGUE (fase 4, D-F4-1): acepta v1 (historico, el topic arranca en earliest)
+ * y v2 (= v1 + bloque OPCIONAL discount, que aqui se traduce a command.discount para que
+ * el email explique el total). total y taxBreakdown de v2 ya llegan netos: nada que calcular.
+ *
+ * El topic tambien lleva OrderExpired: NO nos incumbe → Optional.empty() (se ackea sin
+ * procesar, sin DLQ — no es un error). schemaVersion desconocida o payload malformado →
+ * excepcion → DLQ (patron order-ms §4.5).
  */
 public final class OrderPaidEnvelope {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
-    private static final int SUPPORTED_VERSION = 1;
+    private static final java.util.Set<Integer> SUPPORTED_VERSIONS = java.util.Set.of(1, 2);
 
     private OrderPaidEnvelope() {
     }
@@ -43,7 +47,7 @@ public final class OrderPaidEnvelope {
             return Optional.empty();
         }
         int schemaVersion = root.path("schemaVersion").asInt(-1);
-        if (schemaVersion != SUPPORTED_VERSION) {
+        if (!SUPPORTED_VERSIONS.contains(schemaVersion)) {
             throw new UnsupportedEventException(
                     "schemaVersion no soportada para OrderPaid: " + schemaVersion);
         }
@@ -70,6 +74,15 @@ public final class OrderPaidEnvelope {
                     amount(tax.path("tax"))));
         }
 
+        // Bloque opcional de v2; ausente en v1 y en pedidos sin cupon → null.
+        ProcessOrderPaidCommand.Discount discount = null;
+        if (payload.hasNonNull("discount")) {
+            JsonNode discountNode = payload.get("discount");
+            discount = new ProcessOrderPaidCommand.Discount(
+                    text(discountNode, "code"),
+                    amount(discountNode.path("amount")));
+        }
+
         return Optional.of(new ProcessOrderPaidCommand(
                 eventId,
                 UUID.fromString(text(payload, "orderId")),
@@ -78,6 +91,7 @@ public final class OrderPaidEnvelope {
                 amount(payload.path("total")),
                 amount(payload.path("taxTotal")),
                 taxBreakdown,
+                discount,
                 lines));
     }
 

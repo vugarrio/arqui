@@ -7,8 +7,12 @@ import java.util.UUID;
 
 /**
  * Comando del caso de uso ProcessOrderPaid (fase 3): los datos de negocio del evento
- * OrderPaid v1 tal cual llegan del bus (event-carried state transfer: todo lo que el
+ * OrderPaid v1/v2 tal cual llegan del bus (event-carried state transfer: todo lo que el
  * email necesita viene aqui; NO se consulta a order-ms).
+ *
+ * discount (fase 4, OrderPaid v2): null si el pedido no llevo cupon (o el evento es v1).
+ * total y taxBreakdown ya viajan NETOS de descuento; el bloque solo sirve para EXPLICAR
+ * el total en el email ("Subtotal, cupon X −N, Total").
  *
  * Lo construye el adapter de messaging a partir del envelope Kafka. El eventId es la
  * clave de idempotencia (exactamente-un-email por pedido, modulo la ventana SMTP
@@ -22,7 +26,15 @@ public record ProcessOrderPaidCommand(
         Amount total,
         Amount taxTotal,
         List<TaxLine> taxBreakdown,
+        Discount discount,
         List<Line> lines) {
+
+    /** Compatibilidad: evento v1 o pedido sin cupon (discount = null). */
+    public ProcessOrderPaidCommand(UUID eventId, UUID orderId, UUID userId, Instant paidAt,
+                                   Amount total, Amount taxTotal, List<TaxLine> taxBreakdown,
+                                   List<Line> lines) {
+        this(eventId, orderId, userId, paidAt, total, taxTotal, taxBreakdown, null, lines);
+    }
 
     public ProcessOrderPaidCommand {
         if (eventId == null) throw new IllegalArgumentException("eventId es obligatorio");
@@ -49,6 +61,15 @@ public record ProcessOrderPaidCommand(
         public TaxLine {
             if (ratePct == null || base == null || tax == null) {
                 throw new IllegalArgumentException("Linea de IVA incompleta");
+            }
+        }
+    }
+
+    /** Cupon aplicado (OrderPaid v2): codigo e importe descontado — lo que el email explica. */
+    public record Discount(String code, Amount amount) {
+        public Discount {
+            if (code == null || code.isBlank() || amount == null) {
+                throw new IllegalArgumentException("Descuento incompleto");
             }
         }
     }

@@ -47,6 +47,17 @@ public final class OrderPaidEmailComposer {
                     .append("% — cuota ").append(money(tax.tax())).append('\n');
         }
         body.append("  IVA total: ").append(money(order.taxTotal())).append('\n');
+
+        if (order.discount() != null) {
+            // Fase 4 (OrderPaid v2): el total ya viene NETO; el subtotal se reconstruye
+            // sumando el descuento — el email explica el precio, no lo recalcula.
+            var subtotal = new ProcessOrderPaidCommand.Amount(
+                    order.total().amount().add(order.discount().amount().amount()),
+                    order.total().currency());
+            body.append("\nSubtotal: ").append(money(subtotal)).append('\n');
+            body.append("Cupón ").append(order.discount().code()).append(": -")
+                    .append(money(order.discount().amount())).append('\n');
+        }
         body.append("\nTOTAL (IVA incluido): ").append(money(order.total())).append('\n');
 
         var digitals = order.lines().stream().filter(ProcessOrderPaidCommand.Line::isDigital).toList();
