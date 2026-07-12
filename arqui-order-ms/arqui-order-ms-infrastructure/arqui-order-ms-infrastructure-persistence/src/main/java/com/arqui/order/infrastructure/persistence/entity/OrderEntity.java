@@ -26,6 +26,11 @@ public record OrderEntity(
         @Column("total_amount") BigDecimal totalAmount,
         String currency,
         @Column("tax_total_amount") BigDecimal taxTotalAmount,
+        // Snapshot del cupón (I-23, fase 4); todo null si el pedido no llevó cupón
+        @Column("discount_code") String discountCode,
+        @Column("discount_type") String discountType,
+        @Column("discount_value") BigDecimal discountValue,
+        @Column("discount_amount") BigDecimal discountAmount,
         @Column("idempotency_key") String idempotencyKey,
         @Column("expires_at") Instant expiresAt,
         @Column("created_at") Instant createdAt,

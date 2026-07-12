@@ -10,7 +10,7 @@ public abstract sealed class OrderException extends RuntimeException
         ProductNotPurchasableException, InsufficientStockException, StockItemNotFoundException,
         InvalidStockOperationException, PaymentIntentNotFoundException, InvalidPaymentStateException,
         PaymentAlreadyInFlightException, InvalidCouponDataException, CouponNotFoundException,
-        CouponRejectedException {
+        CouponRejectedException, CouponCodeTakenException {
 
     protected OrderException(String message) {
         super(message);

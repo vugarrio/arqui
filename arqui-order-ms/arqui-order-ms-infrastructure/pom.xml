@@ -20,6 +20,7 @@
         <module>arqui-order-ms-infrastructure-persistence</module>
         <module>arqui-order-ms-infrastructure-cart</module>
         <module>arqui-order-ms-infrastructure-payment</module>
+        <module>arqui-order-ms-infrastructure-promotion</module>
         <module>arqui-order-ms-infrastructure-messaging</module>
         <module>arqui-order-ms-infrastructure-rest</module>
         <module>arqui-order-ms-infrastructure-scheduling</module>

@@ -1,5 +1,6 @@
 package com.arqui.order.infrastructure.persistence.mapper;
 
+import com.arqui.order.domain.order.AppliedDiscount;
 import com.arqui.order.domain.order.Order;
 import com.arqui.order.domain.order.OrderLine;
 import com.arqui.order.domain.order.OrderStatus;
@@ -35,6 +36,10 @@ public final class OrderPersistenceMapper {
                 order.total().amount(),
                 order.total().currency(),
                 order.taxTotal().amount(),
+                order.discount() == null ? null : order.discount().code(),
+                order.discount() == null ? null : order.discount().type(),
+                order.discount() == null ? null : order.discount().value(),
+                order.discount() == null ? null : order.discount().amount().amount(),
                 order.idempotencyKey(),
                 statusInstant(status, OrderStatus.PendingPayment.class),
                 order.createdAt(),
@@ -63,6 +68,9 @@ public final class OrderPersistenceMapper {
         ShippingAddress address = entity.shipRecipient() == null ? null : new ShippingAddress(
                 entity.shipRecipient(), entity.shipStreet(), entity.shipLine2(), entity.shipPostalCode(),
                 entity.shipCity(), entity.shipProvince(), entity.shipCountry(), entity.shipPhone());
+        var discount = entity.discountCode() == null ? null : new AppliedDiscount(
+                entity.discountCode(), entity.discountType(), entity.discountValue(),
+                Money.of(entity.discountAmount(), entity.currency()));
         return Order.reconstitute(
                 OrderId.of(entity.id()),
                 entity.userId(),
@@ -70,6 +78,7 @@ public final class OrderPersistenceMapper {
                 address,
                 entity.idempotencyKey(),
                 entity.createdAt(),
+                discount,
                 status,
                 entity.version());
     }
@@ -115,10 +124,15 @@ public final class OrderPersistenceMapper {
                 line.taxRateId(),
                 line.taxRatePct(),
                 line.lineTotal().amount(),
+                line.lineDiscount().amount(),
                 line.digitalAssetRef());
     }
 
     private static OrderLine toDomain(OrderLineEntity e) {
+        // line_discount_amount NULL = fila pre-cupones (sin backfill): descuento CERO
+        var lineDiscount = e.lineDiscountAmount() == null
+                ? Money.zero(e.unitPriceCurrency())
+                : Money.of(e.lineDiscountAmount(), e.unitPriceCurrency());
         return new OrderLine(
                 e.productId(),
                 e.sku(),
@@ -128,6 +142,7 @@ public final class OrderPersistenceMapper {
                 Money.of(e.unitPriceAmount(), e.unitPriceCurrency()),
                 e.taxRateId(),
                 e.taxRatePct(),
-                e.digitalAssetRef());
+                e.digitalAssetRef(),
+                lineDiscount);
     }
 }

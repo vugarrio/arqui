@@ -23,5 +23,6 @@ public record OrderLineEntity(
         @Column("tax_rate_id") String taxRateId,
         @Column("tax_rate_pct") BigDecimal taxRatePct,
         @Column("line_total_amount") BigDecimal lineTotalAmount,
+        @Column("line_discount_amount") BigDecimal lineDiscountAmount,
         @Column("digital_asset_ref") String digitalAssetRef) {
 }

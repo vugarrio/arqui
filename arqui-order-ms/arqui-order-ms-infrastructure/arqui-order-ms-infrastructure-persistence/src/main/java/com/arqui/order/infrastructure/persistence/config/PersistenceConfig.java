@@ -10,7 +10,8 @@ import org.springframework.data.jdbc.repository.config.EnableJdbcRepositories;
 @Configuration
 @EnableJdbcRepositories(basePackages = {
         "com.arqui.order.infrastructure.persistence.repository",
-        "com.arqui.order.infrastructure.payment.persistence"  // repo del módulo payment (frontera I-18)
+        "com.arqui.order.infrastructure.payment.persistence",  // repo del módulo payment (frontera I-18)
+        "com.arqui.order.infrastructure.promotion.repository"  // repo del módulo promotion (frontera I-25)
 })
 public class PersistenceConfig {
 }

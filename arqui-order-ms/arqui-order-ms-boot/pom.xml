@@ -35,6 +35,10 @@
         </dependency>
         <dependency>
             <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-infrastructure-promotion</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
             <artifactId>arqui-order-ms-infrastructure-messaging</artifactId>
         </dependency>
         <dependency>

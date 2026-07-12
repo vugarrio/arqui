@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Fase 4, cupones: módulo promotion (analysis-fase4-coupons.md §6, design §5).
+         Tablas promo_* — SOLO las toca el módulo promotion (I-25, espejo de pay_*).
+         order_id en promo_redemption es referencia lógica SIN FK a orders: la frontera
+         del módulo se trata como si fuera otro servicio (misma regla que pay_payment_intent). -->
+
+    <changeSet id="0013-promo-coupon" author="dev-backend-boot4">
+        <comment>Catálogo de cupones (Coupon): casi inmutable, la única mutación legal es active=false</comment>
+        <sql dbms="postgresql">
+            CREATE TABLE promo_coupon (
+                id                UUID PRIMARY KEY,
+                code              VARCHAR(30)   NOT NULL,   -- natural key de negocio, normalizado a MAYÚSCULAS
+                discount_type     VARCHAR(20)   NOT NULL,   -- PERCENT|FIXED_AMOUNT
+                discount_value    NUMERIC(12,2) NOT NULL,   -- pct 1-90 | importe EUR (I-21)
+                min_order_amount  NUMERIC(12,2),            -- NULL salvo FIXED (obligatorio y > valor, I-21)
+                valid_from        TIMESTAMPTZ   NOT NULL,
+                valid_until       TIMESTAMPTZ   NOT NULL,
+                max_redemptions   INT,                      -- NULL = ilimitado
+                active            BOOLEAN       NOT NULL,
+                created_at        TIMESTAMPTZ   NOT NULL,
+                created_by        UUID          NOT NULL,   -- referencia lógica al gestor (user-ms)
+                version           BIGINT        NOT NULL,   -- @Version
+                CONSTRAINT uq_promo_coupon_code UNIQUE (code)
+            );
+        </sql>
+        <rollback><sql dbms="postgresql">DROP TABLE IF EXISTS promo_coupon;</sql></rollback>
+    </changeSet>
+
+    <changeSet id="0014-promo-redemption" author="dev-backend-boot4">
+        <comment>Canjes (CouponRedemption): PENDING → CONFIRMED xor RELEASED, espejo de stock_reservation</comment>
+        <sql dbms="postgresql">
+            CREATE TABLE promo_redemption (
+                id               UUID PRIMARY KEY,
+                coupon_id        UUID          NOT NULL REFERENCES promo_coupon(id),
+                order_id         UUID          NOT NULL,   -- referencia lógica SIN FK a orders (frontera I-25)
+                user_id          UUID          NOT NULL,   -- referencia lógica a user-ms
+                discount_amount  NUMERIC(12,2) NOT NULL,
+                currency         CHAR(3)       NOT NULL,
+                status           VARCHAR(12)   NOT NULL,   -- PENDING|CONFIRMED|RELEASED
+                created_at       TIMESTAMPTZ   NOT NULL,
+                resolved_at      TIMESTAMPTZ,
+                version          BIGINT        NOT NULL,
+                CONSTRAINT uq_promo_redemption_order UNIQUE (order_id)  -- I-24: máx un cupón por pedido
+            );
+
+            -- I-20 en Postgres, no en la disciplina: un canje ACTIVO por (cupón, cliente).
+            -- Índice único PARCIAL: los RELEASED no cuentan (el cliente recupera su cupón, F4-A5).
+            CREATE UNIQUE INDEX uq_promo_redemption_active_user
+                ON promo_redemption(coupon_id, user_id) WHERE status &lt;&gt; 'RELEASED';
+
+            -- El COUNT de usos activos bajo el lock del cupón (D-F4-2)
+            CREATE INDEX idx_promo_redemption_coupon_status ON promo_redemption(coupon_id, status);
+            -- Resolución del canje al transicionar el pedido (UC-19)
+            CREATE INDEX idx_promo_redemption_order ON promo_redemption(order_id);
+        </sql>
+        <rollback><sql dbms="postgresql">DROP TABLE IF EXISTS promo_redemption;</sql></rollback>
+    </changeSet>
+
+    <changeSet id="0015-orders-discount-snapshot" author="dev-backend-boot4">
+        <comment>Snapshot del descuento en el pedido (I-23) y prorrateo por línea. NULL = pedidos pre-cupones (sin backfill). total_amount pasa a ser NETO cuando hay cupón.</comment>
+        <sql dbms="postgresql">
+            ALTER TABLE orders
+                ADD COLUMN discount_code    VARCHAR(30),
+                ADD COLUMN discount_type    VARCHAR(20),
+                ADD COLUMN discount_value   NUMERIC(12,2),
+                ADD COLUMN discount_amount  NUMERIC(12,2);
+
+            ALTER TABLE order_line
+                ADD COLUMN line_discount_amount NUMERIC(12,2);
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">
+                ALTER TABLE orders
+                    DROP COLUMN IF EXISTS discount_code,
+                    DROP COLUMN IF EXISTS discount_type,
+                    DROP COLUMN IF EXISTS discount_value,
+                    DROP COLUMN IF EXISTS discount_amount;
+                ALTER TABLE order_line DROP COLUMN IF EXISTS line_discount_amount;
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

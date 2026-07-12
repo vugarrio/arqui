@@ -1,6 +1,10 @@
 package com.arqui.order.infrastructure.rest.exception;
 
+import com.arqui.order.domain.exception.CouponCodeTakenException;
+import com.arqui.order.domain.exception.CouponNotFoundException;
+import com.arqui.order.domain.exception.CouponRejectedException;
 import com.arqui.order.domain.exception.InsufficientStockException;
+import com.arqui.order.domain.exception.InvalidCouponDataException;
 import com.arqui.order.domain.exception.InvalidOrderDataException;
 import com.arqui.order.domain.exception.InvalidOrderStateException;
 import com.arqui.order.domain.exception.InvalidPaymentStateException;
@@ -11,6 +15,7 @@ import com.arqui.order.domain.exception.PaymentAlreadyInFlightException;
 import com.arqui.order.domain.exception.PaymentIntentNotFoundException;
 import com.arqui.order.domain.exception.ProductNotPurchasableException;
 import com.arqui.order.domain.exception.StockItemNotFoundException;
+import com.arqui.order.infrastructure.rest.model.CouponRejectedResponse;
 import com.arqui.order.infrastructure.rest.model.ErrorResponse;
 import com.arqui.order.infrastructure.rest.model.InsufficientStockResponse;
 import com.arqui.order.infrastructure.rest.model.UnpurchasableLinesResponse;
@@ -57,6 +62,11 @@ public class RestExceptionHandler {
             case OrderNotFoundException e -> error(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", e.getMessage());
             case StockItemNotFoundException e -> error(HttpStatus.NOT_FOUND, "STOCK_ITEM_NOT_FOUND", e.getMessage());
             case PaymentIntentNotFoundException e -> error(HttpStatus.NOT_FOUND, "PAYMENT_INTENT_NOT_FOUND", e.getMessage());
+            // Cupones (fase 4): el canje rechazado aborta el checkout entero (I-19) → 409 con reason
+            case CouponRejectedException e -> couponRejected(e);
+            case CouponNotFoundException e -> error(HttpStatus.NOT_FOUND, "COUPON_NOT_FOUND", e.getMessage());
+            case CouponCodeTakenException e -> error(HttpStatus.CONFLICT, "COUPON_CODE_TAKEN", e.getMessage());
+            case InvalidCouponDataException e -> error(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_COUPON_DATA", e.getMessage());
         };
     }
 
@@ -126,6 +136,16 @@ public class RestExceptionHandler {
                 .message(exception.getMessage())
                 .timestamp(now());
         body.setLines(lines);
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    private static ResponseEntity<Object> couponRejected(CouponRejectedException exception) {
+        var body = new CouponRejectedResponse()
+                .status(HttpStatus.CONFLICT.value())
+                .code("COUPON_REJECTED")
+                .message(exception.getMessage())
+                .timestamp(now());
+        body.setReason(CouponRejectedResponse.ReasonEnum.fromValue(exception.reasonCode()));
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
     }
 
