@@ -160,11 +160,12 @@ paths:
               schema: { $ref: '#/components/schemas/CartResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '422':
+        '409':
           description: |
             El cupón no puede aplicarse. `code = COUPON_REJECTED` y `reason` distingue el
             motivo de negocio: `NOT_FOUND`, `INACTIVE`, `NOT_YET_VALID`, `EXPIRED`,
-            `EXHAUSTED`, `ALREADY_USED`, `MINIMUM_NOT_REACHED`.
+            `EXHAUSTED`, `ALREADY_USED`, `MINIMUM_NOT_REACHED`. Mismo status que el rechazo
+            en checkout: un solo mapeo para un solo error.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CouponRejectedResponse' }

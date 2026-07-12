@@ -136,4 +136,27 @@ class ArchitectureTest {
                 .because("el pago solo conoce OrderId (shared) y sus propias piezas: ni líneas, ni stock, ni carrito")
                 .check(orderClasses);
     }
+
+    // ------------------------------------------- frontera del módulo promotion (I-25, fase 4)
+
+    @Test
+    void onlyPromotionModuleTouchesThePromotionModel() {
+        // I-25 (espejo de I-18): el modelo del cupón solo lo toca el módulo promotion. Fuera
+        // de la frontera viajan solo DTOs planos (CouponQuote, RedeemedCoupon, CouponSummary)
+        // por los ports in — controllers, checkout y desenlaces no conocen Coupon ni QuoteResult.
+        noClasses().that().resideOutsideOfPackages("..promotion..")
+                .should().dependOnClassesThat().resideInAPackage("com.arqui.order.domain.promotion..")
+                .because("I-25: el modelo de promotion (domain.promotion) solo lo toca el propio módulo promotion")
+                .check(orderClasses);
+    }
+
+    @Test
+    void promotionDomainKnowsNeitherOrdersNorStockNorPayment() {
+        noClasses().that().resideInAPackage("com.arqui.order.domain.promotion..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "com.arqui.order.domain.order..", "com.arqui.order.domain.stock..",
+                        "com.arqui.order.domain.cart..", "com.arqui.order.domain.payment..")
+                .because("el cupón solo conoce OrderId/Money (shared) y sus propias piezas: ni pedidos, ni stock, ni pagos")
+                .check(orderClasses);
+    }
 }

@@ -15,12 +15,30 @@ import com.arqui.order.application.order.usecase.ListMyOrdersUseCaseImpl;
 import com.arqui.order.application.payment.usecase.AbandonInFlightPaymentUseCaseImpl;
 import com.arqui.order.application.payment.usecase.HandleBankCallbackUseCaseImpl;
 import com.arqui.order.application.payment.usecase.StartPaymentUseCaseImpl;
+import com.arqui.order.application.cart.usecase.ApplyCartCouponUseCaseImpl;
+import com.arqui.order.application.cart.usecase.RemoveCartCouponUseCaseImpl;
 import com.arqui.order.application.port.in.cart.AddItemToCartUseCase;
+import com.arqui.order.application.port.in.cart.ApplyCartCouponUseCase;
 import com.arqui.order.application.port.in.cart.ChangeCartLineQuantityUseCase;
 import com.arqui.order.application.port.in.cart.ClearCartUseCase;
 import com.arqui.order.application.port.in.cart.GetCartUseCase;
+import com.arqui.order.application.port.in.cart.RemoveCartCouponUseCase;
 import com.arqui.order.application.port.in.cart.RemoveCartLineUseCase;
 import com.arqui.order.application.port.in.checkout.CheckoutUseCase;
+import com.arqui.order.application.port.in.promotion.CreateCouponUseCase;
+import com.arqui.order.application.port.in.promotion.DeactivateCouponUseCase;
+import com.arqui.order.application.port.in.promotion.ListCouponsUseCase;
+import com.arqui.order.application.port.in.promotion.RedeemCouponUseCase;
+import com.arqui.order.application.port.in.promotion.ResolveCouponRedemptionUseCase;
+import com.arqui.order.application.port.in.promotion.ValidateCouponUseCase;
+import com.arqui.order.application.port.out.promotion.CouponRedemptionRepository;
+import com.arqui.order.application.port.out.promotion.CouponRepository;
+import com.arqui.order.application.promotion.usecase.CreateCouponUseCaseImpl;
+import com.arqui.order.application.promotion.usecase.DeactivateCouponUseCaseImpl;
+import com.arqui.order.application.promotion.usecase.ListCouponsUseCaseImpl;
+import com.arqui.order.application.promotion.usecase.RedeemCouponUseCaseImpl;
+import com.arqui.order.application.promotion.usecase.ResolveCouponRedemptionUseCaseImpl;
+import com.arqui.order.application.promotion.usecase.ValidateCouponUseCaseImpl;
 import com.arqui.order.application.port.in.order.ExpireOrderUseCase;
 import com.arqui.order.application.port.in.order.FindOrdersDueForExpirationUseCase;
 import com.arqui.order.application.port.in.order.GetOrderUseCase;
@@ -93,8 +111,9 @@ public class BeanConfiguration {
     // ------------------------------------------------------- carrito (sin tx SQL)
 
     @Bean
-    public CartViewProjector cartViewProjector(ProductReplicaRepository productReplicaRepository) {
-        return new CartViewProjector(productReplicaRepository);
+    public CartViewProjector cartViewProjector(ProductReplicaRepository productReplicaRepository,
+                                               ValidateCouponUseCase validateCouponUseCase) {
+        return new CartViewProjector(productReplicaRepository, validateCouponUseCase);
     }
 
     @Bean
@@ -125,6 +144,21 @@ public class BeanConfiguration {
         return new ClearCartUseCaseImpl(cartRepository);
     }
 
+    @Bean
+    public ApplyCartCouponUseCase applyCartCouponUseCase(CartRepository cartRepository,
+                                                         ProductReplicaRepository productReplicaRepository,
+                                                         ValidateCouponUseCase validateCouponUseCase,
+                                                         CartViewProjector projector) {
+        return new ApplyCartCouponUseCaseImpl(cartRepository, productReplicaRepository,
+                validateCouponUseCase, projector);
+    }
+
+    @Bean
+    public RemoveCartCouponUseCase removeCartCouponUseCase(CartRepository cartRepository,
+                                                           CartViewProjector projector) {
+        return new RemoveCartCouponUseCaseImpl(cartRepository, projector);
+    }
+
     // ------------------------------------------------- checkout (tx central, I-6)
 
     @Bean
@@ -133,10 +167,12 @@ public class BeanConfiguration {
                                            ProductReplicaRepository productReplicaRepository,
                                            StockItemRepository stockItemRepository,
                                            StockMovementRepository stockMovementRepository,
+                                           RedeemCouponUseCase redeemCouponUseCase,
                                            Duration paymentWindow, Clock clock,
                                            PlatformTransactionManager tx) {
         return transactional(new CheckoutUseCaseImpl(orderRepository, cartRepository,
-                productReplicaRepository, stockItemRepository, stockMovementRepository, paymentWindow, clock),
+                productReplicaRepository, stockItemRepository, stockMovementRepository,
+                redeemCouponUseCase, paymentWindow, clock),
                 CheckoutUseCase.class, tx);
     }
 
@@ -163,10 +199,12 @@ public class BeanConfiguration {
                                                                    StockItemRepository stockItemRepository,
                                                                    StockMovementRepository stockMovementRepository,
                                                                    OrderEventPublisher orderEventPublisher,
+                                                                   ResolveCouponRedemptionUseCase resolveCouponRedemption,
                                                                    Clock clock,
                                                                    PlatformTransactionManager tx) {
         return transactional(new HandlePaymentOutcomeUseCaseImpl(orderRepository, stockItemRepository,
-                stockMovementRepository, orderEventPublisher, clock), HandlePaymentOutcomeUseCase.class, tx);
+                stockMovementRepository, orderEventPublisher, resolveCouponRedemption, clock),
+                HandlePaymentOutcomeUseCase.class, tx);
     }
 
     @Bean
@@ -174,10 +212,12 @@ public class BeanConfiguration {
                                                  StockItemRepository stockItemRepository,
                                                  OrderEventPublisher orderEventPublisher,
                                                  AbandonInFlightPaymentUseCase abandonInFlightPayment,
+                                                 ResolveCouponRedemptionUseCase resolveCouponRedemption,
                                                  Clock clock,
                                                  PlatformTransactionManager tx) {
         return transactional(new ExpireOrderUseCaseImpl(orderRepository, stockItemRepository,
-                orderEventPublisher, abandonInFlightPayment, clock), ExpireOrderUseCase.class, tx);
+                orderEventPublisher, abandonInFlightPayment, resolveCouponRedemption, clock),
+                ExpireOrderUseCase.class, tx);
     }
 
     // -------------------------------------------------------- pago (módulo payment)
@@ -207,6 +247,52 @@ public class BeanConfiguration {
                                                                        Clock clock) {
         // Sin proxy propio: se invoca DENTRO de la tx de ExpireOrderUseCase (misma tx física).
         return new AbandonInFlightPaymentUseCaseImpl(paymentIntentRepository, clock);
+    }
+
+    // -------------------------------------------------- cupones (módulo promotion, I-25)
+
+    @Bean
+    public ValidateCouponUseCase validateCouponUseCase(CouponRepository couponRepository,
+                                                       CouponRedemptionRepository couponRedemptionRepository,
+                                                       Clock clock) {
+        // Consulta sin efectos (D-F4-3): lectura simple, sin proxy transaccional propio.
+        return new ValidateCouponUseCaseImpl(couponRepository, couponRedemptionRepository, clock);
+    }
+
+    @Bean
+    public RedeemCouponUseCase redeemCouponUseCase(CouponRepository couponRepository,
+                                                   CouponRedemptionRepository couponRedemptionRepository,
+                                                   Clock clock) {
+        // Sin proxy propio: se invoca DENTRO de la tx del checkout (I-19, como AbandonInFlightPayment).
+        return new RedeemCouponUseCaseImpl(couponRepository, couponRedemptionRepository, clock);
+    }
+
+    @Bean
+    public ResolveCouponRedemptionUseCase resolveCouponRedemptionUseCase(
+            CouponRedemptionRepository couponRedemptionRepository, Clock clock) {
+        // Sin proxy propio: se invoca DENTRO de la tx de HandlePaymentOutcome/ExpireOrder (I-22).
+        return new ResolveCouponRedemptionUseCaseImpl(couponRedemptionRepository, clock);
+    }
+
+    @Bean
+    public CreateCouponUseCase createCouponUseCase(CouponRepository couponRepository, Clock clock,
+                                                   PlatformTransactionManager tx) {
+        return transactional(new CreateCouponUseCaseImpl(couponRepository, clock),
+                CreateCouponUseCase.class, tx);
+    }
+
+    @Bean
+    public DeactivateCouponUseCase deactivateCouponUseCase(CouponRepository couponRepository,
+                                                           CouponRedemptionRepository couponRedemptionRepository,
+                                                           PlatformTransactionManager tx) {
+        return transactional(new DeactivateCouponUseCaseImpl(couponRepository, couponRedemptionRepository),
+                DeactivateCouponUseCase.class, tx);
+    }
+
+    @Bean
+    public ListCouponsUseCase listCouponsUseCase(CouponRepository couponRepository,
+                                                 CouponRedemptionRepository couponRedemptionRepository) {
+        return new ListCouponsUseCaseImpl(couponRepository, couponRedemptionRepository);
     }
 
     // ------------------------------------------------------------- stock + réplica

@@ -39,9 +39,16 @@ class OrderEventProducerContractTest {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     @Test
-    void orderPaidCumpleElSchemaV1() {
+    void orderPaidSinCuponCumpleElSchemaV2() {
+        // D-F4-1: desde fase 4 OrderPaid publica SIEMPRE v2; sin cupón, sin bloque discount.
         var event = eventOf(buildPaidOrder(), OrderPaid.class);
-        assertMatchesSchema(event, "order-paid.v1.schema.json");
+        assertMatchesSchema(event, "order-paid.v2.schema.json");
+    }
+
+    @Test
+    void orderPaidConCuponCumpleElSchemaV2() {
+        var event = eventOf(buildPaidOrderWithCoupon(), OrderPaid.class);
+        assertMatchesSchema(event, "order-paid.v2.schema.json");
     }
 
     @Test
@@ -54,6 +61,15 @@ class OrderEventProducerContractTest {
     void elSchemaRechazaUnTipoAjeno() {
         // Control negativo: un OrderExpired NO valida contra el schema de OrderPaid.
         var event = eventOf(buildExpiredOrder(), OrderExpired.class);
+        var errors = schema("order-paid.v2.schema.json").validate(toMessage(event));
+        assertThat(errors).isNotEmpty();
+    }
+
+    @Test
+    void elMensajeV2YaNoEsV1() {
+        // v1 es historia publicada: lo que se emite hoy declara schemaVersion 2 y NO valida
+        // contra v1 (const 1) — el consumer bilingüe de notification-ms enruta por versión.
+        var event = eventOf(buildPaidOrder(), OrderPaid.class);
         var errors = schema("order-paid.v1.schema.json").validate(toMessage(event));
         assertThat(errors).isNotEmpty();
     }
@@ -99,6 +115,15 @@ class OrderEventProducerContractTest {
     private static Order buildPaidOrder() {
         var order = Order.checkout(OrderId.newId(), UUID.randomUUID(), List.of(physicalLine()),
                 address(), "idem-key-1", Instant.now(), Duration.ofMinutes(15));
+        order.markPaid(Instant.now());
+        return order;
+    }
+
+    private static Order buildPaidOrderWithCoupon() {
+        var discount = new com.arqui.order.domain.order.AppliedDiscount(
+                "VERANO10", "PERCENT", new BigDecimal("10"), Money.of(new BigDecimal("2.42"), "EUR"));
+        var order = Order.checkout(OrderId.newId(), UUID.randomUUID(), List.of(physicalLine()),
+                address(), "idem-key-3", Instant.now(), Duration.ofMinutes(15), discount);
         order.markPaid(Instant.now());
         return order;
     }

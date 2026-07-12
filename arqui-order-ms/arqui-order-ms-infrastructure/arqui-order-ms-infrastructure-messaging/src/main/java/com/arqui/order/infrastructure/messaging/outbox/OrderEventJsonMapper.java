@@ -31,10 +31,14 @@ public final class OrderEventJsonMapper {
     private OrderEventJsonMapper() {
     }
 
-    /** Switch exhaustivo (sealed): un evento nuevo sin mapeo rompe la compilación. */
+    /**
+     * Switch exhaustivo (sealed): un evento nuevo sin mapeo rompe la compilación.
+     * OrderPaid publica SIEMPRE schemaVersion 2 desde fase 4 (D-F4-1): con o sin cupón —
+     * un pedido sin cupón es un v2 sin bloque discount. v1 es historia publicada.
+     */
     public static MappedEvent map(OrderEvent event) {
         return switch (event) {
-            case OrderPaid e -> new MappedEvent("OrderPaid", 1, orderPaidPayload(e));
+            case OrderPaid e -> new MappedEvent("OrderPaid", 2, orderPaidPayload(e));
             case OrderExpired e -> new MappedEvent("OrderExpired", 1, orderExpiredPayload(e));
         };
     }
@@ -62,6 +66,14 @@ public final class OrderEventJsonMapper {
         node.set("total", money(e.total()));
         node.set("taxTotal", money(e.taxTotal()));
         node.set("taxBreakdown", taxBreakdown(e.taxBreakdown()));
+        if (e.discount() != null) {
+            // Bloque opcional v2 (D-F4-1): solo aparece si el pedido llevó cupón (I-23).
+            ObjectNode discount = node.putObject("discount");
+            discount.put("code", e.discount().code());
+            discount.put("type", e.discount().type());
+            discount.put("value", e.discount().value());
+            discount.set("amount", money(e.discount().amount()));
+        }
         ArrayNode lines = node.putArray("lines");
         for (OrderPaid.Line line : e.lines()) {
             ObjectNode l = lines.addObject();

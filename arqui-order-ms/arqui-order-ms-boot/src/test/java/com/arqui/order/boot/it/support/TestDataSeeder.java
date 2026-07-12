@@ -83,4 +83,11 @@ public class TestDataSeeder {
         lines.forEach((productId, qty) -> cart.addLine(productId, qty, Instant.now()));
         cartRepository.save(cart);
     }
+
+    /** Anota un cupón en el carrito existente del usuario (UC-16, por el camino real). */
+    public void annotateCoupon(UUID userId, String couponCode) {
+        var cart = cartRepository.findById(userId.toString()).orElseThrow();
+        cart.applyCoupon(couponCode);
+        cartRepository.save(cart);
+    }
 }

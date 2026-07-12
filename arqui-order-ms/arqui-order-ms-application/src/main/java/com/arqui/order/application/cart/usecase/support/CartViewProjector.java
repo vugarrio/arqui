@@ -1,6 +1,7 @@
 package com.arqui.order.application.cart.usecase.support;
 
 import com.arqui.order.application.cart.result.CartView;
+import com.arqui.order.application.port.in.promotion.ValidateCouponUseCase;
 import com.arqui.order.application.port.out.persistence.ProductReplicaRepository;
 import com.arqui.order.domain.cart.Cart;
 import com.arqui.order.domain.cart.CartLine;
@@ -25,9 +26,12 @@ public class CartViewProjector {
     private static final String CURRENCY = "EUR";
 
     private final ProductReplicaRepository productReplicaRepository;
+    private final ValidateCouponUseCase validateCoupon;
 
-    public CartViewProjector(ProductReplicaRepository productReplicaRepository) {
+    public CartViewProjector(ProductReplicaRepository productReplicaRepository,
+                             ValidateCouponUseCase validateCoupon) {
         this.productReplicaRepository = productReplicaRepository;
+        this.validateCoupon = validateCoupon;
     }
 
     public CartView project(Cart cart) {
@@ -54,6 +58,25 @@ public class CartViewProjector {
             viewLines.add(new CartView.Line(line.productId(), replica.sku(), replica.name(),
                     line.quantity(), replica.price(), lineTotal, replica.mainImageUrl(), purchasable));
         }
-        return new CartView(cart.cartId(), List.copyOf(viewLines), total);
+        return new CartView(cart.cartId(), List.copyOf(viewLines), total, couponBlock(cart, total));
+    }
+
+    /**
+     * Revalida el cupón anotado en CADA proyección (validación perezosa, analysis §2b):
+     * el cliente ve el descuento vigente, no uno congelado al anotar. El userId sale del
+     * cartId (= userId en fase 2, A-1'; cuando llegue el carrito anónimo esto se revisita).
+     */
+    private CartView.Coupon couponBlock(Cart cart, Money grossTotal) {
+        if (cart.couponCode() == null) {
+            return null;
+        }
+        var quote = validateCoupon.execute(cart.couponCode(),
+                java.util.UUID.fromString(cart.cartId()), grossTotal);
+        if (!quote.applicable()) {
+            return new CartView.Coupon(quote.code(), false, quote.reasonCode(), quote.message(),
+                    quote.minimumRequired(), null, null);
+        }
+        return new CartView.Coupon(quote.code(), true, null, null, null,
+                quote.discountAmount(), grossTotal.minus(quote.discountAmount()));
     }
 }

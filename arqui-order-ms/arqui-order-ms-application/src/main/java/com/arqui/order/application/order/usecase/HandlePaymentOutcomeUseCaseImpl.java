@@ -3,6 +3,7 @@ package com.arqui.order.application.order.usecase;
 import com.arqui.order.application.order.command.PaymentOutcomeCommand;
 import com.arqui.order.application.order.result.PaymentOutcomeResult;
 import com.arqui.order.application.port.in.order.HandlePaymentOutcomeUseCase;
+import com.arqui.order.application.port.in.promotion.ResolveCouponRedemptionUseCase;
 import com.arqui.order.application.port.out.messaging.OrderEventPublisher;
 import com.arqui.order.application.port.out.persistence.OrderRepository;
 import com.arqui.order.application.port.out.persistence.StockItemRepository;
@@ -26,17 +27,20 @@ public class HandlePaymentOutcomeUseCaseImpl implements HandlePaymentOutcomeUseC
     private final StockItemRepository stockItemRepository;
     private final StockMovementRepository stockMovementRepository;
     private final OrderEventPublisher orderEventPublisher;
+    private final ResolveCouponRedemptionUseCase resolveCouponRedemption;
     private final Clock clock;
 
     public HandlePaymentOutcomeUseCaseImpl(OrderRepository orderRepository,
                                            StockItemRepository stockItemRepository,
                                            StockMovementRepository stockMovementRepository,
                                            OrderEventPublisher orderEventPublisher,
+                                           ResolveCouponRedemptionUseCase resolveCouponRedemption,
                                            Clock clock) {
         this.orderRepository = orderRepository;
         this.stockItemRepository = stockItemRepository;
         this.stockMovementRepository = stockMovementRepository;
         this.orderEventPublisher = orderEventPublisher;
+        this.resolveCouponRedemption = resolveCouponRedemption;
         this.clock = clock;
     }
 
@@ -61,6 +65,7 @@ public class HandlePaymentOutcomeUseCaseImpl implements HandlePaymentOutcomeUseC
     private PaymentOutcomeResult confirmPaid(Order order, Instant now) {
         order.markPaid(now); // → PAID (+ DELIVERED si 100 % digital); emite OrderPaid
         confirmReservations(order, now);
+        resolveCouponRedemption.confirm(order.id()); // canje PENDING → CONFIRMED (I-22); no-op sin cupón
         orderRepository.save(order);
         orderEventPublisher.publish(order.pullDomainEvents()); // outbox, misma tx (I-10)
         return PaymentOutcomeResult.ORDER_PAID;
@@ -69,6 +74,7 @@ public class HandlePaymentOutcomeUseCaseImpl implements HandlePaymentOutcomeUseC
     private PaymentOutcomeResult failPayment(Order order, Instant now) {
         order.markPaymentFailed(now); // → PAYMENT_FAILED (terminal)
         releaseReservations(order, now);
+        resolveCouponRedemption.release(order.id()); // el cliente recupera su cupón (F4-A5)
         orderRepository.save(order);
         return PaymentOutcomeResult.ORDER_PAYMENT_FAILED;
     }

@@ -4,14 +4,17 @@ import com.arqui.order.application.cart.command.AddItemToCartCommand;
 import com.arqui.order.application.cart.command.ChangeCartLineQuantityCommand;
 import com.arqui.order.application.cart.command.RemoveCartLineCommand;
 import com.arqui.order.application.port.in.cart.AddItemToCartUseCase;
+import com.arqui.order.application.port.in.cart.ApplyCartCouponUseCase;
 import com.arqui.order.application.port.in.cart.ChangeCartLineQuantityUseCase;
 import com.arqui.order.application.port.in.cart.ClearCartUseCase;
 import com.arqui.order.application.port.in.cart.GetCartUseCase;
+import com.arqui.order.application.port.in.cart.RemoveCartCouponUseCase;
 import com.arqui.order.application.port.in.cart.RemoveCartLineUseCase;
 import com.arqui.order.infrastructure.rest.AuthenticatedUser;
 import com.arqui.order.infrastructure.rest.api.CartApi;
 import com.arqui.order.infrastructure.rest.mapper.OrderRestMapper;
 import com.arqui.order.infrastructure.rest.model.AddItemRequest;
+import com.arqui.order.infrastructure.rest.model.ApplyCouponRequest;
 import com.arqui.order.infrastructure.rest.model.CartResponse;
 import com.arqui.order.infrastructure.rest.model.ChangeQuantityRequest;
 import org.springframework.http.ResponseEntity;
@@ -32,17 +35,23 @@ public class CartController implements CartApi {
     private final ChangeCartLineQuantityUseCase changeCartLineQuantityUseCase;
     private final RemoveCartLineUseCase removeCartLineUseCase;
     private final ClearCartUseCase clearCartUseCase;
+    private final ApplyCartCouponUseCase applyCartCouponUseCase;
+    private final RemoveCartCouponUseCase removeCartCouponUseCase;
 
     public CartController(GetCartUseCase getCartUseCase,
                           AddItemToCartUseCase addItemToCartUseCase,
                           ChangeCartLineQuantityUseCase changeCartLineQuantityUseCase,
                           RemoveCartLineUseCase removeCartLineUseCase,
-                          ClearCartUseCase clearCartUseCase) {
+                          ClearCartUseCase clearCartUseCase,
+                          ApplyCartCouponUseCase applyCartCouponUseCase,
+                          RemoveCartCouponUseCase removeCartCouponUseCase) {
         this.getCartUseCase = getCartUseCase;
         this.addItemToCartUseCase = addItemToCartUseCase;
         this.changeCartLineQuantityUseCase = changeCartLineQuantityUseCase;
         this.removeCartLineUseCase = removeCartLineUseCase;
         this.clearCartUseCase = clearCartUseCase;
+        this.applyCartCouponUseCase = applyCartCouponUseCase;
+        this.removeCartCouponUseCase = removeCartCouponUseCase;
     }
 
     @Override
@@ -75,6 +84,18 @@ public class CartController implements CartApi {
     public ResponseEntity<Void> clearCart() {
         clearCartUseCase.execute(cartId());
         return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<CartResponse> applyCoupon(ApplyCouponRequest request) {
+        var view = applyCartCouponUseCase.execute(cartId(), request.getCode());
+        return ResponseEntity.ok(OrderRestMapper.toCartResponse(view));
+    }
+
+    @Override
+    public ResponseEntity<CartResponse> removeCoupon() {
+        var view = removeCartCouponUseCase.execute(cartId());
+        return ResponseEntity.ok(OrderRestMapper.toCartResponse(view));
     }
 
     private static String cartId() {

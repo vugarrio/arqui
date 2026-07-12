@@ -35,7 +35,9 @@ public class ValidateCouponUseCaseImpl implements ValidateCouponUseCase {
         var normalized = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
         var coupon = couponRepository.findByCode(normalized).orElse(null);
         if (coupon == null) {
-            return CouponQuote.denied(normalized, new CouponRejection.NotFound().code(), null);
+            var notFound = new CouponRejection.NotFound();
+            return CouponQuote.denied(normalized, notFound.code(),
+                    CouponRejectionMessages.message(notFound, normalized), null);
         }
         var result = coupon.quote(grossTotal,
                 redemptionRepository.countActive(coupon.id()),
@@ -43,11 +45,13 @@ public class ValidateCouponUseCaseImpl implements ValidateCouponUseCase {
                 clock.instant());
         return switch (result) {
             case QuoteResult.Granted(Money discount) -> CouponQuote.granted(coupon.code(), discount);
-            case QuoteResult.Denied(CouponRejection.MinimumNotReached(Money minimum)) ->
-                    CouponQuote.denied(coupon.code(),
-                            new CouponRejection.MinimumNotReached(minimum).code(), minimum);
-            case QuoteResult.Denied(CouponRejection reason) ->
-                    CouponQuote.denied(coupon.code(), reason.code(), null);
+            case QuoteResult.Denied(CouponRejection.MinimumNotReached(Money minimum)) -> {
+                var reason = new CouponRejection.MinimumNotReached(minimum);
+                yield CouponQuote.denied(coupon.code(), reason.code(),
+                        CouponRejectionMessages.message(reason, coupon.code()), minimum);
+            }
+            case QuoteResult.Denied(CouponRejection reason) -> CouponQuote.denied(coupon.code(),
+                    reason.code(), CouponRejectionMessages.message(reason, coupon.code()), null);
         };
     }
 }

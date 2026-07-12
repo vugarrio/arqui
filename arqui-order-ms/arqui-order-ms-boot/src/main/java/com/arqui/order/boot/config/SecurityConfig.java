@@ -23,7 +23,7 @@ import java.time.Instant;
  *
  * Superficies del contrato openapi.yaml (diseño §5):
  * - /api/cart/**, /api/orders/**            → ROLE_USER
- * - /api/stock/**                            → ROLE_ADMIN
+ * - /api/stock/**, /api/coupons/**           → ROLE_ADMIN
  * - /api/payments/bank-callback             → permitAll (sin JWT; el HMAC lo verifica el adapter)
  * - actuator / swagger                       → permitAll
  */
@@ -43,7 +43,7 @@ public class SecurityConfig {
                         // El banco no lleva JWT: la ruta es pública en la cadena de seguridad,
                         // pero el adapter verifica el HMAC-SHA256 antes de tocar nada (diseño §5).
                         .requestMatchers(HttpMethod.POST, "/api/payments/bank-callback").permitAll()
-                        .requestMatchers("/api/stock/**").hasRole("ADMIN")
+                        .requestMatchers("/api/stock/**", "/api/coupons/**").hasRole("ADMIN")
                         .requestMatchers("/api/cart/**", "/api/orders/**").hasRole("USER")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2

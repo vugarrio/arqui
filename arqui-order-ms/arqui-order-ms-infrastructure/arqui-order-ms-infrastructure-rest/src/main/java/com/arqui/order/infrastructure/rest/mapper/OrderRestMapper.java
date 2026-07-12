@@ -6,9 +6,11 @@ import com.arqui.order.domain.order.OrderLine;
 import com.arqui.order.domain.order.OrderStatus;
 import com.arqui.order.domain.order.ShippingAddress;
 import com.arqui.order.domain.order.TaxBreakdown;
+import com.arqui.order.infrastructure.rest.model.CartCoupon;
 import com.arqui.order.infrastructure.rest.model.CartLine;
 import com.arqui.order.infrastructure.rest.model.CartResponse;
 import com.arqui.order.infrastructure.rest.model.Money;
+import com.arqui.order.infrastructure.rest.model.OrderDiscount;
 import com.arqui.order.infrastructure.rest.model.OrderResponse;
 import com.arqui.order.infrastructure.rest.model.OrderSummary;
 import com.arqui.order.infrastructure.rest.model.ProductType;
@@ -45,6 +47,17 @@ public final class OrderRestMapper {
         response.setFullyDigital(order.isFullyDigital());
         response.setPaymentAttemptsUsed(attemptsUsed);
         response.setPaymentAttemptsMax(attemptsMax);
+        if (order.discount() != null) {
+            // Solo con cupón (I-23): sin él, total ya es el bruto y no viaja nada extra.
+            response.setGrossTotal(money(order.grossTotal().amount(), order.grossTotal().currency()));
+            var discount = new OrderDiscount();
+            discount.setCode(order.discount().code());
+            discount.setType(OrderDiscount.TypeEnum.fromValue(order.discount().type()));
+            discount.setValue(order.discount().value().doubleValue());
+            discount.setAmount(money(order.discount().amount().amount(),
+                    order.discount().amount().currency()));
+            response.setDiscount(discount);
+        }
         return response;
     }
 
@@ -65,7 +78,27 @@ public final class OrderRestMapper {
         response.setCartId(view.cartId());
         response.setTotal(money(view.total().amount(), view.total().currency()));
         response.setLines(view.lines().stream().map(OrderRestMapper::cartLine).toList());
+        response.setCoupon(cartCoupon(view.coupon()));
         return response;
+    }
+
+    private static CartCoupon cartCoupon(CartView.Coupon coupon) {
+        if (coupon == null) {
+            return null;
+        }
+        var dto = new CartCoupon();
+        dto.setCode(coupon.code());
+        dto.setStatus(coupon.applicable() ? CartCoupon.StatusEnum.APPLICABLE
+                : CartCoupon.StatusEnum.NOT_APPLICABLE);
+        dto.setReason(coupon.reasonCode() == null ? null
+                : CartCoupon.ReasonEnum.fromValue(coupon.reasonCode()));
+        dto.setMinimumRequired(coupon.minimumRequired() == null ? null
+                : money(coupon.minimumRequired().amount(), coupon.minimumRequired().currency()));
+        dto.setDiscountAmount(coupon.discountAmount() == null ? null
+                : money(coupon.discountAmount().amount(), coupon.discountAmount().currency()));
+        dto.setTotalAfterDiscount(coupon.totalAfterDiscount() == null ? null
+                : money(coupon.totalAfterDiscount().amount(), coupon.totalAfterDiscount().currency()));
+        return dto;
     }
 
     // ------------------------------------------------------------------ privados

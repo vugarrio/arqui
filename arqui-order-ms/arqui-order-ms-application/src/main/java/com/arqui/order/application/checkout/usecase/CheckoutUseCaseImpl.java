@@ -2,6 +2,7 @@ package com.arqui.order.application.checkout.usecase;
 
 import com.arqui.order.application.checkout.command.CheckoutCommand;
 import com.arqui.order.application.port.in.checkout.CheckoutUseCase;
+import com.arqui.order.application.port.in.promotion.RedeemCouponUseCase;
 import com.arqui.order.application.port.out.cart.CartRepository;
 import com.arqui.order.application.port.out.persistence.OrderRepository;
 import com.arqui.order.application.port.out.persistence.ProductReplicaRepository;
@@ -12,6 +13,7 @@ import com.arqui.order.domain.cart.CartLine;
 import com.arqui.order.domain.exception.InvalidOrderDataException;
 import com.arqui.order.domain.exception.ProductNotPurchasableException;
 import com.arqui.order.domain.exception.StockItemNotFoundException;
+import com.arqui.order.domain.order.AppliedDiscount;
 import com.arqui.order.domain.order.Order;
 import com.arqui.order.domain.order.OrderLine;
 import com.arqui.order.domain.order.ShippingAddress;
@@ -50,6 +52,7 @@ public class CheckoutUseCaseImpl implements CheckoutUseCase {
     private final ProductReplicaRepository productReplicaRepository;
     private final StockItemRepository stockItemRepository;
     private final StockMovementRepository stockMovementRepository;
+    private final RedeemCouponUseCase redeemCoupon;
     private final Duration paymentWindow;
     private final Clock clock;
 
@@ -58,6 +61,7 @@ public class CheckoutUseCaseImpl implements CheckoutUseCase {
                                ProductReplicaRepository productReplicaRepository,
                                StockItemRepository stockItemRepository,
                                StockMovementRepository stockMovementRepository,
+                               RedeemCouponUseCase redeemCoupon,
                                Duration paymentWindow,
                                Clock clock) {
         this.orderRepository = orderRepository;
@@ -65,6 +69,7 @@ public class CheckoutUseCaseImpl implements CheckoutUseCase {
         this.productReplicaRepository = productReplicaRepository;
         this.stockItemRepository = stockItemRepository;
         this.stockMovementRepository = stockMovementRepository;
+        this.redeemCoupon = redeemCoupon;
         this.paymentWindow = paymentWindow;
         this.clock = clock;
     }
@@ -91,14 +96,36 @@ public class CheckoutUseCaseImpl implements CheckoutUseCase {
         var address = hasPhysical ? toShippingAddress(command.shippingAddress()) : null;
 
         var now = clock.instant();
-        var order = Order.checkout(OrderId.newId(), command.userId(), lines, address,
-                command.idempotencyKey(), now, paymentWindow);
+        var orderId = OrderId.newId();
+
+        // UC-18: canje del cupón anotado, ANTES de los locks de stock (orden global de
+        // locks: cupón → stock, D-F4-2). Rechazo → CouponRejectedException → rollback total.
+        var discount = redeemAnnotatedCoupon(cart, command.userId(), orderId, lines);
+
+        var order = Order.checkout(orderId, command.userId(), lines, address,
+                command.idempotencyKey(), now, paymentWindow, discount);
 
         reservePhysicalStock(order, now);
 
         var saved = orderRepository.save(order);
         cartRepository.delete(cartId); // adapter: diferido a after-commit
         return saved;
+    }
+
+    /**
+     * Canjea el cupón anotado en el carrito (si lo hay) sobre el total BRUTO de las líneas
+     * ya validadas. Devuelve el snapshot plano para el pedido (I-23) o null sin cupón.
+     */
+    private AppliedDiscount redeemAnnotatedCoupon(Cart cart, UUID userId, OrderId orderId,
+                                                  List<OrderLine> lines) {
+        if (cart.couponCode() == null) {
+            return null;
+        }
+        var grossTotal = lines.stream().map(OrderLine::lineTotal)
+                .reduce(Money.zero(CURRENCY), Money::plus);
+        var redeemed = redeemCoupon.execute(cart.couponCode(), userId, orderId, grossTotal);
+        return new AppliedDiscount(redeemed.code(), redeemed.type(), redeemed.value(),
+                redeemed.amount());
     }
 
     /** Valida cada línea contra la réplica y toma el snapshot (I-2, I-16). Todo o nada. */

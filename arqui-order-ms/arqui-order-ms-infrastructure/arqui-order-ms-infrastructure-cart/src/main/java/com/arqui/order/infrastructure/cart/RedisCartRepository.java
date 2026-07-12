@@ -19,8 +19,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Carrito en Redis (y solo Redis). Clave cart:{cartId}, valor JSON de líneas
- * [{productId, quantity, addedAt}] (I-15). TTL DESLIZANTE (~7 días, A-6): save y findById
+ * Carrito en Redis (y solo Redis). Clave cart:{cartId}, valor JSON
+ * {lines: [{productId, quantity, addedAt}], couponCode} (I-15 + anotación de cupón fase 4).
+ * Lectura tolerante con el formato legado (array plano de líneas, pre-cupones): un carrito
+ * vivo de antes del despliegue no se pierde. TTL DESLIZANTE (~7 días, A-6): save y findById
  * lo renuevan — toda interacción cuenta.
  *
  * delete() se DIFIERE a after-commit si hay transacción activa (checkout, diseño §4.2):
@@ -50,6 +52,10 @@ public class RedisCartRepository implements CartRepository {
     private record CartLineDto(String productId, int quantity, String addedAt) {
     }
 
+    /** Documento del carrito: líneas + anotación de cupón (fase 4). */
+    private record CartDto(List<CartLineDto> lines, String couponCode) {
+    }
+
     @Override
     public Optional<Cart> findById(String cartId) {
         String json = redis.opsForValue().get(key(cartId));
@@ -57,12 +63,20 @@ public class RedisCartRepository implements CartRepository {
             return Optional.empty();
         }
         redis.expire(key(cartId), ttl); // TTL deslizante: leer renueva
-        List<CartLineDto> dtos = MAPPER.readValue(json, LINES_TYPE);
-        var lines = dtos.stream()
+        var dto = parse(json);
+        var lines = dto.lines().stream()
                 .map(d -> new CartLine(java.util.UUID.fromString(d.productId()), d.quantity(),
                         Instant.parse(d.addedAt())))
                 .toList();
-        return Optional.of(Cart.reconstitute(cartId, lines));
+        return Optional.of(Cart.reconstitute(cartId, lines, dto.couponCode()));
+    }
+
+    /** Formato legado (array plano, pre-cupones) → documento sin cupón. */
+    private static CartDto parse(String json) {
+        if (json.stripLeading().startsWith("[")) {
+            return new CartDto(MAPPER.readValue(json, LINES_TYPE), null);
+        }
+        return MAPPER.readValue(json, CartDto.class);
     }
 
     @Override
@@ -70,7 +84,8 @@ public class RedisCartRepository implements CartRepository {
         var dtos = cart.lines().stream()
                 .map(l -> new CartLineDto(l.productId().toString(), l.quantity(), l.addedAt().toString()))
                 .toList();
-        redis.opsForValue().set(key(cart.cartId()), MAPPER.writeValueAsString(dtos), ttl);
+        var document = new CartDto(dtos, cart.couponCode());
+        redis.opsForValue().set(key(cart.cartId()), MAPPER.writeValueAsString(document), ttl);
     }
 
     @Override

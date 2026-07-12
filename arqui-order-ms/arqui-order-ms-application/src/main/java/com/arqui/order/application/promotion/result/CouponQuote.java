@@ -7,16 +7,18 @@ import com.arqui.order.domain.shared.Money;
  * planos a propósito: los controllers viven fuera de la frontera del módulo promotion
  * (I-25) y no pueden depender de su modelo (QuoteResult/CouponRejection).
  * reasonCode: NOT_FOUND | INACTIVE | NOT_YET_VALID | EXPIRED | EXHAUSTED | ALREADY_USED
- * | MINIMUM_NOT_REACHED — null cuando applicable.
+ * | MINIMUM_NOT_REACHED — null cuando applicable. message: texto de negocio del rechazo
+ * (null cuando applicable), listo para mostrar o para CouponRejectedException.
  */
-public record CouponQuote(String code, boolean applicable, String reasonCode,
+public record CouponQuote(String code, boolean applicable, String reasonCode, String message,
                           Money minimumRequired, Money discountAmount) {
 
     public static CouponQuote granted(String code, Money discountAmount) {
-        return new CouponQuote(code, true, null, null, discountAmount);
+        return new CouponQuote(code, true, null, null, null, discountAmount);
     }
 
-    public static CouponQuote denied(String code, String reasonCode, Money minimumRequired) {
-        return new CouponQuote(code, false, reasonCode, minimumRequired, null);
+    public static CouponQuote denied(String code, String reasonCode, String message,
+                                     Money minimumRequired) {
+        return new CouponQuote(code, false, reasonCode, message, minimumRequired, null);
     }
 }

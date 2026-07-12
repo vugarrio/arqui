@@ -2,6 +2,7 @@ package com.arqui.order.application.order.usecase;
 
 import com.arqui.order.application.port.in.order.ExpireOrderUseCase;
 import com.arqui.order.application.port.in.payment.AbandonInFlightPaymentUseCase;
+import com.arqui.order.application.port.in.promotion.ResolveCouponRedemptionUseCase;
 import com.arqui.order.application.port.out.messaging.OrderEventPublisher;
 import com.arqui.order.application.port.out.persistence.OrderRepository;
 import com.arqui.order.application.port.out.persistence.StockItemRepository;
@@ -25,17 +26,20 @@ public class ExpireOrderUseCaseImpl implements ExpireOrderUseCase {
     private final StockItemRepository stockItemRepository;
     private final OrderEventPublisher orderEventPublisher;
     private final AbandonInFlightPaymentUseCase abandonInFlightPayment;
+    private final ResolveCouponRedemptionUseCase resolveCouponRedemption;
     private final Clock clock;
 
     public ExpireOrderUseCaseImpl(OrderRepository orderRepository,
                                   StockItemRepository stockItemRepository,
                                   OrderEventPublisher orderEventPublisher,
                                   AbandonInFlightPaymentUseCase abandonInFlightPayment,
+                                  ResolveCouponRedemptionUseCase resolveCouponRedemption,
                                   Clock clock) {
         this.orderRepository = orderRepository;
         this.stockItemRepository = stockItemRepository;
         this.orderEventPublisher = orderEventPublisher;
         this.abandonInFlightPayment = abandonInFlightPayment;
+        this.resolveCouponRedemption = resolveCouponRedemption;
         this.clock = clock;
     }
 
@@ -54,6 +58,7 @@ public class ExpireOrderUseCaseImpl implements ExpireOrderUseCase {
 
         order.expire(now); // → EXPIRED; emite OrderExpired (valida que esté vencido)
         releaseReservations(order, now);
+        resolveCouponRedemption.release(order.id()); // el cliente recupera su cupón (F4-A5); no-op sin cupón
         orderRepository.save(order);
         orderEventPublisher.publish(order.pullDomainEvents()); // outbox, misma tx (I-10)
 
