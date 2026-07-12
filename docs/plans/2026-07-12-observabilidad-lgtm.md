@@ -53,28 +53,13 @@ pedido. Los 6 servicios aparecen con su `service.name` distinguible.
 
 ## Hallazgos del piloto en product-ms (2026-07-12, verificado E2E)
 
-El piloto (compose + product-ms con las 3 señales en Grafana) dejó cuatro gotchas que el
-ejecutor de los micros restantes debe replicar tal cual:
-
-1. **Endpoints de trazas y logs SON OBLIGATORIOS**: solo métricas tiene URL por defecto
-   (`OtlpMeterRegistry` → localhost:4318). Sin `management.opentelemetry.tracing.export.otlp.endpoint`
-   y `management.opentelemetry.logging.export.otlp.endpoint` explícitos, Boot 4.1 no crea
-   el exporter y la señal muere en silencio (el blog oficial sugiere lo contrario — no es así).
-2. **Pin de `opentelemetry-api-incubator`**: el appender `opentelemetry-logback-appender-1.0`
-   (2.21.0-alpha) arrastra un api-incubator 1.55 incompatible con el SDK 1.62 del BOM de
-   Boot 4.1 → `NoSuchMethodError` en `SdkConfigProvider` al arrancar. Pinear `1.62.0-alpha`
-   en el dependencyManagement del parent (ver pom de product-ms).
-3. **El appender hay que instalarlo**: declarar `OpenTelemetryAppender` en logback-spring.xml
-   NO basta; sin el bean `OpenTelemetryAppender.install(openTelemetry)` (ver `OtelConfig` de
-   product-ms) los logs se descartan en silencio.
-4. **Toggles por perfil verificados** (claves canónicas Boot 4.1, deprecadas comprobadas):
-   `management.otlp.metrics.export.enabled`, `management.tracing.export.enabled`,
-   `management.logging.export.otlp.enabled`. Patrón aplicado: OFF en la capa común de
-   application.yml, ON en `-local`. `service.name` sale solo de `spring.application.name`
-   (no hace falta resource-attributes).
-
-Referencia de la migración completa: los ficheros de product-ms (pom padre + boot, OtelConfig,
-logback-spring.xml, application*.yml) son la plantilla para los demás micros.
+El Chunk 1 y el piloto de product-ms están EJECUTADOS (commit `6ba4e2b`): las 3 señales
+en Grafana con correlación traza↔logs. El conocimiento operativo consolidado — patrón de
+instrumentación paso a paso, toggles por perfil, gotchas verificados (endpoints
+obligatorios de trazas/logs en Boot 4.1, pin de `opentelemetry-api-incubator`, install del
+appender) y URLs — vive en **[../observability.md](../observability.md)**, que es la
+fuente de verdad para el ejecutor de los micros restantes. Los ficheros de product-ms
+(pom padre + boot, `OtelConfig`, logback-spring.xml, application*.yml) son la plantilla.
 
 ## Estado de partida (inventariado 2026-07-12)
 

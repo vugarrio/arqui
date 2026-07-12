@@ -141,12 +141,13 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
   del JWT validado y viaja como cabecera `x-user-id` que Micrometer Baggage vuelca al MDC
   de cada micro (sin filtros) — convención completa en
   [conventions.md](conventions.md#logging-unificado-en-los-6-servicios).
-- **Sin collector todavía**: las trazas viven en logs (correlación), no se exportan. Cuando haya
-  Tempo/Jaeger, migrar los cinco Boot 4 al starter oficial `spring-boot-starter-opentelemetry`
-  (incluye bridge + exporters OTLP) — referencia:
-  [OpenTelemetry with Spring Boot (blog oficial, Boot 4.0)](https://spring.io/blog/2025/11/18/opentelemetry-with-spring-boot).
-  No se usa ya porque sus exporters intentarían enviar a `localhost:4318` en cada ciclo sin
-  nadie escuchando.
+- **Backend LGTM en el compose (piloto)**: ya hay collector escuchando — el contenedor
+  `grafana/otel-lgtm` (Grafana+Loki+Tempo+Prometheus, OTLP :4318). **product-ms exporta
+  las 3 señales** con el starter oficial `spring-boot-starter-opentelemetry` (incluye el
+  bridge: en ese micro el gotcha de las dos dependencias ya no aplica); el resto sigue con
+  el par antiguo y sus trazas mueren en el proceso hasta extender el piloto
+  ([plan](plans/2026-07-12-observabilidad-lgtm.md)). Cómo instrumentar un micro, toggles
+  por perfil, URLs de Grafana y gotchas: [observability.md](observability.md).
 
 ## Ampliación tienda — arquitectura objetivo (fases 1-2 IMPLEMENTADAS, resto diseñado)
 
