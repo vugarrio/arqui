@@ -44,8 +44,18 @@ class ArchitectureTest {
     void applicationDependsOnlyOnDomainAndItself() {
         classes().that().resideInAPackage("com.arqui.product.application..")
                 .should().onlyDependOnClassesThat()
-                .resideInAnyPackage("java..", "com.arqui.product.domain..", "com.arqui.product.application..")
-                .because("application define ports y casos de uso sin framework; los beans los declara boot")
+                .resideInAnyPackage("java..", "com.arqui.product.domain..", "com.arqui.product.application..",
+                        "org.slf4j", "org.slf4j..")
+                .because("application define ports y casos de uso sin framework; los beans los declara boot. " +
+                        "Se permite org.slf4j solo para loggers INFO en use cases (conventions.md §Logging)")
+                .check(productClasses);
+    }
+
+    @Test
+    void domainHasNoLogger() {
+        noClasses().that().resideInAPackage("com.arqui.product.domain..")
+                .should().dependOnClassesThat().resideInAPackage("org.slf4j..")
+                .because("el dominio es Java puro: sin slf4j (conventions.md §Logging, arch21)")
                 .check(productClasses);
     }
 

@@ -23,6 +23,9 @@ import com.arqui.order.domain.shared.OrderId;
 import com.arqui.order.domain.shared.ProductType;
 import com.arqui.order.domain.stock.StockItem;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -45,6 +48,7 @@ import java.util.stream.Collectors;
  */
 public class CheckoutUseCaseImpl implements CheckoutUseCase {
 
+    private static final Logger log = LoggerFactory.getLogger(CheckoutUseCaseImpl.class);
     private static final String CURRENCY = "EUR";
 
     private final OrderRepository orderRepository;
@@ -79,6 +83,7 @@ public class CheckoutUseCaseImpl implements CheckoutUseCase {
         // I-14: reenvío con la misma clave → mismo pedido, sin crear otro.
         var existing = orderRepository.findByUserIdAndIdempotencyKey(command.userId(), command.idempotencyKey());
         if (existing.isPresent()) {
+            log.info("Checkout idempotente: pedido {} ya existente, devuelto sin crear otro", existing.get().id().value());
             return existing.get();
         }
 
@@ -109,6 +114,10 @@ public class CheckoutUseCaseImpl implements CheckoutUseCase {
 
         var saved = orderRepository.save(order);
         cartRepository.delete(cartId); // adapter: diferido a after-commit
+        String couponInfo = saved.discount() != null ? saved.discount().code() : "sin cupón";
+        log.info("Pedido {} creado: {} líneas, total {} {}, cupón: {}",
+                saved.id().value(), saved.lines().size(),
+                saved.total().amount(), saved.total().currency(), couponInfo);
         return saved;
     }
 

@@ -43,8 +43,17 @@ class ArchitectureTest {
         classes().that().resideInAPackage("com.arqui.order.application..")
                 .should().onlyDependOnClassesThat()
                 .resideInAnyPackage("java..", "com.arqui.order.domain..", "com.arqui.order.application..",
-                        "com.github.f4b6a3..")
-                .because("application define ports y casos de uso sin framework; los beans los declara boot")
+                        "com.github.f4b6a3..", "org.slf4j", "org.slf4j..")
+                .because("application define ports y casos de uso sin framework; los beans los declara boot. " +
+                        "Se permite org.slf4j solo para loggers INFO en use cases (conventions.md §Logging)")
+                .check(orderClasses);
+    }
+
+    @Test
+    void domainHasNoLogger() {
+        noClasses().that().resideInAPackage("com.arqui.order.domain..")
+                .should().dependOnClassesThat().resideInAPackage("org.slf4j..")
+                .because("el dominio es Java puro: sin slf4j (conventions.md §Logging, arch21)")
                 .check(orderClasses);
     }
 

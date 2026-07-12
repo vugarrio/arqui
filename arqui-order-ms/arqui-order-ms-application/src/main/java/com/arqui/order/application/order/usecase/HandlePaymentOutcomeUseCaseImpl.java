@@ -12,6 +12,9 @@ import com.arqui.order.domain.order.Order;
 import com.arqui.order.domain.order.OrderLine;
 import com.arqui.order.domain.exception.OrderNotFoundException;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.time.Clock;
 import java.time.Instant;
 
@@ -22,6 +25,8 @@ import java.time.Instant;
  * el cobro cayó sobre un pedido ya no cobrable (→ payment devolverá el dinero, I-13).
  */
 public class HandlePaymentOutcomeUseCaseImpl implements HandlePaymentOutcomeUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(HandlePaymentOutcomeUseCaseImpl.class);
 
     private final OrderRepository orderRepository;
     private final StockItemRepository stockItemRepository;
@@ -51,6 +56,8 @@ public class HandlePaymentOutcomeUseCaseImpl implements HandlePaymentOutcomeUseC
 
         // Carrera con el timer (I-13): el callback llega tras EXPIRED → no cobrable.
         if (!order.isChargeable()) {
+            log.info("Callback de pago ignorado: pedido {} ya no cobrable (estado: {})",
+                    command.orderId().value(), order.status().getClass().getSimpleName());
             return PaymentOutcomeResult.ORDER_NOT_CHARGEABLE;
         }
 
@@ -68,6 +75,8 @@ public class HandlePaymentOutcomeUseCaseImpl implements HandlePaymentOutcomeUseC
         resolveCouponRedemption.confirm(order.id()); // canje PENDING → CONFIRMED (I-22); no-op sin cupón
         orderRepository.save(order);
         orderEventPublisher.publish(order.pullDomainEvents()); // outbox, misma tx (I-10)
+        log.info("Pedido {} → PAID (total {} {})", order.id().value(),
+                order.total().amount(), order.total().currency());
         return PaymentOutcomeResult.ORDER_PAID;
     }
 
@@ -76,6 +85,7 @@ public class HandlePaymentOutcomeUseCaseImpl implements HandlePaymentOutcomeUseC
         releaseReservations(order, now);
         resolveCouponRedemption.release(order.id()); // el cliente recupera su cupón (F4-A5)
         orderRepository.save(order);
+        log.info("Pedido {} → PAYMENT_FAILED", order.id().value());
         return PaymentOutcomeResult.ORDER_PAYMENT_FAILED;
     }
 

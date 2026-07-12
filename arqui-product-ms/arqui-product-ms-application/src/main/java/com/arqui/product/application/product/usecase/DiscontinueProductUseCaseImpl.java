@@ -7,10 +7,15 @@ import com.arqui.product.application.product.command.DiscontinueProductCommand;
 import com.arqui.product.domain.exception.ProductNotFoundException;
 import com.arqui.product.domain.model.Product;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.time.Clock;
 
 // Sin @Service/@Transactional: bean y frontera transaccional en boot (patron user-ms).
 public class DiscontinueProductUseCaseImpl implements DiscontinueProductUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(DiscontinueProductUseCaseImpl.class);
 
     private final ProductRepository productRepository;
     private final ProductEventPublisher productEventPublisher;
@@ -34,6 +39,7 @@ public class DiscontinueProductUseCaseImpl implements DiscontinueProductUseCase 
         var events = product.pullDomainEvents();
         var saved = productRepository.save(product);
         productEventPublisher.publish(events);
+        log.info("Producto {} descatalogado", saved.id().value());
         return saved;
     }
 }

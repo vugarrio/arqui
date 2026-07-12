@@ -90,7 +90,7 @@ public class UserDirectoryOutAdapter implements UserDirectoryOutPort {
             throw new IllegalStateException("Login de la cuenta de servicio contra user-ms sin token en la respuesta");
         }
         cachedToken.set(fresh);
-        log.info("Cuenta de servicio autenticada contra user-ms");
+        log.debug("Cuenta de servicio autenticada contra user-ms");
         return fresh;
     }
 }

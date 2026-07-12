@@ -72,6 +72,7 @@ spring:
 logging:
   level:
     com.empresa.notification: DEBUG
+    org.apache.kafka: WARN
     org.springframework.data.jdbc: DEBUG
     org.springframework.jdbc.core: DEBUG
     org.springframework.jdbc.core.StatementCreatorUtils: OFF

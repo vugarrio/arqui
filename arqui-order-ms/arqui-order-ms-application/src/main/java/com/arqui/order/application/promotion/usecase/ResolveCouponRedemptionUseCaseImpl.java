@@ -4,6 +4,9 @@ import com.arqui.order.application.port.in.promotion.ResolveCouponRedemptionUseC
 import com.arqui.order.application.port.out.promotion.CouponRedemptionRepository;
 import com.arqui.order.domain.shared.OrderId;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.time.Clock;
 
 /**
@@ -12,6 +15,8 @@ import java.time.Clock;
  * carrera timer/callback no tumba ninguna de las dos transacciones.
  */
 public class ResolveCouponRedemptionUseCaseImpl implements ResolveCouponRedemptionUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(ResolveCouponRedemptionUseCaseImpl.class);
 
     private final CouponRedemptionRepository redemptionRepository;
     private final Clock clock;
@@ -27,6 +32,7 @@ public class ResolveCouponRedemptionUseCaseImpl implements ResolveCouponRedempti
         redemptionRepository.findByOrderId(orderId).ifPresent(redemption -> {
             redemption.confirm(clock.instant());
             redemptionRepository.save(redemption);
+            log.info("Canje de cupón confirmado (PAID) para pedido {}", orderId.value());
         });
     }
 
@@ -35,6 +41,7 @@ public class ResolveCouponRedemptionUseCaseImpl implements ResolveCouponRedempti
         redemptionRepository.findByOrderId(orderId).ifPresent(redemption -> {
             redemption.release(clock.instant());
             redemptionRepository.save(redemption);
+            log.info("Canje de cupón liberado para pedido {}", orderId.value());
         });
     }
 }

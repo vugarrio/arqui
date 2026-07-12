@@ -80,7 +80,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,env
+        include: health,info,metrics,env,loggers
   endpoint:
     health:
       show-details: when-authorized
@@ -103,3 +103,4 @@ springdoc:
 logging:
   level:
     com.arqui.order: INFO
+    org.apache.kafka: WARN

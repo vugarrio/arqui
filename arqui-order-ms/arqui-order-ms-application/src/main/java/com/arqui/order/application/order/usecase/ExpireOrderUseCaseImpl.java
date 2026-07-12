@@ -9,6 +9,9 @@ import com.arqui.order.application.port.out.persistence.StockItemRepository;
 import com.arqui.order.domain.order.Order;
 import com.arqui.order.domain.order.OrderStatus;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.time.Clock;
 import java.time.Instant;
 
@@ -21,6 +24,8 @@ import java.time.Instant;
  * sin tocar nada — nunca lanza. Así dos instancias del timer coexisten sin claim distribuido.
  */
 public class ExpireOrderUseCaseImpl implements ExpireOrderUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(ExpireOrderUseCaseImpl.class);
 
     private final OrderRepository orderRepository;
     private final StockItemRepository stockItemRepository;
@@ -64,6 +69,7 @@ public class ExpireOrderUseCaseImpl implements ExpireOrderUseCase {
 
         // UC-08 paso 4: intento en vuelo → ABANDONED (frontera order → payment, misma tx física).
         abandonInFlightPayment.execute(orderId);
+        log.info("Pedido {} → EXPIRED: reserva de stock y canje liberados", orderId.value());
         return true;
     }
 

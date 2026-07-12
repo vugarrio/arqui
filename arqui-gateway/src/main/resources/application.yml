@@ -51,11 +51,15 @@ spring:
               predicates:
                 - Path=/api/cart/**,/api/orders/**,/api/stock/**,/api/coupons/**,/api/payments/**
 
+logging:
+  level:
+    com.arqui.gateway: INFO
+
 management:
   endpoints:
     web:
       exposure:
-        include: health, info, metrics, gateway
+        include: health,info,metrics,gateway,loggers
   tracing:
     sampling:
       probability: 1.0   # 100% en local; reducir en despliegue real

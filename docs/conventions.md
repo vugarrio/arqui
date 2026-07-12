@@ -103,6 +103,46 @@ Cada micro estructura su configuración en tres capas de Spring profiles:
   líneas con las del micro, que sí lo lleva. Detalle en
   [architecture.md](architecture.md#trazabilidad-estado-real).
 
+### Qué se loguea y a qué nivel
+
+| Nivel | Criterio | Dónde vive |
+|---|---|---|
+| **INFO** | **Hito de negocio**: una línea por hecho funcional relevante, con IDs de negocio (orderId, eventId, sku, código de cupón…). Legible por soporte/PO. | use cases (**application**) y pasos del pipeline de eventos (outbox guardado/publicado, evento consumido/procesado) |
+| **DEBUG** | **Cómo técnico**: ramas internas, decisiones, datos no sensibles. Solo visible en local. | adapters (**infrastructure**) |
+| **WARN** | **Anomalía técnica recuperable / degradación**: evento a DLQ, retry, conflicto optimista reintentado. | adapters |
+| **ERROR** | Requiere intervención; **siempre** con la excepción como último argumento (`log.error("msg", e)`). | exception handlers / adapters |
+
+Reglas adicionales:
+- **El MDC ya lleva traza**: el patrón `[app,traceId,spanId,...]` imprime el traceId automáticamente. El **mensaje** lleva IDs de **negocio**, nunca el traceId otra vez.
+- **Sin PII en los logs** (misma regla que "sin PII en el bus"): ni emails, ni direcciones, ni payloads volcados. IDs y magnitudes ("3 líneas, total 42.50 EUR"), no dumps.
+- **No loguear lo que el framework ya sabe**: para SQL de forma puntual, activa `org.springframework.jdbc.core: DEBUG` en `application-local.yml`; no escribas "ejecutando query…" a mano.
+- **El módulo `domain` jamás tiene logger**: es código puro, sin dependencias (ni slf4j). Guardarraíl: regla ArchUnit en los micros con suite (ver abajo).
+- **El gateway tiene cero logs de negocio** (cero lógica; el traceId une los saltos).
+- **Un rechazo de negocio esperado** (cupón caducado, stock insuficiente, 404) NO es WARN: es INFO como mucho. El sistema diciendo "no" correctamente no es una anomalía.
+- **JSON estructurado: aplazado.** Cuando exista aggregador (Loki/ELK), activar `logging.structured.format.file: ecs` en el perfil cloud (nativo de Boot 3.4+/4, cero XML, cero dependencias). Nunca vía Log4j2.
+
+### Cambio de nivel en caliente (sin redeploy)
+
+El endpoint `loggers` de Actuator permite bajar un micro a DEBUG en ejecución y restaurarlo,
+sin redeploy ni reinicio. Requisito: `loggers` incluido en `management.endpoints.web.exposure.include`
+(ya configurado en los 4 micros Boot 4 nuevos).
+
+```bash
+# Bajar order-ms a DEBUG
+curl -X POST http://localhost:8084/actuator/loggers/com.arqui.order \
+  -H 'Content-Type: application/json' -d '{"configuredLevel":"DEBUG"}'
+
+# Restaurar a INFO (hereda del application.yml)
+curl -X POST http://localhost:8084/actuator/loggers/com.arqui.order \
+  -H 'Content-Type: application/json' -d '{"configuredLevel":null}'
+
+# Consultar nivel actual
+curl http://localhost:8084/actuator/loggers/com.arqui.order
+```
+
+Puertos de referencia: gateway :8080, user-ms :8081, notification-ms :8082,
+order-ms :8084, product-ms :8085.
+
 ## Otras convenciones transversales
 
 - **Virtual Threads activados en los 5 micros** (`spring.threads.virtual.enabled: true`):

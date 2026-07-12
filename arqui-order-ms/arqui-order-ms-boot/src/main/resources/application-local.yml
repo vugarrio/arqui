@@ -34,3 +34,4 @@ spring:
 logging:
   level:
     com.arqui.order: DEBUG
+    org.apache.kafka: WARN
