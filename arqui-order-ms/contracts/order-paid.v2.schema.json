@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arqui.local/contracts/order-paid.v2.schema.json",
+  "title": "OrderPaid v2",
+  "description": "El pedido quedó pagado (UC-07). v2 = v1 + bloque OPCIONAL discount (D-F4-1, fase 4): si el pedido llevó cupón, el consumidor puede explicar el total sin preguntar a nadie. total, taxTotal y taxBreakdown viajan NETOS de descuento (I-23). Sin cupón el bloque no aparece. Lleva userId, NUNCA email (sin PII en el bus). v1 es historia publicada: no se toca ni se retira.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "schemaVersion", "occurredOn", "aggregateId", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "const": "OrderPaid" },
+    "schemaVersion": { "const": 2 },
+    "occurredOn": { "type": "string", "format": "date-time" },
+    "aggregateId": { "type": "string", "format": "uuid" },
+    "payload": { "$ref": "#/$defs/orderPaidPayload" }
+  },
+  "$defs": {
+    "money": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amount", "currency"],
+      "properties": {
+        "amount": { "type": "number", "minimum": 0 },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3 }
+      }
+    },
+    "taxLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ratePct", "base", "tax"],
+      "properties": {
+        "ratePct": { "type": "number", "minimum": 0 },
+        "base": { "$ref": "#/$defs/money" },
+        "tax": { "$ref": "#/$defs/money" }
+      }
+    },
+    "discount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "type", "value", "amount"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "type": { "enum": ["PERCENT", "FIXED_AMOUNT"] },
+        "value": { "type": "number", "exclusiveMinimum": 0 },
+        "amount": { "$ref": "#/$defs/money" }
+      }
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["productId", "sku", "name", "type", "quantity", "unitPrice", "digitalAssetRef"],
+      "properties": {
+        "productId": { "type": "string", "format": "uuid" },
+        "sku": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "type": { "enum": ["PHYSICAL", "DIGITAL"] },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "unitPrice": { "$ref": "#/$defs/money" },
+        "digitalAssetRef": { "type": ["string", "null"] }
+      }
+    },
+    "orderPaidPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["orderId", "userId", "paidAt", "total", "taxTotal", "taxBreakdown", "lines"],
+      "properties": {
+        "orderId": { "type": "string", "format": "uuid" },
+        "userId": { "type": "string", "format": "uuid" },
+        "paidAt": { "type": "string", "format": "date-time" },
+        "total": { "$ref": "#/$defs/money" },
+        "taxTotal": { "$ref": "#/$defs/money" },
+        "taxBreakdown": { "type": "array", "items": { "$ref": "#/$defs/taxLine" } },
+        "discount": { "$ref": "#/$defs/discount" },
+        "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/line" } }
+      }
+    }
+  }
+}

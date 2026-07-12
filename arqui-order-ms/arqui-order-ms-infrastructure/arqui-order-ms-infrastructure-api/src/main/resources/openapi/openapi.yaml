@@ -2,15 +2,15 @@ openapi: 3.0.3
 info:
   title: Order Microservice API
   description: |
-    API del contexto Pedidos (order-ms, fase 2 tienda). Carrito, checkout, pedidos, pago
-    con banco mock (callback asíncrono), y administración de stock.
+    API del contexto Pedidos (order-ms, fase 2 tienda + cupones fase 4). Carrito, checkout,
+    pedidos, pago con banco mock (callback asíncrono), administración de stock y cupones.
 
     **Superficies de seguridad:**
     - **Cliente** (`/api/cart/**`, `/api/orders/**`): requieren JWT (`bearerAuth`) con rol
       `ROLE_USER`. El `cartId` y el dueño del pedido se derivan del `sub` del token — el
       cliente nunca los envía. El detalle de un pedido ajeno responde `404` (no se filtra su
       existencia).
-    - **Administración** (`/api/stock/**`): requiere `ROLE_ADMIN`.
+    - **Administración** (`/api/stock/**`, `/api/coupons/**`): requiere `ROLE_ADMIN`.
     - **Callback del banco** (`/api/payments/bank-callback`): sistema externo sin JWT. La ruta
       es pública en la cadena JWT, pero el adapter verifica una firma **HMAC** (`X-Signature`)
       antes de tocar nada. Sin firma válida → `401`.
@@ -44,6 +44,8 @@ tags:
     description: Checkout, consulta y pago de pedidos
   - name: stock
     description: Administración de existencias — requiere rol de administración
+  - name: coupons
+    description: Administración de cupones (fase 4) — requiere rol de administración
   - name: payments
     description: Callback del banco (sistema externo, autenticado por HMAC)
 
@@ -134,6 +136,51 @@ paths:
               schema: { $ref: '#/components/schemas/CartResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /api/cart/coupon:
+    put:
+      tags: [cart]
+      summary: Aplicar (o reemplazar) un cupón en el carrito
+      description: |
+        Valida el cupón HOY para este carrito y cliente (UC-16) y, si vale, lo ANOTA en el
+        carrito. La anotación no consume uso ni congela el descuento: el canje real ocurre
+        en el checkout, que revalida (I-19). Si el cupón deja de valer entre medias, la
+        proyección del carrito lo señaliza (`coupon.status = NOT_APPLICABLE`) — nunca se
+        borra en silencio.
+      operationId: applyCoupon
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApplyCouponRequest' }
+      responses:
+        '200':
+          description: Cupón anotado; carrito con el descuento estimado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CartResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422':
+          description: |
+            El cupón no puede aplicarse. `code = COUPON_REJECTED` y `reason` distingue el
+            motivo de negocio: `NOT_FOUND`, `INACTIVE`, `NOT_YET_VALID`, `EXPIRED`,
+            `EXHAUSTED`, `ALREADY_USED`, `MINIMUM_NOT_REACHED`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CouponRejectedResponse' }
+    delete:
+      tags: [cart]
+      summary: Quitar el cupón del carrito
+      description: Borra la anotación (UC-17). Idempotente — sin cupón anotado también responde 200.
+      operationId: removeCoupon
+      responses:
+        '200':
+          description: Carrito sin cupón
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CartResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /api/orders:
     post:
       tags: [orders]
@@ -182,12 +229,15 @@ paths:
             - `UNPURCHASABLE_LINES`: hay líneas descatalogadas/inexistentes — incluye `lines`
               para que el front ofrezca "quitar y continuar".
             - `INSUFFICIENT_STOCK`: falta stock de algún producto — incluye `productId` y `available`.
+            - `COUPON_REJECTED`: el cupón anotado ya no puede canjearse — incluye `reason`;
+              el cliente lo quita (o corrige) y reintenta. Nada se crea (I-19).
           content:
             application/json:
               schema:
                 oneOf:
                   - $ref: '#/components/schemas/UnpurchasableLinesResponse'
                   - $ref: '#/components/schemas/InsufficientStockResponse'
+                  - $ref: '#/components/schemas/CouponRejectedResponse'
         '422':
           description: El carrito está vacío o la dirección es incoherente con el tipo de pedido
           content:
@@ -301,6 +351,85 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
 
+  /api/coupons:
+    post:
+      tags: [coupons]
+      summary: Crear un cupón (UC-13)
+      description: |
+        Los cupones NO se editan (F4-A7): se crean y, si hace falta, se desactivan y se crea
+        otro. Reglas I-21 — `PERCENT` admite valor 1-90; `FIXED_AMOUNT` exige `minOrderAmount`
+        estrictamente mayor que su valor (así el total neto nunca llega a 0).
+      operationId: createCoupon
+      x-required-roles: [ROLE_ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCouponRequest' }
+      responses:
+        '201':
+          description: Cupón creado (activo)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CouponResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Ya existe un cupón con ese código (`code = COUPON_CODE_TAKEN`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Regla I-21 incumplida (porcentaje fuera de 1-90, mínimo ausente o <= valor…)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+    get:
+      tags: [coupons]
+      summary: Listar cupones con usos consumidos y restantes (UC-15)
+      operationId: listCoupons
+      x-required-roles: [ROLE_ADMIN]
+      responses:
+        '200':
+          description: Todos los cupones, más recientes primero
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CouponResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/coupons/{code}/deactivate:
+    post:
+      tags: [coupons]
+      summary: Desactivar un cupón — kill switch (UC-14)
+      description: |
+        Deja de canjearse inmediatamente; los canjes PENDING en vuelo siguen su curso (el
+        trato ya estaba hecho) y los pedidos existentes no se tocan (snapshot I-23).
+        Idempotente. Acción-recurso y no PATCH a propósito: es la única mutación legal.
+      operationId: deactivateCoupon
+      x-required-roles: [ROLE_ADMIN]
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Cupón desactivado (o ya inactivo)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CouponResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: No existe un cupón con ese código
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
   /api/payments/bank-callback:
     post:
       tags: [payments]
@@ -407,7 +536,44 @@ components:
           items: { $ref: '#/components/schemas/CartLine' }
         total:
           allOf: [{ $ref: '#/components/schemas/Money' }]
-          description: Suma de las líneas comprables (las no comprables no suman).
+          description: Suma de las líneas comprables (las no comprables no suman). BRUTO, sin cupón.
+        coupon:
+          allOf: [{ $ref: '#/components/schemas/CartCoupon' }]
+          nullable: true
+          description: Cupón anotado en el carrito (fase 4); null si no hay. La anotación no tiene valor contractual — el canje real es del checkout.
+
+    CartCoupon:
+      type: object
+      description: Estimación VIVA del cupón anotado — se revalida en cada proyección (validación perezosa). Si dejó de valer, status NOT_APPLICABLE con el motivo; la anotación no se borra en silencio.
+      required: [code, status]
+      properties:
+        code: { type: string, example: VERANO10 }
+        status:
+          type: string
+          enum: [APPLICABLE, NOT_APPLICABLE]
+        reason:
+          type: string
+          nullable: true
+          enum: [NOT_FOUND, INACTIVE, NOT_YET_VALID, EXPIRED, EXHAUSTED, ALREADY_USED, MINIMUM_NOT_REACHED, null]
+          description: Motivo cuando NOT_APPLICABLE.
+        minimumRequired:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          nullable: true
+          description: Solo con reason MINIMUM_NOT_REACHED — el mínimo de compra exigido.
+        discountAmount:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          nullable: true
+          description: Descuento estimado con el total actual (solo APPLICABLE).
+        totalAfterDiscount:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          nullable: true
+          description: Total estimado tras el descuento (solo APPLICABLE).
+
+    ApplyCouponRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, minLength: 3, maxLength: 30, example: VERANO10 }
 
     CartLine:
       type: object
@@ -520,6 +686,32 @@ components:
           description: true si todas las líneas son digitales (entrega directa al pagar).
         paymentAttemptsUsed: { type: integer, minimum: 0, example: 0 }
         paymentAttemptsMax: { type: integer, example: 3 }
+        grossTotal:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          nullable: true
+          description: Total bruto antes del descuento (fase 4). Solo viaja si hubo cupón; sin él, total ya es el bruto.
+        discount:
+          allOf: [{ $ref: '#/components/schemas/OrderDiscount' }]
+          nullable: true
+          description: Snapshot del cupón aplicado (I-23); null si el pedido no llevó cupón.
+
+    OrderDiscount:
+      type: object
+      description: Snapshot inmutable del descuento — desactivar el cupón después no toca esto.
+      required: [code, type, value, amount]
+      properties:
+        code: { type: string, example: VERANO10 }
+        type:
+          type: string
+          enum: [PERCENT, FIXED_AMOUNT]
+        value:
+          type: number
+          format: double
+          description: Valor nominal (porcentaje 1-90 o importe fijo en EUR).
+          example: 10
+        amount:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          description: Importe efectivamente descontado del total bruto.
 
     OrderSummary:
       type: object
@@ -644,3 +836,75 @@ components:
             productId: { type: string, format: uuid }
             requested: { type: integer }
             available: { type: integer }
+
+    CouponRejectedResponse:
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+        - type: object
+          required: [reason]
+          properties:
+            reason:
+              type: string
+              enum: [NOT_FOUND, INACTIVE, NOT_YET_VALID, EXPIRED, EXHAUSTED, ALREADY_USED, MINIMUM_NOT_REACHED]
+              description: Motivo de negocio del rechazo — la web mapea a mensajes.
+            minimumRequired:
+              allOf: [{ $ref: '#/components/schemas/Money' }]
+              nullable: true
+              description: Solo con MINIMUM_NOT_REACHED.
+
+    CreateCouponRequest:
+      type: object
+      required: [code, type, value, validFrom, validUntil]
+      properties:
+        code:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{2,29}$'
+          description: Se normaliza a MAYÚSCULAS. Único.
+          example: VERANO10
+        type:
+          type: string
+          enum: [PERCENT, FIXED_AMOUNT]
+        value:
+          type: number
+          format: double
+          description: PERCENT → 1-90; FIXED_AMOUNT → importe EUR > 0.
+          example: 10
+        minOrderAmount:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          nullable: true
+          description: Mínimo de compra sobre el total BRUTO. Obligatorio y > value con FIXED_AMOUNT (I-21).
+        validFrom: { type: string, format: date-time }
+        validUntil: { type: string, format: date-time }
+        maxRedemptions:
+          type: integer
+          nullable: true
+          minimum: 1
+          description: Límite global de usos; null = ilimitado. Cuenta canjes PENDING + CONFIRMED.
+
+    CouponResponse:
+      type: object
+      required: [id, code, type, value, validFrom, validUntil, active, activeRedemptions, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: VERANO10 }
+        type:
+          type: string
+          enum: [PERCENT, FIXED_AMOUNT]
+        value: { type: number, format: double, example: 10 }
+        minOrderAmount:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          nullable: true
+        validFrom: { type: string, format: date-time }
+        validUntil: { type: string, format: date-time }
+        maxRedemptions: { type: integer, nullable: true }
+        active: { type: boolean }
+        activeRedemptions:
+          type: integer
+          description: Canjes PENDING + CONFIRMED — los que descuentan usos (I-20).
+        remainingRedemptions:
+          type: integer
+          nullable: true
+          description: maxRedemptions − activeRedemptions; null si ilimitado.
+        createdAt: { type: string, format: date-time }
