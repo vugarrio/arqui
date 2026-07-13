@@ -36,6 +36,7 @@ public final class OrderRestMapper {
     public static OrderResponse toOrderResponse(Order order, int attemptsUsed, int attemptsMax) {
         var response = new OrderResponse();
         response.setId(order.id().value());
+        response.setUserId(order.userId());
         response.setStatus(toStatus(order.status()));
         response.setCreatedAt(toOffset(order.createdAt()));
         response.setExpiresAt(order.expiresAt() == null ? null : toOffset(order.expiresAt()));
@@ -64,6 +65,7 @@ public final class OrderRestMapper {
     public static OrderSummary toOrderSummary(Order order) {
         var summary = new OrderSummary();
         summary.setId(order.id().value());
+        summary.setUserId(order.userId());
         summary.setStatus(toStatus(order.status()));
         summary.setCreatedAt(toOffset(order.createdAt()));
         summary.setTotal(money(order.total().amount(), order.total().currency()));

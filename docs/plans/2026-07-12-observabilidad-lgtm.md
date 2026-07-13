@@ -51,6 +51,16 @@ pedido. Los 6 servicios aparecen con su `service.name` distinguible.
 8. **Orden recomendado**: ejecutar ANTES el plan de hitos de negocio (sin líneas INFO,
    Loki une ruido). No es bloqueante técnicamente.
 
+## Hallazgos del piloto en product-ms (2026-07-12, verificado E2E)
+
+El Chunk 1 y el piloto de product-ms están EJECUTADOS (commit `6ba4e2b`): las 3 señales
+en Grafana con correlación traza↔logs. El conocimiento operativo consolidado — patrón de
+instrumentación paso a paso, toggles por perfil, gotchas verificados (endpoints
+obligatorios de trazas/logs en Boot 4.1, pin de `opentelemetry-api-incubator`, install del
+appender) y URLs — vive en **[../observability.md](../observability.md)**, que es la
+fuente de verdad para el ejecutor de los micros restantes. Los ficheros de product-ms
+(pom padre + boot, `OtelConfig`, logback-spring.xml, application*.yml) son la plantilla.
+
 ## Estado de partida (inventariado 2026-07-12)
 
 | Servicio | Deps hoy | Cambio |

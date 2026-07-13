@@ -29,7 +29,7 @@ explícitamente como tal: un agente no debe asumir infraestructura que no existe
 ```
 
 El gateway rutea `/api/auth|users → user-ms`, `/api/catalog → catalog-ms (/api/v1)`,
-`/api/notifications → notification-ms`, `/api/products → product-ms`, `/api/cart|orders|stock|payments → order-ms`
+`/api/notifications → notification-ms`, `/api/products → product-ms`, `/api/cart|orders|stock|payments|admin → order-ms`
 (sin rewrite: cada micro expone la misma ruta que el gateway; `/api/products/published/**` y
 `/api/payments/bank-callback` son públicas también en el edge). Los frontends todavía llaman a
 user-ms en directo; el cutover a `:8080` llega con el cierre de la fase 1 (por eso el CORS
@@ -45,6 +45,7 @@ BDs (database-per-service lógico, 5 BDs en un Postgres local):
 |---|---|---|---|
 | arqui-web (web y cms) | user-ms :8081 | REST + JWT | login, gestión de usuarios (`VITE_API_BASE_URL`) |
 | arqui-web (web) | order-ms :8084 (vía gateway) | REST + JWT | carrito, checkout, pago, consulta de pedidos |
+| arqui-web (cms) | order-ms :8084 (vía gateway) | REST + JWT (ROLE_ADMIN) | backoffice: listado/detalle de pedidos, ship/deliver (`/api/admin/orders/**`) y consulta/entrada de stock (`/api/stock/**`) — fase 4 |
 | — | catalog-ms :8083 / :9090 | REST / gRPC | **expuesto sin consumidor interno hoy**; clientes externos o futuros |
 | — | notification-ms :8082 | REST / SSE | **expuesto sin llamante cableado hoy** |
 | — | product-ms :8085 | REST | **expuesto sin llamante cableado hoy**; el CMS lo consumirá en fase 3 |
@@ -141,12 +142,13 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
   del JWT validado y viaja como cabecera `x-user-id` que Micrometer Baggage vuelca al MDC
   de cada micro (sin filtros) — convención completa en
   [conventions.md](conventions.md#logging-unificado-en-los-6-servicios).
-- **Sin collector todavía**: las trazas viven en logs (correlación), no se exportan. Cuando haya
-  Tempo/Jaeger, migrar los cinco Boot 4 al starter oficial `spring-boot-starter-opentelemetry`
-  (incluye bridge + exporters OTLP) — referencia:
-  [OpenTelemetry with Spring Boot (blog oficial, Boot 4.0)](https://spring.io/blog/2025/11/18/opentelemetry-with-spring-boot).
-  No se usa ya porque sus exporters intentarían enviar a `localhost:4318` en cada ciclo sin
-  nadie escuchando.
+- **Backend LGTM en el compose (piloto)**: ya hay collector escuchando — el contenedor
+  `grafana/otel-lgtm` (Grafana+Loki+Tempo+Prometheus, OTLP :4318). **product-ms exporta
+  las 3 señales** con el starter oficial `spring-boot-starter-opentelemetry` (incluye el
+  bridge: en ese micro el gotcha de las dos dependencias ya no aplica); el resto sigue con
+  el par antiguo y sus trazas mueren en el proceso hasta extender el piloto
+  ([plan](plans/2026-07-12-observabilidad-lgtm.md)). Cómo instrumentar un micro, toggles
+  por perfil, URLs de Grafana y gotchas: [observability.md](observability.md).
 
 ## Ampliación tienda — arquitectura objetivo (fases 1-2 IMPLEMENTADAS, resto diseñado)
 

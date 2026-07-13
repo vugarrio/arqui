@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   LogOut,
   Package,
+  ShoppingCart,
   TicketPercent,
   Users,
 } from 'lucide-react';
@@ -35,6 +36,7 @@ const navItems: Array<{
   { title: 'Dashboard', to: '/', icon: LayoutDashboard, exact: true },
   { title: 'Usuarios', to: '/users', icon: Users },
   { title: 'Productos', to: '/products', icon: Package },
+  { title: 'Pedidos', to: '/orders', icon: ShoppingCart },
   { title: 'Cupones', to: '/coupons', icon: TicketPercent },
 ];
 

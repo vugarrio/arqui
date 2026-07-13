@@ -58,14 +58,21 @@
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
-        <!-- Micrometer Tracing (OTel): en Boot 4 hacen falta las dos piezas -->
+        <!-- OpenTelemetry: starter oficial de Boot 4 (sustituye al par
+             spring-boot-micrometer-tracing-opentelemetry + micrometer-tracing-bridge-otel).
+             Trae bridge de trazas, registry OTLP de metricas y SDK autoconfigurado; los
+             exports se activan por perfil (application-local.yml). Plan
+             docs/plans/2026-07-12-observabilidad-lgtm.md — piloto en product-ms. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
+            <artifactId>spring-boot-starter-opentelemetry</artifactId>
         </dependency>
+        <!-- Logs → Loki via OTLP: el starter NO instala appenders; hace falta el appender
+             de logback (inestable/alpha, asumido a proposito) + install en OtelConfig -->
         <dependency>
-            <groupId>io.micrometer</groupId>
-            <artifactId>micrometer-tracing-bridge-otel</artifactId>
+            <groupId>io.opentelemetry.instrumentation</groupId>
+            <artifactId>opentelemetry-logback-appender-1.0</artifactId>
+            <version>2.21.0-alpha</version>
         </dependency>
 
         <!-- Tests: ArchUnit (fronteras + naming) y slice de seguridad del controller -->

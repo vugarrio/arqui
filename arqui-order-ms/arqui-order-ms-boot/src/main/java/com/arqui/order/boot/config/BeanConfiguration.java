@@ -7,11 +7,15 @@ import com.arqui.order.application.cart.usecase.GetCartUseCaseImpl;
 import com.arqui.order.application.cart.usecase.RemoveCartLineUseCaseImpl;
 import com.arqui.order.application.cart.usecase.support.CartViewProjector;
 import com.arqui.order.application.checkout.usecase.CheckoutUseCaseImpl;
+import com.arqui.order.application.order.usecase.DeliverOrderUseCaseImpl;
 import com.arqui.order.application.order.usecase.ExpireOrderUseCaseImpl;
 import com.arqui.order.application.order.usecase.FindOrdersDueForExpirationUseCaseImpl;
+import com.arqui.order.application.order.usecase.GetOrderAdminUseCaseImpl;
 import com.arqui.order.application.order.usecase.GetOrderUseCaseImpl;
 import com.arqui.order.application.order.usecase.HandlePaymentOutcomeUseCaseImpl;
 import com.arqui.order.application.order.usecase.ListMyOrdersUseCaseImpl;
+import com.arqui.order.application.order.usecase.ListOrdersAdminUseCaseImpl;
+import com.arqui.order.application.order.usecase.ShipOrderUseCaseImpl;
 import com.arqui.order.application.payment.usecase.AbandonInFlightPaymentUseCaseImpl;
 import com.arqui.order.application.payment.usecase.HandleBankCallbackUseCaseImpl;
 import com.arqui.order.application.payment.usecase.StartPaymentUseCaseImpl;
@@ -39,15 +43,20 @@ import com.arqui.order.application.promotion.usecase.ListCouponsUseCaseImpl;
 import com.arqui.order.application.promotion.usecase.RedeemCouponUseCaseImpl;
 import com.arqui.order.application.promotion.usecase.ResolveCouponRedemptionUseCaseImpl;
 import com.arqui.order.application.promotion.usecase.ValidateCouponUseCaseImpl;
+import com.arqui.order.application.port.in.order.DeliverOrderUseCase;
 import com.arqui.order.application.port.in.order.ExpireOrderUseCase;
 import com.arqui.order.application.port.in.order.FindOrdersDueForExpirationUseCase;
+import com.arqui.order.application.port.in.order.GetOrderAdminUseCase;
 import com.arqui.order.application.port.in.order.GetOrderUseCase;
 import com.arqui.order.application.port.in.order.HandlePaymentOutcomeUseCase;
 import com.arqui.order.application.port.in.order.ListMyOrdersUseCase;
+import com.arqui.order.application.port.in.order.ListOrdersAdminUseCase;
+import com.arqui.order.application.port.in.order.ShipOrderUseCase;
 import com.arqui.order.application.port.in.payment.AbandonInFlightPaymentUseCase;
 import com.arqui.order.application.port.in.payment.HandleBankCallbackUseCase;
 import com.arqui.order.application.port.in.payment.StartPaymentUseCase;
 import com.arqui.order.application.port.in.replica.ApplyProductEventUseCase;
+import com.arqui.order.application.port.in.stock.GetStockLevelsUseCase;
 import com.arqui.order.application.port.in.stock.ReceiveStockUseCase;
 import com.arqui.order.application.port.out.cart.CartRepository;
 import com.arqui.order.application.port.out.messaging.OrderEventPublisher;
@@ -59,6 +68,7 @@ import com.arqui.order.application.port.out.persistence.ProductReplicaRepository
 import com.arqui.order.application.port.out.persistence.StockItemRepository;
 import com.arqui.order.application.port.out.persistence.StockMovementRepository;
 import com.arqui.order.application.replica.usecase.ApplyProductEventUseCaseImpl;
+import com.arqui.order.application.stock.usecase.GetStockLevelsUseCaseImpl;
 import com.arqui.order.application.stock.usecase.ReceiveStockUseCaseImpl;
 import com.arqui.order.infrastructure.payment.HmacSigner;
 import org.springframework.aop.framework.ProxyFactory;
@@ -186,6 +196,37 @@ public class BeanConfiguration {
     @Bean
     public ListMyOrdersUseCase listMyOrdersUseCase(OrderRepository orderRepository) {
         return new ListMyOrdersUseCaseImpl(orderRepository);
+    }
+
+    // ------------------------------------------------------- backoffice (fase 4)
+
+    @Bean
+    public ListOrdersAdminUseCase listOrdersAdminUseCase(OrderRepository orderRepository) {
+        // Lectura pura: sin proxy transaccional, como ListMyOrders.
+        return new ListOrdersAdminUseCaseImpl(orderRepository);
+    }
+
+    @Bean
+    public GetOrderAdminUseCase getOrderAdminUseCase(OrderRepository orderRepository) {
+        return new GetOrderAdminUseCaseImpl(orderRepository);
+    }
+
+    @Bean
+    public ShipOrderUseCase shipOrderUseCase(OrderRepository orderRepository, Clock clock,
+                                             PlatformTransactionManager tx) {
+        return transactional(new ShipOrderUseCaseImpl(orderRepository, clock), ShipOrderUseCase.class, tx);
+    }
+
+    @Bean
+    public DeliverOrderUseCase deliverOrderUseCase(OrderRepository orderRepository, Clock clock,
+                                                   PlatformTransactionManager tx) {
+        return transactional(new DeliverOrderUseCaseImpl(orderRepository, clock), DeliverOrderUseCase.class, tx);
+    }
+
+    @Bean
+    public GetStockLevelsUseCase getStockLevelsUseCase(StockItemRepository stockItemRepository) {
+        // Lectura pura sin lock: la consulta del CMS no compite con el checkout.
+        return new GetStockLevelsUseCaseImpl(stockItemRepository);
     }
 
     @Bean

@@ -28,4 +28,10 @@ public interface StockItemRepository {
 
     /** Variante de un solo producto (confirmar/liberar reserva, entrada de stock). */
     Optional<StockItem> findByIdLocking(UUID productId);
+
+    /**
+     * Lectura batch SIN lock (consulta del backoffice, fase 4): el lock pesimista
+     * (findByIdsLocking) queda para las escrituras del checkout. Ids sin ficha se omiten.
+     */
+    List<StockItem> findByIds(Collection<UUID> productIds);
 }

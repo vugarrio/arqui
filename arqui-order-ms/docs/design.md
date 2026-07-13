@@ -420,6 +420,18 @@ Base gateway: `/api/cart`, `/api/orders`, `/api/stock`, `/api/payments`.
 | Pagar / reintentar | `POST /api/orders/{id}/payments` | ROLE_USER | UC-06/12 |
 | Entrada de stock | `POST /api/stock/{productId}/receipts` | ROLE_ADMIN | UC-10 |
 | **Callback del banco** | `POST /api/payments/bank-callback` | **ver abajo** | UC-07 |
+| Backoffice: listar pedidos | `GET /api/admin/orders` (filtro `status`, paginado en BD) | ROLE_ADMIN | fase 4 |
+| Backoffice: detalle | `GET /api/admin/orders/{id}` (cualquier dueño) | ROLE_ADMIN | fase 4 |
+| Backoffice: marcar enviado | `POST /api/admin/orders/{id}/ship` (PAID→SHIPPED) | ROLE_ADMIN | fase 4 |
+| Backoffice: marcar entregado | `POST /api/admin/orders/{id}/deliver` (SHIPPED→DELIVERED) | ROLE_ADMIN | fase 4 |
+| Consulta batch de stock | `GET /api/stock?productIds=…` (1..100, sin lock) | ROLE_ADMIN | fase 4 |
+
+Backoffice (fase 4): expone al gestor las transiciones `Order.markShipped`/`markDelivered`
+ya modeladas en fase 2 (antes no las invocaba ningún caso de uso, así que el ciclo se
+quedaba en PAID). La validación de estado la hace el agregado (409 en transición inválida);
+el `@Version` cubre la carrera entre dos gestores. Sin evento de dominio: nadie lo consume
+hasta el transportista. El listado admin pagina en BD (`findByStatus(String, Pageable)`),
+no en memoria como `listMyOrders`.
 
 - **`cartId` = userId** del JWT (`sub`); el cliente nunca lo envía. El detalle de pedido de
   otro usuario responde **404**, no 403 (no se filtra la existencia de pedidos ajenos —
