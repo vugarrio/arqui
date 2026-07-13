@@ -49,6 +49,11 @@ repiten aquí).
   réplicas/datos locales (regla dura de [design-drivers.md](../docs/design-drivers.md)).
 - El callback del banco mock **no lleva JWT**: se autentica con HMAC-SHA256 (`X-Signature`)
   verificado en el adapter, sobre el body cacheado (`BankCallbackBodyCachingFilter`).
+- **Backoffice (fase 4, ROLE_ADMIN)**: superficie `/api/admin/orders/**` (listado
+  cross-usuario paginado en BD, detalle, y las transiciones `ship`/`deliver` que expone
+  al gestor las `Order.markShipped`/`markDelivered` ya modeladas en fase 2) más
+  `GET /api/stock` (consulta batch, sin lock — el pesimista es del checkout). El CMS es el
+  único llamante. No emite eventos: nadie los consume aún (llegarán con el transportista).
 - Vaciado del carrito y disparo del callback del banco mock: **diferidos a after-commit**
   (`TransactionSynchronization`) — evita que un efecto no transaccional (Redis, HTTP) se vea
   antes de que la transacción de Postgres que lo origina haya confirmado.
