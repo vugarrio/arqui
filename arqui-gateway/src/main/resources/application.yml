@@ -45,11 +45,11 @@ spring:
               predicates:
                 - Path=/api/products/**
             # order expone las MISMAS rutas que el gateway: sin rewrite
-            # (carrito, pedidos, stock, cupones y el callback del banco van todos a :8084)
+            # (carrito, pedidos, stock, cupones, backoffice admin y el callback del banco van todos a :8084)
             - id: order
               uri: ${services.order}
               predicates:
-                - Path=/api/cart/**,/api/orders/**,/api/stock/**,/api/coupons/**,/api/payments/**
+                - Path=/api/cart/**,/api/orders/**,/api/stock/**,/api/coupons/**,/api/payments/**,/api/admin/**
 
 logging:
   level:
