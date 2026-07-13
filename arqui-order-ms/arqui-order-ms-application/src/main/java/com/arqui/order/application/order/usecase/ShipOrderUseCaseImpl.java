@@ -1,0 +1,38 @@
+package com.arqui.order.application.order.usecase;
+
+import com.arqui.order.application.port.in.order.ShipOrderUseCase;
+import com.arqui.order.application.port.out.persistence.OrderRepository;
+import com.arqui.order.domain.exception.OrderNotFoundException;
+import com.arqui.order.domain.order.Order;
+import com.arqui.order.domain.shared.OrderId;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.time.Clock;
+
+/**
+ * Transición de gestor. La validación de estado (solo desde PAID) la hace el agregado
+ * (markShipped, I-4); el save con @Version cubre la carrera entre dos gestores.
+ */
+public class ShipOrderUseCaseImpl implements ShipOrderUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(ShipOrderUseCaseImpl.class);
+
+    private final OrderRepository orderRepository;
+    private final Clock clock;
+
+    public ShipOrderUseCaseImpl(OrderRepository orderRepository, Clock clock) {
+        this.orderRepository = orderRepository;
+        this.clock = clock;
+    }
+
+    @Override
+    public Order execute(OrderId orderId) {
+        var order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new OrderNotFoundException(orderId.value().toString()));
+        order.markShipped(clock.instant());
+        var saved = orderRepository.save(order);
+        log.info("Pedido {} → SHIPPED (backoffice)", orderId.value());
+        return saved;
+    }
+}

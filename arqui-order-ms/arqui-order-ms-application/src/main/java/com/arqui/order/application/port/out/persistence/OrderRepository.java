@@ -22,6 +22,15 @@ public interface OrderRepository {
     List<Order> findByUserId(UUID userId);
 
     /**
+     * Backoffice (fase 4): página cross-usuario, más recientes primero. Paginación en BD —
+     * a diferencia de findByUserId, este listado crece sin límite. statusToken null = todos.
+     */
+    List<Order> findPageByStatus(String statusToken, int page, int size);
+
+    /** Backoffice (fase 4): total para la paginación. statusToken null = todos. */
+    long countByStatus(String statusToken);
+
+    /**
      * UC-08: PENDING_PAYMENT con expires_at &lt;= now. Índice parcial en BD
      * (WHERE status = 'PENDING_PAYMENT'). Sin lock: la idempotencia de ExpireOrderUseCase
      * absorbe candidatos duplicados entre instancias.
