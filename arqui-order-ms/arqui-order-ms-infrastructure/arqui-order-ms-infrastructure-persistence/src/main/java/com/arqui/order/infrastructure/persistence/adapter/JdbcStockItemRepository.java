@@ -76,6 +76,15 @@ public class JdbcStockItemRepository implements StockItemRepository {
     }
 
     @Override
+    public List<StockItem> findByIds(Collection<UUID> productIds) {
+        // Lectura batch SIN lock (consulta del backoffice): findAllById hidrata el agregado
+        // completo (reservas incluidas), necesario para calcular available = onHand − reservas.
+        return StreamSupport.stream(springDataRepository.findAllById(productIds).spliterator(), false)
+                .map(StockItemPersistenceMapper::toDomain)
+                .toList();
+    }
+
+    @Override
     public Optional<StockItem> findByIdLocking(UUID productId) {
         var locked = jdbcTemplate.queryForList(
                 "SELECT product_id FROM stock_item WHERE product_id = :id FOR UPDATE",

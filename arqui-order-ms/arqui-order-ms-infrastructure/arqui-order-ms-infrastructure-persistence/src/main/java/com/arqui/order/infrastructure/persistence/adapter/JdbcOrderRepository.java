@@ -6,6 +6,8 @@ import com.arqui.order.domain.shared.OrderId;
 import com.arqui.order.infrastructure.persistence.entity.OrderEntity;
 import com.arqui.order.infrastructure.persistence.mapper.OrderPersistenceMapper;
 import com.arqui.order.infrastructure.persistence.repository.SpringDataOrderRepository;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -54,6 +56,22 @@ public class JdbcOrderRepository implements OrderRepository {
         return springDataRepository.findByUserIdOrderByIdDesc(userId).stream()
                 .map(OrderPersistenceMapper::toDomain)
                 .toList();
+    }
+
+    @Override
+    public List<Order> findPageByStatus(String statusToken, int page, int size) {
+        var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        var entities = statusToken == null
+                ? springDataRepository.findAll(pageable)
+                : springDataRepository.findByStatus(statusToken, pageable);
+        return entities.getContent().stream().map(OrderPersistenceMapper::toDomain).toList();
+    }
+
+    @Override
+    public long countByStatus(String statusToken) {
+        return statusToken == null
+                ? springDataRepository.count()
+                : springDataRepository.countByStatus(statusToken);
     }
 
     @Override
