@@ -7,6 +7,56 @@ aquí no se repite, solo se enlaza.
 
 ---
 
+## 0. Mapa de tópicos: quién produce, quién consume
+
+```mermaid
+flowchart TD
+    PR["product-ms<br/>outbox + relay"]
+    TP1[("arqui.product.events<br/>key = productId")]
+    OC["order-ms<br/>grupo: order-ms"]
+    OR["order-ms<br/>outbox + relay"]
+    TP2[("arqui.order.events<br/>key = orderId")]
+    NC["notification-ms<br/>grupo: notification-ms<br/>offset: earliest"]
+    BC["billing-ms<br/>grupo: billing-ms<br/>offset: latest"]
+
+    DLQ1[["arqui.order.dlq.product-events"]]
+    DLQ2[["arqui.notification.dlq.order-events"]]
+    DLQ3[["arqui.billing.dlq.order-events"]]
+
+    PR -->|"ProductPublished, ProductUpdated,<br/>PriceChanged, ProductDiscontinued"| TP1
+    TP1 --> OC
+    OC -.->|mismo servicio, también publica| OR
+    OR -->|"OrderPaid v2, OrderExpired v1"| TP2
+    TP2 --> NC
+    TP2 --> BC
+
+    OC -.->|venenoso| DLQ1
+    NC -.->|venenoso| DLQ2
+    BC -.->|venenoso| DLQ3
+
+    classDef topic fill:#E1F5EE,stroke:#0F6E56,color:#04342C;
+    classDef svc fill:#EEEDFE,stroke:#534AB7,color:#26215C;
+    classDef dlq fill:#F1EFE8,stroke:#888780,color:#2C2C2A,stroke-dasharray: 3 3;
+    class TP1,TP2 topic;
+    class PR,OC,OR,NC,BC svc;
+    class DLQ1,DLQ2,DLQ3 dlq;
+```
+
+Dos tópicos, tres grupos de consumidores. Los tres consumidores comparten el mismo patrón
+(deserialización `String` + parseo manual del envelope + `DefaultErrorHandler` con
+`DeadLetterPublishingRecoverer` a su propia DLQ), pero difieren en dos puntos deliberados:
+
+- **`auto-offset-reset`**: order-ms y notification-ms arrancan en `earliest`; billing-ms
+  arranca en `latest` (F4B-A2) — no se facturan retroactivamente pedidos pagados antes de su
+  despliegue.
+- **`OrderExpired`**: notification-ms y billing-ms lo ignoran con ack (solo procesan
+  `OrderPaid`); si algún día les importa un evento nuevo de `arqui.order.events`, nada les
+  avisará — el parseo del envelope descarta en silencio lo que no reconoce.
+
+Detalle de eventos, tablas y JSON Schema por micro: [architecture.md](architecture.md#comunicación-asíncrona-eventos--order-ms-ya-produce-y-consume).
+
+---
+
 ## 1. Por qué Outbox y no `KafkaTemplate` directo
 
 ### El problema: doble escritura sin transacción compartida
