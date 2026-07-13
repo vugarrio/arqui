@@ -10,7 +10,9 @@ info:
       `ROLE_USER`. El `cartId` y el dueño del pedido se derivan del `sub` del token — el
       cliente nunca los envía. El detalle de un pedido ajeno responde `404` (no se filtra su
       existencia).
-    - **Administración** (`/api/stock/**`, `/api/coupons/**`): requiere `ROLE_ADMIN`.
+    - **Administración** (`/api/stock/**`, `/api/coupons/**`, `/api/admin/**`): requiere
+      `ROLE_ADMIN`. El backoffice de pedidos (`/api/admin/orders/**`) lista cross-usuario
+      y ejecuta las transiciones de gestor (`ship`/`deliver`).
     - **Callback del banco** (`/api/payments/bank-callback`): sistema externo sin JWT. La ruta
       es pública en la cadena JWT, pero el adapter verifica una firma **HMAC** (`X-Signature`)
       antes de tocar nada. Sin firma válida → `401`.
@@ -46,6 +48,8 @@ tags:
     description: Administración de existencias — requiere rol de administración
   - name: coupons
     description: Administración de cupones (fase 4) — requiere rol de administración
+  - name: admin-orders
+    description: Backoffice de pedidos (fase 4) — requiere rol de administración
   - name: payments
     description: Callback del banco (sistema externo, autenticado por HMAC)
 
@@ -322,6 +326,160 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/admin/orders:
+    get:
+      tags: [admin-orders]
+      summary: Listar pedidos de la tienda (backoffice)
+      description: |
+        Listado cross-usuario para el gestor, más recientes primero, con filtro opcional
+        por estado. Paginación en BD (a diferencia de /api/orders, que pagina en memoria
+        la lista de un solo usuario). Cada resumen incluye el userId del dueño.
+      operationId: listOrdersAdmin
+      x-required-roles: [ROLE_ADMIN]
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/OrderStatus' }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Página de pedidos de la tienda
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderPageResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/admin/orders/{id}:
+    get:
+      tags: [admin-orders]
+      summary: Detalle de un pedido (backoffice, cualquier usuario)
+      operationId: getOrderAdmin
+      x-required-roles: [ROLE_ADMIN]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Pedido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: No existe
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/admin/orders/{id}/ship:
+    post:
+      tags: [admin-orders]
+      summary: Marcar enviado (PAID → SHIPPED)
+      description: |
+        Transición de gestor sobre pedidos con líneas físicas. Acción-recurso y no PATCH
+        a propósito (mismo criterio que coupons/deactivate): es una de las dos únicas
+        mutaciones legales del backoffice. Un pedido 100 % digital nunca pasa por aquí
+        (entrega directa al pagar).
+      operationId: shipOrder
+      x-required-roles: [ROLE_ADMIN]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Pedido en SHIPPED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: No existe
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: El pedido no está en PAID (`code = INVALID_STATE_TRANSITION`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/admin/orders/{id}/deliver:
+    post:
+      tags: [admin-orders]
+      summary: Marcar entregado (SHIPPED → DELIVERED)
+      operationId: deliverOrder
+      x-required-roles: [ROLE_ADMIN]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Pedido en DELIVERED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: No existe
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: El pedido no está en SHIPPED (`code = INVALID_STATE_TRANSITION`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/stock:
+    get:
+      tags: [stock]
+      summary: Consultar existencias de un lote de productos
+      description: |
+        Lectura batch para el CMS (la tabla de productos pide su página entera de una vez).
+        Devuelve SOLO los productos con ficha de stock: digitales e ids desconocidos se
+        omiten en silencio — el front pinta "—". Sin lock: la protección pesimista de I-7
+        es del checkout, no de una consulta.
+      operationId: listStockLevels
+      x-required-roles: [ROLE_ADMIN]
+      parameters:
+        - name: productIds
+          in: query
+          required: true
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Existencias de los productos encontrados
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/StockResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /api/stock/{productId}/receipts:
     post:
@@ -663,6 +821,10 @@ components:
       required: [id, status, createdAt, total, taxTotal, taxBreakdown, lines, paymentAttemptsUsed, paymentAttemptsMax, fullyDigital]
       properties:
         id: { type: string, format: uuid }
+        userId:
+          type: string
+          format: uuid
+          description: Dueño del pedido. Siempre viaja; imprescindible en las superficies admin.
         status: { $ref: '#/components/schemas/OrderStatus' }
         createdAt: { type: string, format: date-time }
         expiresAt:
@@ -719,6 +881,10 @@ components:
       required: [id, status, createdAt, total, itemCount]
       properties:
         id: { type: string, format: uuid }
+        userId:
+          type: string
+          format: uuid
+          description: Dueño del pedido. Siempre viaja; imprescindible en las superficies admin.
         status: { $ref: '#/components/schemas/OrderStatus' }
         createdAt: { type: string, format: date-time }
         total: { $ref: '#/components/schemas/Money' }
