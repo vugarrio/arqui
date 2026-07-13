@@ -1,5 +1,6 @@
-import type { ProductResponse } from '@arqui/shared';
+import type { ProductResponse, StockLevel } from '@arqui/shared';
 import { Link } from '@tanstack/react-router';
+import { PackagePlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -18,6 +19,8 @@ interface ProductTableProps {
   currentPage: number;
   pageSize: number;
   onPageChange: (page: number) => void;
+  stockLevels: Map<string, StockLevel>;
+  onReceiveStock: (product: ProductResponse) => void;
 }
 
 function formatMoney(amount: number, currency: string): string {
@@ -27,6 +30,28 @@ function formatMoney(amount: number, currency: string): string {
   }).format(amount);
 }
 
+// Físico con ficha → "disponible / totales" (disponible en rojo si 0). Digital
+// o sin ficha (borrador aún no replicado) → "—".
+function StockCell({
+  product,
+  level,
+}: {
+  product: ProductResponse;
+  level?: StockLevel;
+}) {
+  if (product.type === 'DIGITAL' || !level) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+  return (
+    <span className="text-sm">
+      <span className={level.available === 0 ? 'font-medium text-red-600' : ''}>
+        {level.available}
+      </span>
+      <span className="text-muted-foreground"> / {level.onHand}</span>
+    </span>
+  );
+}
+
 export function ProductTable({
   products,
   loading,
@@ -34,6 +59,8 @@ export function ProductTable({
   currentPage,
   pageSize,
   onPageChange,
+  stockLevels,
+  onReceiveStock,
 }: ProductTableProps) {
   const totalPages = Math.ceil(totalElements / pageSize);
 
@@ -47,6 +74,7 @@ export function ProductTable({
               <TableHead>Nombre</TableHead>
               <TableHead>Tipo</TableHead>
               <TableHead>Precio</TableHead>
+              <TableHead>Stock</TableHead>
               <TableHead>Estado</TableHead>
               <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
@@ -55,7 +83,7 @@ export function ProductTable({
             {loading ? (
               <TableRow>
                 <TableCell
-                  colSpan={6}
+                  colSpan={7}
                   className="text-center py-10 text-muted-foreground"
                 >
                   Cargando...
@@ -64,7 +92,7 @@ export function ProductTable({
             ) : products.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={6}
+                  colSpan={7}
                   className="text-center py-10 text-muted-foreground"
                 >
                   No se encontraron productos
@@ -87,17 +115,35 @@ export function ProductTable({
                     )}
                   </TableCell>
                   <TableCell>
+                    <StockCell
+                      product={product}
+                      level={stockLevels.get(product.id)}
+                    />
+                  </TableCell>
+                  <TableCell>
                     <ProductStatusBadge status={product.status} />
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="outline" size="sm" asChild>
-                      <Link
-                        to="/products/$productId"
-                        params={{ productId: product.id }}
-                      >
-                        Ver ficha
-                      </Link>
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      {product.type === 'PHYSICAL' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onReceiveStock(product)}
+                        >
+                          <PackagePlus className="mr-1 h-3.5 w-3.5" />
+                          Recibir
+                        </Button>
+                      )}
+                      <Button variant="outline" size="sm" asChild>
+                        <Link
+                          to="/products/$productId"
+                          params={{ productId: product.id }}
+                        >
+                          Ver ficha
+                        </Link>
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))
