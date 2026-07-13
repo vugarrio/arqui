@@ -1,0 +1,31 @@
+# Configuración cloud: TODO por variables de entorno, sin valores hardcodeados.
+# Sin DB_URL/DB_USER/DB_PD o KAFKA_BROKERS el arranque falla rápido — mejor que
+# arrancar contra un localhost que no existe (conventions.md#perfiles-de-configuración).
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${JWT_JWKS_URI}
+
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PD}
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS}
+
+# En cloud se deshabilita la documentación API por seguridad
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true

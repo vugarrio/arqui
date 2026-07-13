@@ -2,9 +2,14 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { AxiosError } from 'axios';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { InvoicePanel } from '@/features/orders/components/invoice-panel';
 import { OrderStatusBadge } from '@/features/orders/components/order-status-badge';
 import { PaymentPanel } from '@/features/orders/components/payment-panel';
 import { useOrderQuery } from '@/features/orders/hooks/useOrders';
+
+// Estados en los que el pedido ya está cobrado: la factura existe (o se está
+// emitiendo). Fuera de ellos no tiene sentido consultar billing-ms.
+const INVOICED_STATUSES = ['PAID', 'SHIPPED', 'DELIVERED'];
 
 function formatMoney(amount: number, currency: string): string {
   return new Intl.NumberFormat('es-ES', {
@@ -184,6 +189,10 @@ function OrderDetailPage() {
                 </p>
               </div>
             )}
+
+          {INVOICED_STATUSES.includes(order.status) && (
+            <InvoicePanel orderId={order.id} />
+          )}
         </div>
 
         {/* key: fuerza remount al cambiar de intento de pago, así el panel

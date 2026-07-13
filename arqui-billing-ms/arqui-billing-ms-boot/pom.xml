@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.billing</groupId>
+        <artifactId>arqui-billing-ms</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-billing-ms-boot</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-billing-ms-boot</name>
+    <description>Composition root: único JAR ejecutable. BeanConfiguration (use cases + frontera transaccional), seguridad JWT, perfiles, Liquibase, ArchUnit</description>
+
+    <dependencies>
+        <!-- El boot ensambla el grafo completo: todos los adapters en el classpath -->
+        <dependency>
+            <groupId>com.arqui.billing</groupId>
+            <artifactId>arqui-billing-ms-infrastructure-persistence</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.billing</groupId>
+            <artifactId>arqui-billing-ms-infrastructure-messaging</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.billing</groupId>
+            <artifactId>arqui-billing-ms-infrastructure-rest</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.billing</groupId>
+            <artifactId>arqui-billing-ms-infrastructure-pdf</artifactId>
+        </dependency>
+
+        <!-- Liquibase en Boot 4: liquibase-core NO basta — la autoconfiguración vive
+             en el módulo spring-boot-liquibase (autoconfigure modularizado). Sin él,
+             spring.liquibase.* se ignora en silencio y el esquema nunca se crea. -->
+        <dependency>
+            <groupId>org.liquibase</groupId>
+            <artifactId>liquibase-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-liquibase</artifactId>
+        </dependency>
+
+        <!-- Actuator para health check, métricas y loggers en caliente -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- Resource server: valida los JWT RS256 emitidos por user-ms (JWKS) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+
+        <!-- Micrometer Tracing (OTel): en Boot 4 hacen falta las dos piezas (gotcha
+             architecture.md). Cuando el rollout LGTM llegue aquí, sustituir el par por
+             spring-boot-starter-opentelemetry (ver docs/observability.md). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing-bridge-otel</artifactId>
+        </dependency>
+
+        <!-- Tests: ArchUnit (fronteras + naming) y slice de seguridad del controller -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Boot 4 modulariza los slices de test: @WebMvcTest vive en su starter propio -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Spring Boot Plugin: genera el uber-JAR ejecutable -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring-boot.version}</version>
+                <configuration>
+                    <mainClass>com.arqui.billing.boot.BillingMsApplication</mainClass>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

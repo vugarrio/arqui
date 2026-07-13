@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.billing</groupId>
+        <artifactId>arqui-billing-ms-infrastructure</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-billing-ms-infrastructure-messaging</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-billing-ms-infrastructure-messaging</name>
+    <description>Consumer de arqui.order.events (OrderPaid v1/v2 → IssueInvoiceUseCase; OrderExpired se ignora con ack; DLQ arqui.billing.dlq.order-events). Patrón notification-ms fase 3. SIN producer/outbox: billing no publica eventos (analysis §5)</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.arqui.billing</groupId>
+            <artifactId>arqui-billing-ms-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.billing</groupId>
+            <artifactId>arqui-billing-ms-application</artifactId>
+        </dependency>
+
+        <!-- Boot 4 modulariza la autoconfig de Kafka: spring-kafka a pelo NO trae
+             KafkaTemplate/listener factories — hace falta el starter (como notification-ms) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
+        <!-- Deserialización manual del envelope (JsonMapper, Jackson 3) -->
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+
+        <!-- Tests de contrato: valida los fixtures contra los JSON Schema de order-ms -->
+        <dependency>
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+</project>

@@ -1,0 +1,84 @@
+# Capa común (conventions.md#perfiles-de-configuración): SIN URLs ni credenciales.
+# Lo que depende del entorno vive en application-local.yml / application-cloud.yml.
+
+spring:
+  application:
+    name: arqui-billing-ms
+
+  profiles:
+    default: local   # arrancar sin argumentos = desarrollo local
+
+  threads:
+    virtual:
+      enabled: true  # Virtual Threads: I/O-bound imperativo, sin WebFlux
+
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:10}
+      minimum-idle: ${HIKARI_MIN_IDLE:2}
+      connection-timeout: ${HIKARI_CONN_TIMEOUT:30000}
+      pool-name: billing-hikari-pool
+
+  liquibase:
+    change-log: classpath:db/changelog.xml
+    enabled: true
+
+  kafka:
+    # bootstrap-servers en los perfiles. Consumer de arqui.order.events:
+    # deserialización manual (String) — el envelope versionado se parsea en messaging.
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # F4B-A2 (sin retroactividad): solo se facturan pedidos pagados tras el despliegue
+      auto-offset-reset: latest
+    # El DeadLetterPublishingRecoverer publica en la DLQ con este template
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+server:
+  port: ${SERVER_PORT:8086}
+
+billing:
+  order-events:
+    topic: arqui.order.events
+    group: billing-ms
+    dlq: arqui.billing.dlq.order-events
+  # Datos del emisor (F4B-A5): configuración tipada, se CONGELAN en cada factura al
+  # emitir — si esto cambia, las facturas ya emitidas no cambian (I-3).
+  seller:
+    legal-name: Arqui Tienda Demo S.L.
+    tax-id: B00000000
+    address: Calle Falsa 123, 28080 Madrid
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,env,loggers
+  endpoint:
+    health:
+      show-details: when-authorized
+  tracing:
+    # x-user-id la pone el gateway desde el JWT validado; x-external-request-id el
+    # cliente. Baggage las vuelca al MDC (logs) y las propagaría aguas abajo.
+    baggage:
+      remote-fields: x-user-id, x-external-request-id
+      correlation:
+        fields: x-user-id, x-external-request-id
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+    enabled: true
+  api-docs:
+    path: /v3/api-docs
+    enabled: true
+    version: openapi_3_0   # el Swagger UI bundled no soporta 3.1
+
+logging:
+  level:
+    com.arqui.billing: INFO
+    org.apache.kafka: WARN

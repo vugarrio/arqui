@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.billing</groupId>
+        <artifactId>arqui-billing-ms</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-billing-ms-domain</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-billing-ms-domain</name>
+    <description>Modelo puro: Invoice (root inmutable, issue/reconstitute) + VOs (InvoiceNumber, InvoiceLine, TaxLine, DiscountSnapshot, SellerSnapshot, InvoiceId). Sin Spring, sin slf4j (design.md §3)</description>
+
+    <dependencies>
+        <!-- UUID v7 para InvoiceId, como el resto de roots del monorepo -->
+        <dependency>
+            <groupId>com.github.f4b6a3</groupId>
+            <artifactId>uuid-creator</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

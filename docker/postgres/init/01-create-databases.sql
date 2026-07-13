@@ -26,3 +26,11 @@ CREATE DATABASE productdb
 CREATE DATABASE orderdb
     WITH OWNER = arqui_owner
     ENCODING = 'UTF8';
+
+-- Base de datos del servicio de facturación (database-per-service: solo billing-ms la toca)
+-- OJO: este script solo corre en el PRIMER arranque del volumen; si ya tienes el volumen
+-- creado, ejecuta a mano:  docker exec arqui_postgres psql -U arqui_owner -d postgres \
+--   -c "CREATE DATABASE billingdb WITH OWNER = arqui_owner ENCODING = 'UTF8';"
+CREATE DATABASE billingdb
+    WITH OWNER = arqui_owner
+    ENCODING = 'UTF8';

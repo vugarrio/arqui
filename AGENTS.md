@@ -13,6 +13,7 @@ Punto de entrada para agentes. Para el detalle de cada pieza, sigue los enlaces.
 | arqui-notification-ms | Email/SMS/SSE (REST :8082) | Java 25 · Boot 4 | [AGENTS.md](arqui-notification-ms/AGENTS.md) |
 | arqui-product-ms | Ficha de producto y precio, fuente de verdad de la tienda (REST :8085) | Java 25 · Boot 4.1 | [AGENTS.md](arqui-product-ms/AGENTS.md) |
 | arqui-order-ms | Carrito, checkout, pedidos, stock/reservas, pago con banco mock (REST :8084) | Java 25 · Boot 4.1 | [AGENTS.md](arqui-order-ms/AGENTS.md) |
+| arqui-billing-ms | Facturación: factura simplificada inmutable desde `OrderPaid`, PDF bajo demanda (REST :8086) | Java 25 · Boot 4.1 | [AGENTS.md](arqui-billing-ms/AGENTS.md) |
 | arqui-web | Frontend: web pública (:5174) + CMS (:5175) | React 19 · Vite | [AGENTS.md](arqui-web/AGENTS.md) |
 
 > `arqui-web-vue/` es el frontend Vue **legado** (:5173), en retirada tras la migración a React.
@@ -26,7 +27,7 @@ Punto de entrada para agentes. Para el detalle de cada pieza, sigue los enlaces.
 
 ## Reglas de oro
 
-- Database-per-service (lógico en local: `userdb`, `catalogdb`, `notificationdb`, `productdb`, `orderdb` en un Postgres).
+- Database-per-service (lógico en local: `userdb`, `catalogdb`, `notificationdb`, `productdb`, `orderdb`, `billingdb` en un Postgres).
 - API-first: el contrato va primero; los controllers implementan interfaces generadas.
 - Un hecho, una fuente: lo común vive en `docs/conventions.md`; los micros enlazan, no copian.
 - Los docs apuntan al código (enlaces a `.yaml`/`.proto`/clases), nunca lo copian.

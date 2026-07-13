@@ -2,6 +2,7 @@ import { selectUserName, useAuthStore } from '@arqui/shared';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import {
   ChevronRight,
+  FileText,
   LayoutDashboard,
   LogOut,
   Package,
@@ -37,6 +38,7 @@ const navItems: Array<{
   { title: 'Usuarios', to: '/users', icon: Users },
   { title: 'Productos', to: '/products', icon: Package },
   { title: 'Pedidos', to: '/orders', icon: ShoppingCart },
+  { title: 'Facturas', to: '/invoices', icon: FileText },
   { title: 'Cupones', to: '/coupons', icon: TicketPercent },
 ];
 

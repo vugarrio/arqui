@@ -1,0 +1,295 @@
+openapi: 3.0.3
+info:
+  title: Billing API
+  description: |
+    Facturación de la tienda (billing-ms, fase 4). SOLO LECTURA: la factura se emite
+    automáticamente al consumir OrderPaid; ninguna operación humana crea, edita o borra
+    facturas (I-3). Autorización: dueño (sub del JWT == userId de la factura) o gestor
+    (ROLE_ADMIN). Dueño ajeno recibe 404 (no se filtra existencia); gestor sin rol, 403.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8086
+    description: Directo al micro (desarrollo)
+  - url: http://localhost:8080
+    description: A través del gateway
+
+security:
+  - bearerJwt: []
+
+tags:
+  - name: invoices
+    description: Consulta y descarga de facturas
+
+paths:
+  /api/invoices/by-order/{orderId}:
+    get:
+      tags: [invoices]
+      operationId: getInvoiceByOrder
+      summary: Factura de un pedido (dueño o gestor)
+      description: |
+        404 mientras la factura no exista (la web lo trata como "generándose" —
+        consistencia eventual entre el pago y la emisión) y también si el pedido
+        es de otro usuario (no se filtra existencia).
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Factura del pedido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/invoices/{invoiceId}:
+    get:
+      tags: [invoices]
+      operationId: getInvoice
+      summary: Detalle de una factura (dueño o gestor)
+      parameters:
+        - name: invoiceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Detalle de la factura
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/invoices/{invoiceId}/pdf:
+    get:
+      tags: [invoices]
+      operationId: downloadInvoicePdf
+      summary: Descarga del PDF (dueño o gestor)
+      description: |
+        Render bajo demanda (I-6: el PDF es proyección determinista de los datos, nunca
+        se persiste). Content-Disposition: attachment; filename="F2026-000123.pdf".
+      parameters:
+        - name: invoiceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: PDF de la factura
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/invoices:
+    get:
+      tags: [invoices]
+      operationId: listInvoices
+      summary: Listado paginado (solo gestor, CMS)
+      description: Orden por fecha de emisión descendente. Gestor sin rol ADMIN → 403.
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Página de facturas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoicePageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    bearerJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Unauthorized:
+      description: Token JWT ausente, inválido o expirado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: El token no tiene el rol requerido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: La factura no existe (o no es del usuario — no se filtra existencia)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    InvoiceResponse:
+      type: object
+      required: [id, number, orderId, issuedAt, paidAt, currency, total, taxTotal, lines, taxBreakdown, seller]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+          description: Número completo serie-correlativo
+          example: F2026-000123
+        orderId:
+          type: string
+          format: uuid
+        issuedAt:
+          type: string
+          format: date-time
+          description: Emisión de la factura (define la serie, I-8)
+        paidAt:
+          type: string
+          format: date-time
+          description: Pago del pedido (del evento OrderPaid)
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          example: EUR
+        total:
+          type: number
+          description: Total cobrado, neto de descuento, IVA incluido (copia literal del evento, I-4)
+        taxTotal:
+          type: number
+        discount:
+          $ref: '#/components/schemas/DiscountResponse'
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceLineResponse'
+        taxBreakdown:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaxLineResponse'
+        seller:
+          $ref: '#/components/schemas/SellerResponse'
+
+    InvoiceLineResponse:
+      type: object
+      required: [productId, sku, name, quantity, unitPrice]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          type: string
+        quantity:
+          type: integer
+        unitPrice:
+          type: number
+
+    TaxLineResponse:
+      type: object
+      required: [ratePct, base, tax]
+      properties:
+        ratePct:
+          type: number
+          example: 21
+        base:
+          type: number
+        tax:
+          type: number
+
+    DiscountResponse:
+      type: object
+      required: [code, type, value, amount]
+      properties:
+        code:
+          type: string
+          example: VERANO10
+        type:
+          type: string
+          enum: [PERCENT, FIXED_AMOUNT]
+        value:
+          type: number
+        amount:
+          type: number
+          description: Importe descontado (positivo)
+
+    SellerResponse:
+      type: object
+      required: [legalName, taxId, address]
+      properties:
+        legalName:
+          type: string
+        taxId:
+          type: string
+        address:
+          type: string
+
+    InvoicePageResponse:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceResponse'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+
+    ErrorResponse:
+      type: object
+      required: [status, code, message, timestamp]
+      properties:
+        status:
+          type: integer
+        code:
+          type: string
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
