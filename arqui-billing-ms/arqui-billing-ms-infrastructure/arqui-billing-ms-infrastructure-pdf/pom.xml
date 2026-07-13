@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.billing</groupId>
+        <artifactId>arqui-billing-ms-infrastructure</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-billing-ms-infrastructure-pdf</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-billing-ms-infrastructure-pdf</name>
+    <description>Adapter del port InvoicePdfRenderer con OpenPDF: plantilla programática, render bajo demanda (I-6: el PDF es proyección determinista, nunca fuente de verdad)</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.arqui.billing</groupId>
+            <artifactId>arqui-billing-ms-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.billing</groupId>
+            <artifactId>arqui-billing-ms-application</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+        </dependency>
+        <!-- Solo @Component: el adapter es un bean, sin más Spring que eso -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

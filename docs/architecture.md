@@ -88,6 +88,12 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
   destinatario con `GET /users/{id}` a user-ms **fuera del camino crítico**, autenticado
   con una cuenta de servicio interina (seed 104, hasta OAuth2/fase 5). Diseño:
   [arqui-notification-ms/docs/design-fase3-order-paid.md](../arqui-notification-ms/docs/design-fase3-order-paid.md).
+- **billing-ms consume `OrderPaid` v1/v2** (fase 4, tercer consumer): emite la factura
+  simplificada inmutable con numeración correlativa sin huecos (misma transacción:
+  contador `FOR UPDATE` + factura + `processed_events`); DLQ
+  `arqui.billing.dlq.order-events`; ignora `OrderExpired` con ack; arranca en `latest`
+  (sin retroactividad). **No publica eventos** (nadie consume `InvoiceIssued`; sin outbox
+  a propósito). Diseño: [arqui-billing-ms/docs/design.md](../arqui-billing-ms/docs/design.md).
 - catalog-ms sigue sin producer/consumer hasta que se implemente su masterdata (categorías,
   IVA, marcas) — hoy product-ms y order-ms mantienen sus réplicas de masterdata sembradas
   por Liquibase (contexto `local`), no por evento.
@@ -180,6 +186,7 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
      publican: product-ms (Product*, PriceChanged) ✅ · order-ms (OrderPaid,
      OrderExpired) ✅ · catalog-ms (CategoryChanged, TaxRateChanged) ⏳ no implementado
      consumen: order-ms (Product*) ✅ · notification-ms (OrderPaid) ✅
+              · billing-ms :8086 (OrderPaid → factura, fase 4) ✅
 ```
 
 ### Reparto de responsabilidades
@@ -192,6 +199,7 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
 | catalog-ms | **Se redefine como masterdata**: taxonomía de categorías, tipos de IVA, marcas. Publica eventos de referencia; **nunca en camino crítico** (se consume por eventos/caché). | existente |
 | user-ms | Suma direcciones de envío (el pedido copia la dirección como snapshot inmutable). | existente |
 | notification-ms | Consume `OrderPaid` → email de confirmación y entrega de productos digitales (submódulo `-messaging` nuevo; el resto del micro, intacto). | **implementado** (fase 3) |
+| billing-ms :8086 | **Nuevo (fase 4).** Factura simplificada inmutable desde `OrderPaid` (numeración sin huecos por serie anual, `billingdb`), consulta dueño/gestor y **PDF bajo demanda** (OpenPDF). No publica eventos. Gateway: `/api/invoices/**`. | **implementado**; pendiente E2E con frontends |
 
 **Pagos: módulo, no micro (decisión 2026-07).** El dominio de pagos (máquina de estados
 `PaymentIntent → AUTHORIZED/FAILED/...`, idempotencia de cobros, registro auditable, adapter

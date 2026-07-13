@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.billing</groupId>
+        <artifactId>arqui-billing-ms</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-billing-ms-infrastructure</artifactId>
+    <packaging>pom</packaging>
+    <name>arqui-billing-ms-infrastructure</name>
+    <description>Módulo contenedor de adapters de infraestructura (un submódulo por adapter)</description>
+
+    <modules>
+        <module>arqui-billing-ms-infrastructure-persistence</module>
+        <module>arqui-billing-ms-infrastructure-messaging</module>
+        <module>arqui-billing-ms-infrastructure-rest</module>
+        <module>arqui-billing-ms-infrastructure-pdf</module>
+    </modules>
+
+</project>

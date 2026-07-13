@@ -10,7 +10,7 @@
 | Arquitectura objetivo de la tienda (product-ms + order-ms **implementados**, fases 1-2; masterdata de catalog-ms y consumer de notification-ms siguen diseñados) | [architecture.md](architecture.md#ampliación-tienda--arquitectura-objetivo-fases-1-2-implementadas-resto-diseñado) |
 | Análisis y diseño de product-ms (dominio, eventos, outbox, API) | [arqui-product-ms/docs/analysis.md](../arqui-product-ms/docs/analysis.md) + [design.md](../arqui-product-ms/docs/design.md) |
 | Análisis y diseño de order-ms (carrito, checkout, pago, stock, frontera de `payment`) | [arqui-order-ms/docs/analysis.md](../arqui-order-ms/docs/analysis.md) + [design.md](../arqui-order-ms/docs/design.md) |
-| Análisis y diseño de billing-ms (facturación — **diseñado, NO implementado**; entrada autosuficiente para el agente que lo implemente) | [arqui-billing-ms/docs/analysis.md](../arqui-billing-ms/docs/analysis.md) + [design.md](../arqui-billing-ms/docs/design.md) |
+| Análisis y diseño de billing-ms (facturación — **implementado**, fase 4; pendiente E2E con frontends) | [arqui-billing-ms/docs/analysis.md](../arqui-billing-ms/docs/analysis.md) + [design.md](../arqui-billing-ms/docs/design.md) |
 | Convenciones comunes (stacks, naming hexagonal, paquetes, BD) | [conventions.md](conventions.md) |
 | Política de migraciones de BD | [liquibase.md](liquibase.md) |
 | Observabilidad: Grafana/Loki/Tempo/Prometheus, cómo instrumentar un micro, gotchas (**piloto en product-ms**) | [observability.md](observability.md) |

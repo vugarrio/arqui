@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.arqui.billing</groupId>
+    <artifactId>arqui-billing-ms</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>arqui-billing-ms</name>
+    <description>Microservicio de Facturación - factura simplificada inmutable emitida al consumir OrderPaid (fase 4)</description>
+
+    <!--
+        STACK: Java 25 + Spring Boot 4.1 (línea adelantada del monorepo, como product/order).
+        SIN Lombok ni MapStruct: records y código explícito (conventions.md).
+        Raíz de paquete: com.arqui.billing. Puerto :8086. BD lógica billingdb.
+        Diseño completo en docs/analysis.md + docs/design.md (D-1…D-8, I-1…I-8).
+    -->
+
+    <modules>
+        <module>arqui-billing-ms-domain</module>
+        <module>arqui-billing-ms-application</module>
+        <module>arqui-billing-ms-infrastructure</module>
+        <module>arqui-billing-ms-boot</module>
+    </modules>
+
+    <properties>
+        <java.version>25</java.version>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <spring-boot.version>4.1.0</spring-boot.version>
+        <uuid-creator.version>6.0.0</uuid-creator.version>
+        <openapi-generator.version>7.21.0</openapi-generator.version>
+        <springdoc.version>3.0.3</springdoc.version>
+        <swagger-annotations.version>2.2.45</swagger-annotations.version>
+        <jackson-databind-nullable.version>0.2.9</jackson-databind-nullable.version>
+        <archunit.version>1.4.2</archunit.version>
+        <!-- 1.5.1 = la que usa el contract test de notification-ms (la 3.x cambia de paquetes) -->
+        <json-schema-validator.version>1.5.1</json-schema-validator.version>
+        <!-- OpenPDF (LGPL/MPL — iText descartado por AGPL, design.md D-5) -->
+        <openpdf.version>2.0.3</openpdf.version>
+        <!-- Alineado con la versión que usa spring-boot-testcontainers 4.1.0 -->
+        <testcontainers.version>2.0.5</testcontainers.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Spring Boot BOM -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Módulos internos -->
+            <dependency>
+                <groupId>com.arqui.billing</groupId>
+                <artifactId>arqui-billing-ms-domain</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.billing</groupId>
+                <artifactId>arqui-billing-ms-application</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.billing</groupId>
+                <artifactId>arqui-billing-ms-infrastructure-persistence</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.billing</groupId>
+                <artifactId>arqui-billing-ms-infrastructure-persistence</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.billing</groupId>
+                <artifactId>arqui-billing-ms-infrastructure-messaging</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.billing</groupId>
+                <artifactId>arqui-billing-ms-infrastructure-rest</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.billing</groupId>
+                <artifactId>arqui-billing-ms-infrastructure-pdf</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- UUID v7 - time-ordered, eficiente en índices B-tree -->
+            <dependency>
+                <groupId>com.github.f4b6a3</groupId>
+                <artifactId>uuid-creator</artifactId>
+                <version>${uuid-creator.version}</version>
+            </dependency>
+
+            <!-- Swagger annotations (requeridas por el código generado del openapi-generator) -->
+            <dependency>
+                <groupId>io.swagger.core.v3</groupId>
+                <artifactId>swagger-annotations</artifactId>
+                <version>${swagger-annotations.version}</version>
+            </dependency>
+
+            <!-- Jackson Nullable (requerido por el generado aunque openApiNullable=false) -->
+            <dependency>
+                <groupId>org.openapitools</groupId>
+                <artifactId>jackson-databind-nullable</artifactId>
+                <version>${jackson-databind-nullable.version}</version>
+            </dependency>
+
+            <!-- Springdoc OpenAPI UI -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+
+            <!-- OpenPDF: render del PDF de la factura (adapter -pdf) -->
+            <dependency>
+                <groupId>com.github.librepdf</groupId>
+                <artifactId>openpdf</artifactId>
+                <version>${openpdf.version}</version>
+            </dependency>
+
+            <!-- Testcontainers 2.x (artefactos con prefijo testcontainers-*) -->
+            <dependency>
+                <groupId>org.testcontainers</groupId>
+                <artifactId>testcontainers-bom</artifactId>
+                <version>${testcontainers.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- ArchUnit: fronteras hexagonales y naming -->
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit-junit5</artifactId>
+                <version>${archunit.version}</version>
+            </dependency>
+
+            <!-- Validador JSON Schema para los tests de contrato del consumer (v1/v2 de order-ms) -->
+            <dependency>
+                <groupId>com.networknt</groupId>
+                <artifactId>json-schema-validator</artifactId>
+                <version>${json-schema-validator.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <!-- Dependencias comunes a todos los módulos: solo test.
+         domain y application NO llevan framework en main (application solo slf4j). -->
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.13.0</version>
+                    <configuration>
+                        <release>${maven.compiler.release}</release>
+                        <parameters>true</parameters>
+                    </configuration>
+                </plugin>
+
+                <!-- OpenAPI Generator (gestionado centralmente, lo activa -rest) -->
+                <plugin>
+                    <groupId>org.openapitools</groupId>
+                    <artifactId>openapi-generator-maven-plugin</artifactId>
+                    <version>${openapi-generator.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.3</version>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

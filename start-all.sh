@@ -17,6 +17,7 @@
 #   catalog-ms       :8083  (Java 25, gRPC :9090)
 #   product-ms       :8085  (Java 25, Boot 4)
 #   order-ms         :8084  (Java 25, Boot 4)
+#   billing-ms       :8086  (Java 25, Boot 4, facturación fase 4)
 #   web (Vite)       :5174
 #   cms (Vite)       :5175
 #
@@ -93,6 +94,7 @@ build "user-ms"         "$WORKSPACE_DIR/arqui-user-ms"         "$JAVA21"
 build "notification-ms" "$WORKSPACE_DIR/arqui-notification-ms" "$JAVA25"
 build "product-ms"      "$WORKSPACE_DIR/arqui-product-ms"      "$JAVA25"
 build "order-ms"        "$WORKSPACE_DIR/arqui-order-ms"        "$JAVA25"
+build "billing-ms"      "$WORKSPACE_DIR/arqui-billing-ms"      "$JAVA25"
 build "gateway"         "$WORKSPACE_DIR/arqui-gateway"         "$JAVA25"
 
 if [ ! -d "$WORKSPACE_DIR/arqui-web/node_modules" ]; then
@@ -163,6 +165,9 @@ launch "product-ms" 8085 \
 
 launch "order-ms" 8084 \
   "cd '$WORKSPACE_DIR/arqui-order-ms/arqui-order-ms-boot' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+
+launch "billing-ms" 8086 \
+  "cd '$WORKSPACE_DIR/arqui-billing-ms/arqui-billing-ms-boot' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
 
 # --strictPort: si el 5174 está ocupado Vite falla con error claro
 # en lugar de saltar a otro puerto en silencio
@@ -240,6 +245,8 @@ check_service "product-ms"      "http://localhost:8085/actuator/health" 120 \
   "http://localhost:8085/swagger-ui/index.html"
 check_service "order-ms"        "http://localhost:8084/actuator/health" 120 \
   "http://localhost:8084/swagger-ui/index.html"
+check_service "billing-ms"      "http://localhost:8086/actuator/health" 120 \
+  "http://localhost:8086/swagger-ui/index.html"
 check_service "web"             "http://localhost:5174/" 60 \
   "http://localhost:5174"
 check_service "cms"             "http://localhost:5175/" 60 \

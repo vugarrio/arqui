@@ -50,6 +50,12 @@ spring:
               uri: ${services.order}
               predicates:
                 - Path=/api/cart/**,/api/orders/**,/api/stock/**,/api/coupons/**,/api/payments/**,/api/admin/**
+            # billing expone las MISMAS rutas que el gateway: sin rewrite (fase 4).
+            # Sin rutas públicas: JWT en el edge como el resto (design billing-ms §6)
+            - id: billing
+              uri: ${services.billing}
+              predicates:
+                - Path=/api/invoices/**
 
 logging:
   level:
