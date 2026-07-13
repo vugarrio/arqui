@@ -112,6 +112,7 @@ export interface OrderDiscount {
 
 export interface OrderResponse {
   id: string;
+  userId?: string; // dueño del pedido; siempre poblado (imprescindible en el backoffice)
   status: OrderStatus;
   createdAt: string;
   expiresAt?: string | null;
@@ -129,6 +130,7 @@ export interface OrderResponse {
 
 export interface OrderSummary {
   id: string;
+  userId?: string; // dueño del pedido; siempre poblado (imprescindible en el backoffice)
   status: OrderStatus;
   createdAt: string;
   total: MoneyDto;
@@ -146,6 +148,27 @@ export interface OrderPageResponse {
 export interface GetOrdersParams {
   page?: number;
   size?: number;
+}
+
+// --- Backoffice de pedidos (CMS, ROLE_ADMIN) ---
+
+export interface GetAdminOrdersParams {
+  status?: OrderStatus;
+  page?: number;
+  size?: number;
+}
+
+// --- Stock (CMS, ROLE_ADMIN) ---
+
+export interface StockLevel {
+  productId: string;
+  onHand: number; // existencias físicas totales
+  available: number; // disponible = onHand − reservas activas
+}
+
+export interface ReceiveStockRequest {
+  quantity: number;
+  reference: string; // albarán o motivo de la entrada (auditoría del movimiento)
 }
 
 export type PaymentStatus =
