@@ -9,6 +9,34 @@ services:
   order: ${SERVICES_ORDER_URI:http://localhost:8084}
   billing: ${SERVICES_BILLING_URI:http://localhost:8086}
 
+# Telemetría → contenedor lgtm del compose (Grafana en http://localhost:3000). Para
+# desactivar una señal en local basta poner su enabled a false. Solo métricas tiene
+# URL con default (localhost:4318); trazas y logs exigen endpoint EXPLÍCITO — sin él,
+# Boot no crea el exporter y la señal muere en silencio (docs/observability.md, gotcha 1).
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: true
+  logging:
+    export:
+      otlp:
+        enabled: true
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/logs
+  tracing:
+    export:
+      enabled: true
+    sampling:
+      probability: 1.0   # demo local: todas las trazas a Tempo (default 0.1 perdería 9/10)
+
 spring:
   # Validación JWT en el edge contra el JWKS de user-ms (fetch lazy + caché).
   # Defensa en profundidad: los micros re-validan.

@@ -74,18 +74,25 @@ Las transacciones de Kafka (`transactional.id`) no arreglan esto: coordinan prod
 
 ### La solución: una sola transacción local + relay asíncrono
 
-```
-                TRANSACCIÓN ÚNICA (Postgres)
-┌─────────────────────────────────────────────┐
-│  UPDATE orders SET status='PAID' ...        │
-│  INSERT INTO outbox (event_id, payload,...) │   ← el evento se "publica"
-└─────────────────────────────────────────────┘      escribiéndolo en una tabla
-                      │ commit atómico: las dos filas o ninguna
-                      ▼
-              ┌──────────────┐    poll cada N ms     ┌───────┐
-              │ OutboxRelay  │ ────────────────────► │ Kafka │
-              │ (@Scheduled) │    marca published    └───────┘
-              └──────────────┘
+```mermaid
+flowchart TD
+    subgraph TX["Transacción única (Postgres)"]
+        direction TB
+        U["UPDATE orders<br/>SET status = 'PAID'"]
+        I["INSERT INTO outbox<br/>(event_id, payload, ...)"]
+    end
+    R["OutboxRelay (@Scheduled)<br/>poll cada N ms"]
+    K[("Kafka")]
+
+    TX -->|"commit atómico:<br/>las dos filas o ninguna"| R
+    R -->|marca published| K
+
+    classDef tx fill:#EEEDFE,stroke:#534AB7,color:#26215C;
+    classDef relay fill:#E1F5EE,stroke:#0F6E56,color:#04342C;
+    classDef kafka fill:#F1EFE8,stroke:#888780,color:#2C2C2A;
+    class U,I tx;
+    class R relay;
+    class K kafka;
 ```
 
 Si el relay muere a medias, las filas pendientes siguen en la tabla y se publican al
