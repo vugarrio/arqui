@@ -38,8 +38,9 @@ public class EmailOutAdapter implements EmailSenderOutPort {
     public void send(Notification notification) {
         NotificationChannel.Email emailChannel = (NotificationChannel.Email) notification.getChannel();
 
-        log.info("Enviando email a {} para notificacion {}",
-                emailChannel.address(), notification.getId());
+        // Sin PII en los logs (docs/conventions.md): la direccion no se loguea, solo IDs y canal.
+        log.info("Enviando email (notificacion {}, usuario {}, canal EMAIL)",
+                notification.getId(), notification.getUserId());
 
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(fromAddress);   // F3-A2: remitente de la tienda (configurable)
@@ -51,11 +52,11 @@ public class EmailOutAdapter implements EmailSenderOutPort {
 
         try {
             mailSender.send(message);
-            log.info("Email enviado correctamente a {} (notificacion {})",
-                    emailChannel.address(), notification.getId());
+            log.info("Email enviado correctamente (notificacion {}, usuario {}, canal EMAIL)",
+                    notification.getId(), notification.getUserId());
         } catch (Exception ex) {
-            log.error("Error al enviar email a {} para notificacion {}: {}",
-                    emailChannel.address(), notification.getId(), ex.getMessage(), ex);
+            log.error("Error al enviar email (notificacion {}, usuario {}, canal EMAIL): {}",
+                    notification.getId(), notification.getUserId(), ex.getMessage(), ex);
             throw ex;
         }
     }

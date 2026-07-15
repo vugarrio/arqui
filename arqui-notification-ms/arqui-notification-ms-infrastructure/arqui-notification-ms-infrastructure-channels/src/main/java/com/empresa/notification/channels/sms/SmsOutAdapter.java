@@ -25,10 +25,9 @@ public class SmsOutAdapter implements SmsSenderOutPort {
     public void send(Notification notification) {
         NotificationChannel.Sms smsChannel = (NotificationChannel.Sms) notification.getChannel();
 
-        log.info("[SMS-STUB] Enviando SMS a telefono={} para notificacion={} - body='{}...'",
-                smsChannel.phone(),
-                notification.getId(),
-                truncate(notification.getContent().body(), 50));
+        // Sin PII en los logs (docs/conventions.md): ni el telefono ni el body, solo IDs y canal.
+        log.info("[SMS-STUB] Enviando SMS (notificacion {}, usuario {}, canal SMS)",
+                notification.getId(), notification.getUserId());
 
         // TODO: Integrar Twilio
         // Message.creator(
@@ -37,12 +36,7 @@ public class SmsOutAdapter implements SmsSenderOutPort {
         //         notification.getContent().body()
         // ).create();
 
-        log.info("[SMS-STUB] SMS simulado enviado correctamente a telefono={}", smsChannel.phone());
-    }
-
-    private String truncate(String text, int maxLength) {
-        return text != null && text.length() > maxLength
-                ? text.substring(0, maxLength)
-                : text;
+        log.info("[SMS-STUB] SMS simulado enviado correctamente (notificacion {}, usuario {}, canal SMS)",
+                notification.getId(), notification.getUserId());
     }
 }
