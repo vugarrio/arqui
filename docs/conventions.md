@@ -119,7 +119,7 @@ Reglas adicionales:
 - **El módulo `domain` jamás tiene logger**: es código puro, sin dependencias (ni slf4j). Guardarraíl: regla ArchUnit en los micros con suite (ver abajo).
 - **El gateway tiene cero logs de negocio** (cero lógica; el traceId une los saltos).
 - **Un rechazo de negocio esperado** (cupón caducado, stock insuficiente, 404) NO es WARN: es INFO como mucho. El sistema diciendo "no" correctamente no es una anomalía.
-- **JSON estructurado: aplazado.** Cuando exista aggregador (Loki/ELK), activar `logging.structured.format.file: ecs` en el perfil cloud (nativo de Boot 3.4+/4, cero XML, cero dependencias). Nunca vía Log4j2.
+- **JSON estructurado en consola: NO, nunca** (decisión cerrada 2026-07-12, supersede el "aplazado hasta que exista aggregador" que decía esta línea). Ya hay aggregador — Loki, en el contenedor `lgtm` del compose — pero **los logs viajan a él por OTLP** (appender OTel), ya estructurados y con `trace_id` como metadato. La consola se queda como está, para humanos. Es decir: el disparador se cumplió y la respuesta fue que `logging.structured.format` no hace falta. Ver [observability.md](observability.md).
 
 ### Cambio de nivel en caliente (sin redeploy)
 
@@ -162,8 +162,9 @@ order-ms :8084, product-ms :8085.
   agregado (se carga en `reconstitute`, nunca se relee de BD antes de guardar) y se sincroniza
   tras `save`. Releerla de BD en el adapter anula la detección de conflictos — bug real cazado
   y corregido en order-ms (2026-07-08); aplica a cualquier adapter JDBC nuevo del monorepo.
-- **Lombok**: catalog-ms lo usa (`lombok.config`); user-ms, notification-ms y **los micros
-  nuevos** (product-ms, order-ms, decisión 2026-07-06) prefieren records/código explícito.
-  No lo introduzcas donde no está.
+- **Lombok**: catalog-ms, user-ms y notification-ms lo usan. product-ms lo incorporó el
+  2026-07-14 (revierte la decisión 2026-07-06 de "sin Lombok") — uso acotado a `@Slf4j` en
+  la capa de aplicación, records siguen siendo el patrón para Value Objects. order-ms sigue
+  sin Lombok; no lo introduzcas ahí sin la misma revisión.
 - Frontend oficial: `arqui-web/` (npm workspaces, React 19); su stack y estructura interna
   viven en su propio [AGENTS.md](../arqui-web/AGENTS.md), no aquí.

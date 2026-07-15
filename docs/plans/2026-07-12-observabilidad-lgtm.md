@@ -33,6 +33,8 @@ pedido. Los 6 servicios aparecen con su `service.name` distinguible.
 3. **Los 6 servicios se instrumentan**, con asimetría honesta: los 5 Boot 4 migran al
    starter oficial `spring-boot-starter-opentelemetry` (3 señales); user-ms (Boot 3.5) se
    queda con su vía actual ampliada (trazas + métricas; logs solo si sale barato — §Task 5).
+   > **Desmentido al ejecutar (2026-07-16)**: la asimetría no era necesaria — user-ms
+   > exporta también logs. Ver §Chunk 3.
 4. **La consola local sigue siendo para humanos**: el patrón Logback común
    `[app,traceId,spanId,...]` NO se toca. Los logs viajan a Loki por el appender/exporter
    OTel, ya estructurados. **Esto supersede el disparador "JSON estructurado cuando haya
@@ -53,8 +55,23 @@ pedido. Los 6 servicios aparecen con su `service.name` distinguible.
 
 ## Hallazgos del piloto en product-ms (2026-07-12, verificado E2E)
 
-El Chunk 1 y el piloto de product-ms están EJECUTADOS (commit `6ba4e2b`): las 3 señales
-en Grafana con correlación traza↔logs. El conocimiento operativo consolidado — patrón de
+**Estado 2026-07-16: 5 de 6 servicios instrumentados y verificados E2E** — product-ms (piloto,
+commit `6ba4e2b`), y user-ms, notification-ms, order-ms y gateway (2026-07-16). **Solo queda
+catalog-ms** del Chunk 2.
+
+**El criterio de hecho (Chunk 5) está CUMPLIDO**: compra completa por el gateway (registro →
+catálogo → carrito → checkout → pago → DELIVERED) → `X-Trace-Id` de la respuesta → waterfall
+`gateway → order-ms` en Tempo → salto a los logs de Loki de ambos servicios por `trace_id` →
+métricas de los 5 en Prometheus con `service.name` distinguible. Único matiz: se hizo con
+producto **digital** (uno físico exige dirección de envío, 422) y sin catalog-ms, que sigue
+sin instrumentar.
+
+> **Decisión 7 confirmada por evidencia**: en la compra real con order-ms instrumentado, el
+> checkout (`http post /api/orders`, raíz) y el relay (`task orderOutboxRelay.relayPending`
+> raíz → `arqui.order.events send` PRODUCER) salen como **dos trazas distintas** — el outbox
+> corta la traza, tal como el plan predijo. Lo que sí cruza es la llamada **síncrona**:
+> notification-ms → user-ms sale en un único waterfall. Son cosas distintas y ambas están
+> ahora verificadas. El conocimiento operativo consolidado — patrón de
 instrumentación paso a paso, toggles por perfil, gotchas verificados (endpoints
 obligatorios de trazas/logs en Boot 4.1, pin de `opentelemetry-api-incubator`, install del
 appender) y URLs — vive en **[../observability.md](../observability.md)**, que es la
@@ -86,6 +103,27 @@ fuente de verdad para el ejecutor de los micros restantes. Los ficheros de produ
 
 ## Chunk 2: Migración de los 5 Boot 4 al starter oficial
 
+> **order-ms EJECUTADO y verificado E2E (2026-07-16)** con una **compra real** (registro →
+> carrito → checkout → pago → DELIVERED): 3 señales OK (354 métricas, hitos INFO en Loki por
+> `trace_id`, trazas en Tempo) y **la decisión 7 queda demostrada**, no solo afirmada: el
+> checkout y el relay del outbox salen como **dos trazas separadas** (waterfalls en
+> observability.md §Límites). Sin pin (appender `2.28.1-alpha` ↔ SDK 1.62). Ya tenía
+> `observation-enabled` en listener y template. 190 tests verdes, ArchUnit incluido —
+> **ojo: los ITs exigen las env vars de Testcontainers/Rancher** (`DOCKER_HOST=unix://~/.rd/docker.sock`
+> + `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`) o fallan los 28 por Docker,
+> no por código.
+>
+> **notification-ms EJECUTADO y verificado E2E (2026-07-16)**, con dos extras sobre el guion:
+> (1) subido antes de Boot **4.0.5 → 4.1.0** (+ springdoc 3.0.2 → 3.0.3) para alinearlo con
+> el resto de Boot 4 — 13 tests verdes con la subida sola, antes de tocar observabilidad;
+> (2) **`spring.kafka.{listener,template}.observation-enabled: true`**, que el plan daba por
+> "opcional": en un micro cuyo trabajo entra por Kafka no lo es — sin el span del consumer no
+> hay traza del flujo real ni traceId en sus hitos de negocio. Ya lo tenía order-ms.
+> **Sin pin de `api-incubator`**: appender `2.28.1-alpha` ↔ SDK 1.62 (ver observability.md).
+> Verificado: `OrderPaid` publicado a mano → span CONSUMER raíz en Tempo + spans de user-ms
+> en la MISMA traza (waterfall cross-service) + 5 hitos INFO en Loki por `trace_id` +
+> `spring_kafka_listener_milliseconds_count` en Prometheus. Pendientes: gateway, catalog, order.
+
 ### Task 2: Poms (gateway, catalog, notification, product, order)
 
 - [ ] En cada pom: quitar `spring-boot-micrometer-tracing-opentelemetry` y
@@ -109,28 +147,39 @@ fuente de verdad para el ejecutor de los micros restantes. Los ficheros de produ
       appender OTel en `logback-spring.xml`. Si hay que tocar el xml: es **idéntico en los
       6** por convención — cambiarlo en todos a la vez o en ninguno (conventions.md §Logging).
 
-## Chunk 3: user-ms (Boot 3.5, vía asimétrica)
+## Chunk 3: user-ms (Boot 3.5, vía asimétrica) — **EJECUTADO y verificado E2E (2026-07-16)**
+
+> **La asimetría no se materializó: user-ms exporta las 3 señales, logs incluidos.**
+> Boot 3.5 ya trae `OtlpLoggingAutoConfiguration`, así que la Task 5 salió barata y no
+> hubo que aceptar el recorte. Patrón Boot 3.5 completo (claves distintas a las de Boot 4,
+> regla de versión del appender) en [../observability.md](../observability.md).
 
 ### Task 4: Trazas + métricas
 
-- [ ] Trazas: ya tiene bridge + `opentelemetry-exporter-otlp`; configurar/verificar
-      `management.otlp.tracing.endpoint: http://localhost:4318/v1/traces` y sampling 1.0
-      en local.
-- [ ] Métricas: añadir `micrometer-registry-otlp` +
-      `management.otlp.metrics.export.url: http://localhost:4318/v1/metrics`.
+- [x] Trazas: bridge ya presente; descomentado `opentelemetry-exporter-otlp` y configurado
+      `management.otlp.tracing.endpoint` (+ export.enabled por perfil). Sampling 1.0 movido
+      a `-local` (estaba en la capa común, contradiciendo su propio comentario de "reducir
+      en producción"; ahora cloud hereda el 0.1 por defecto).
+- [x] Métricas: añadido `micrometer-registry-otlp` + `management.otlp.metrics.export.url`.
+      Verificadas en Prometheus: `http_server_requests_milliseconds_count{job="arqui-user-ms"}`.
 
-### Task 5: Logs de user-ms — solo si sale barato
+### Task 5: Logs de user-ms — salió barato: HECHO
 
-- [ ] Si el Chunk 2 acabó añadiendo un appender OTel al `logback-spring.xml` común,
-      user-ms lo hereda con la dependencia del appender (`opentelemetry-logback-appender`)
-      y listo. Si el starter Boot 4 lo resolvió sin tocar el xml, **aceptar la asimetría**:
-      user-ms sin logs en Loki hasta su subida a Boot 4 (documentarla en architecture.md).
+- [x] Añadido el appender al `logback-spring.xml` (bloque idéntico al de product-ms: el xml
+      sigue siendo común) + `OtelConfig` con el `install()`. **Sin pin de `api-incubator`**:
+      con el appender alineado al SDK del BOM (2.15 ↔ 1.49) el gotcha 2 no aparece.
+- [x] Verificado E2E: login real → traza en Tempo (5 spans, `service.name=arqui-user-ms`) →
+      salto a Loki por `trace_id` → 4 líneas de ese login. Las 3 señales correlacionadas.
 
 ## Chunk 4: Grafana y correlación
 
-### Task 6: Verificar el flujo métrica→traza→logs
+### Task 6: Verificar el flujo métrica→traza→logs — **HECHO**
 
-- [ ] En la imagen LGTM los datasources vienen precableados; verificar que Tempo tiene
+- [x] Datasources precableados y el salto trace→logs **funciona sin tocar nada**: el datasource
+      de Tempo trae `tracesToLogsV2` genérico (mapea `service.name`→`service_name` y filtra
+      `trace_id = "${__trace.traceId}"`), así que sirve para cualquier micro nuevo sin cablearlo.
+      Verificado a mano contra los 5 servicios instrumentados.
+- [x] En la imagen LGTM los datasources vienen precableados; verificar que Tempo tiene
       activado el salto "trace to logs" hacia Loki (filtro por traceId y service.name).
       Si falta, configurarlo en el datasource de Tempo.
 - [ ] No construir dashboards elaborados: Explore es suficiente como criterio de hecho.
@@ -138,25 +187,43 @@ fuente de verdad para el ejecutor de los micros restantes. Los ficheros de produ
 
 ### Task 7: Documentación
 
-- [ ] `docs/architecture.md` §Trazabilidad: reescribir "Sin collector todavía" → describir
-      el LGTM del compose, el starter oficial en los 5 Boot 4 (el gotcha de las dos
-      dependencias queda obsoleto — actualizar esa nota), la vía user-ms y la decisión 7
-      (outbox = trazas separadas por diseño).
-- [ ] `docs/conventions.md` §Logging: anotar que el transporte a Loki es OTLP y que el
-      disparador de JSON estructurado queda cerrado (decisión 4).
-- [ ] README/arranque: cómo abrir Grafana y un ejemplo de búsqueda por traceId.
+- [x] `docs/architecture.md` §Trazabilidad: describe el LGTM del compose, el starter oficial,
+      la vía user-ms y la decisión 7 con la evidencia de los waterfalls. El gotcha de las dos
+      dependencias queda acotado a catalog-ms (el único que aún lo sufre).
+- [x] `docs/observability.md`: fuente de verdad operativa — plantilla por versión de Boot,
+      regla appender↔SDK, toggles, gotchas y los waterfalls verificados.
+- [x] `docs/conventions.md` §Logging: el transporte a Loki es OTLP y el disparador de JSON
+      estructurado queda cerrado (decisión 4). Era una trampa activa: decía "activar
+      `logging.structured.format.file: ecs` cuando exista aggregador" y el aggregador ya
+      existe — alguien lo habría implementado por leerlo.
+- [ ] README/arranque: cómo abrir Grafana y un ejemplo de búsqueda por traceId
+      (`start-all.sh` ya imprime las URLs; falta el ejemplo de búsqueda por `X-Trace-Id`).
 
-## Chunk 5: Verificación E2E (criterio de hecho)
+## Chunk 5: Verificación E2E (criterio de hecho) — **CUMPLIDO (2026-07-16)**
 
-- [ ] Stack completo arriba (compose + 6 servicios + web).
-- [ ] Compra completa desde la web (login → carrito → checkout → pago mock → PAID).
-- [ ] Capturar `X-Trace-Id` de la respuesta del checkout.
-- [ ] En Grafana: Tempo → buscar la traza → waterfall con spans de gateway y order-ms →
-      botón de logs del span → líneas de Loki con ese traceId (hitos INFO del pedido).
-- [ ] Explore/Prometheus: `http_server_requests` (o equivalente) filtrado por
-      `service.name=order-ms` muestra la petición.
-- [ ] Verificar que los 6 servicios reportan con `service.name` distinguible (incluido
-      user-ms en trazas/métricas).
+> Hecho con **curl contra el gateway**, no desde la web, y con **producto digital** (uno
+> físico exige dirección de envío → 422). catalog-ms no participa: sigue sin instrumentar.
+> El pedido llegó a **DELIVERED** (entrega digital automática tras PAID).
+
+- [x] Stack arriba: compose + gateway, user-ms, product-ms, order-ms (notification-ms se
+      verificó aparte, en su propio E2E de `OrderPaid`). Web no: se usó curl.
+- [x] Compra completa por el gateway: registro → catálogo → carrito → checkout → pago →
+      DELIVERED. (Usuario nuevo vía `POST /api/auth/register`: los semilla no valen —
+      admin@empresa.com es solo ROLE_ADMIN.)
+- [x] `X-Trace-Id` capturado de la respuesta del checkout (`98b040bb…`).
+- [x] Tempo: waterfall `gateway → order-ms` — `http post` [SERVER, raíz, 122 ms] →
+      `HTTP POST` [CLIENT, 116 ms] → `http post /api/orders` [SERVER, 114 ms] → spans
+      CLIENT de Redis. Salto a Loki por `trace_id` con líneas de **ambos** servicios: el
+      access log del edge (`POST /api/orders 201 122ms`, latencia que cuadra con el span
+      raíz) y los hitos INFO del pedido.
+- [x] Prometheus: los 5 servicios instrumentados reportan con `service.name` distinguible
+      (`arqui-gateway`, `arqui-user-ms`, `arqui-product-ms`, `arqui-order-ms`,
+      `arqui-notification-ms`). order-ms: 354 métricas, los 7 endpoints de la compra con sus
+      contadores. **Ojo con el gateway**: sus `http_server_requests` salen con `uri=UNKNOWN`
+      (WebFlux no mapea el tráfico proxificado); la visibilidad por ruta está en
+      `spring_cloud_gateway_requests_milliseconds_count{routeId="order"}`.
+- [x] ~~Verificar que los 6 servicios reportan~~ → **5 de 6**; falta catalog-ms, el único
+      que sigue con el par antiguo de dependencias.
 
 ---
 

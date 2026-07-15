@@ -78,14 +78,25 @@
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
-        <!-- Micrometer Tracing (OTel): en Boot 4 hacen falta las dos piezas -->
+        <!-- Las 3 señales → contenedor lgtm del compose (docs/observability.md).
+             El starter oficial sustituye al par spring-boot-micrometer-tracing-opentelemetry
+             + micrometer-tracing-bridge-otel: lo incluye, así que el gotcha de las dos
+             dependencias muere aquí. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
+            <artifactId>spring-boot-starter-opentelemetry</artifactId>
         </dependency>
+        <!-- Logs → Loki: el starter NO instala appenders; hace falta este (alpha, asumido)
+             + el install en OtelConfig.
+             2.28.1-alpha, NO la última: la versión debe corresponder al SDK OTel del BOM de
+             Boot (1.62 en 4.1) — 2.28.x arrastra api-incubator 1.62.0-alpha, alineado y sin
+             pin. La 2.29 salta a 1.63 y reintroduce el NoSuchMethodError de SdkConfigProvider
+             (docs/observability.md, gotcha 2). Al subir Boot, mover esta versión con el SDK
+             y comprobar con `mvn dependency:tree`. -->
         <dependency>
-            <groupId>io.micrometer</groupId>
-            <artifactId>micrometer-tracing-bridge-otel</artifactId>
+            <groupId>io.opentelemetry.instrumentation</groupId>
+            <artifactId>opentelemetry-logback-appender-1.0</artifactId>
+            <version>2.28.1-alpha</version>
         </dependency>
 
         <!-- Tests: ArchUnit (fronteras + naming + frontera del modulo payment, I-18) -->

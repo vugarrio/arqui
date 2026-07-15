@@ -84,7 +84,23 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+  # Telemetría OTLP (docs/observability.md): APAGADA en la capa común — dónde y si se
+  # exporta es cosa del entorno; application-local.yml la enciende hacia el contenedor
+  # lgtm del compose. service.name sale de spring.application.name (default de Boot),
+  # alineado con el campo `app` del patrón de logs.
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  logging:
+    export:
+      otlp:
+        enabled: false
   tracing:
+    export:
+      enabled: false
+    # x-user-id la pone el gateway desde el JWT validado; x-external-request-id el
+    # cliente. Baggage las vuelca al MDC (logs) y las propagaría aguas abajo.
     baggage:
       remote-fields: x-user-id, x-external-request-id
       correlation:

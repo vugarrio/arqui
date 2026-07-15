@@ -23,6 +23,29 @@ management:
     health:
       show-details: always
 
+  # Telemetría → contenedor lgtm del compose (Grafana en http://localhost:3000). Para
+  # desactivar una señal en local basta poner su enabled a false. Los endpoints de trazas
+  # y logs son OBLIGATORIOS, no cosmética: cuelgan de un @ConditionalOnProperty en Boot 3.5
+  # (OtlpTracingConfigurations/OtlpLoggingConfigurations$ConnectionDetails) — sin ellos no
+  # se crea el exporter y la señal muere en silencio. Solo métricas tiene URL con default.
+  otlp:
+    tracing:
+      export:
+        enabled: true
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+    logging:
+      export:
+        enabled: true
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/logs
+    metrics:
+      export:
+        enabled: true
+        url: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/metrics
+
+  tracing:
+    sampling:
+      probability: 1.0   # demo local: todas las trazas a Tempo (default 0.1 perdería 9/10)
+
 
 logging:
   level:

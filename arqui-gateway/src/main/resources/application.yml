@@ -59,16 +59,28 @@ spring:
 
 logging:
   level:
-    com.arqui.gateway: INFO
+    com.empresa.gateway: INFO
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info,metrics,gateway,loggers
+  # Telemetría OTLP (docs/observability.md): APAGADA en la capa común — dónde y si se
+  # exporta es cosa del entorno; application-local.yml la enciende hacia el contenedor
+  # lgtm del compose. service.name sale de spring.application.name (default de Boot),
+  # alineado con el campo `app` del patrón de logs.
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  logging:
+    export:
+      otlp:
+        enabled: false
   tracing:
-    sampling:
-      probability: 1.0   # 100% en local; reducir en despliegue real
+    export:
+      enabled: false
     propagation:
       type: w3c
     # Correlación de clientes externos: baggage la captura de la cabecera,

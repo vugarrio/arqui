@@ -28,6 +28,11 @@ springdoc:
   swagger-ui:
     enabled: false
 
+
+logging:
+  level:
+    com.arqui.product: INFO
+
 management:
   endpoint:
     health:

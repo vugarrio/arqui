@@ -14,8 +14,9 @@
     <!--
         STACK: Java 25 + Spring Boot 4.0.x (linea adelantada del monorepo, como catalog/notification).
         Versiones alineadas con arqui-notification-ms para no fragmentar el monorepo.
-        SIN Lombok ni MapStruct: product-ms nace con records y codigo explicito
-        (conventions.md: no introducir Lombok donde no esta).
+        SIN MapStruct: product-ms sigue usando records y codigo explicito para mapeo.
+        Lombok SI se usa (decision 2026-07-14, revierte la exclusion original): solo @Slf4j
+        para logging en la capa de aplicacion, ver conventions.md.
         Raiz de paquete: com.arqui.product (convencion objetivo del monorepo, ver docs/design.md).
     -->
 
@@ -39,6 +40,9 @@
         <swagger-annotations.version>2.2.45</swagger-annotations.version>
         <jackson-databind-nullable.version>0.2.9</jackson-databind-nullable.version>
         <archunit.version>1.4.2</archunit.version>
+        <!-- 1.18.32+ requerido para compatibilidad con JDK 25 (1.18.30 falla con
+             ExceptionInInitializerError en TypeTag al compilar con release 25). -->
+        <lombok.version>1.18.38</lombok.version>
         <json-schema-validator.version>3.0.5</json-schema-validator.version>
         <!-- Alineado con la version que usa spring-boot-testcontainers 4.1.0 -->
         <testcontainers.version>2.0.5</testcontainers.version>
@@ -151,9 +155,17 @@
         </dependencies>
     </dependencyManagement>
 
-    <!-- Dependencias comunes a todos los modulos: solo test.
-         domain y application NO llevan ninguna dependencia de framework en main. -->
+    <!-- Dependencias comunes a todos los modulos.
+         domain NO lleva ninguna dependencia de framework en main.
+         Lombok (optional=true, solo aporta anotaciones en compile-time) SI se usa desde 2026-07-14. -->
     <dependencies>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>${lombok.version}</version>
+            <optional>true</optional>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -171,6 +183,13 @@
                     <configuration>
                         <release>${maven.compiler.release}</release>
                         <parameters>true</parameters>
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
                     </configuration>
                 </plugin>
 

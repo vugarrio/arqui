@@ -27,8 +27,6 @@ management:
       exposure:
         include: health, info, metrics
   tracing:
-    sampling:
-      probability: 1.0  # 100% en dev/test, reducir en producción (0.1 = 10%)
     # Campos de correlación de los logs: llegan como cabeceras (x-user-id la
     # pone el gateway desde el JWT validado; x-external-request-id el cliente),
     # baggage las vuelca al MDC y las propagaría aguas abajo. Sin filtros.
@@ -39,9 +37,22 @@ management:
     propagation:
       type: w3c          # W3C Trace Context (estándar)
 
-# OpenTelemetry OTLP Exporter — descomentar cuando haya un collector (Tempo/Jaeger)
-# management.otlp.tracing:
-#   endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+  # Telemetría OTLP (docs/observability.md): APAGADA en la capa común — dónde y si se
+  # exporta es cosa del entorno; application-local.yml la enciende hacia el contenedor
+  # lgtm del compose. service.name sale de spring.application.name (default de Boot),
+  # alineado con el campo `app` del patrón de logs.
+  # Claves de Boot 3.5 (verificadas contra su configuration-metadata): NO son las de los
+  # micros Boot 4 — allí trazas y logs cuelgan de management.opentelemetry.*.
+  otlp:
+    tracing:
+      export:
+        enabled: false
+    logging:
+      export:
+        enabled: false
+    metrics:
+      export:
+        enabled: false
 
 # Swagger-UI / OpenAPI 
 springdoc:

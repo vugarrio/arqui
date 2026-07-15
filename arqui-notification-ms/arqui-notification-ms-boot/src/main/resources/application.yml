@@ -31,6 +31,14 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       auto-offset-reset: earliest
+    # Observación del consumer: NO es cosmética en este micro. Todo su trabajo entra por
+    # Kafka, y sin span no hay traza del flujo real ni traceId en los logs de negocio
+    # (solo lo emitido DENTRO de un span lo lleva). Mismo ajuste que order-ms.
+    # El template cubre el productor del DLQ (DeadLetterPublishingRecoverer).
+    listener:
+      observation-enabled: true
+    template:
+      observation-enabled: true
 
 # Fase 3: consumo de OrderPaid → email de confirmación + entrega digital
 notification:
@@ -53,7 +61,21 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+  # Telemetría OTLP (docs/observability.md): APAGADA en la capa común — dónde y si se
+  # exporta es cosa del entorno; application-local.yml la enciende hacia el contenedor
+  # lgtm del compose. service.name sale de spring.application.name (default de Boot),
+  # alineado con el campo `app` del patrón de logs.
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  logging:
+    export:
+      otlp:
+        enabled: false
   tracing:
+    export:
+      enabled: false
     # Campos de correlación de los logs: llegan como cabeceras (x-user-id la
     # pone el gateway desde el JWT validado; x-external-request-id el cliente),
     # baggage las vuelca al MDC y las propagaría aguas abajo. Sin filtros.

@@ -1,10 +1,12 @@
 # Observabilidad — LGTM (Grafana + Loki + Tempo + Prometheus)
 
-> **Estado (2026-07-12): PILOTO en product-ms, verificado E2E.** Las 3 señales de
-> product-ms llegan a Grafana con correlación traza↔logs. El resto de micros sigue con la
-> instrumentación anterior (trazas W3C que mueren en el proceso) — el despliegue completo
-> está en [plans/2026-07-12-observabilidad-lgtm.md](plans/2026-07-12-observabilidad-lgtm.md).
-> **Los ficheros de product-ms son la plantilla** para migrar los demás.
+> **Estado (2026-07-16): gateway, user-ms, product-ms, order-ms y notification-ms
+> instrumentados y verificados E2E — solo falta catalog-ms.** Las 3 señales de cada uno
+> llegan a Grafana con correlación traza↔logs. **El criterio de hecho del plan está
+> cumplido**: una compra por el gateway produce el waterfall `gateway → order-ms` en Tempo,
+> localizable con el `X-Trace-Id` que el edge devuelve al cliente, y desde ahí se salta a
+> los logs de Loki de ambos servicios ([plan](plans/2026-07-12-observabilidad-lgtm.md)).
+> **Plantillas: gateway/order-ms/notification-ms para Boot 4; user-ms para Boot 3.5.**
 
 ## Qué hay desplegado
 
@@ -25,14 +27,36 @@ vendor-neutral): cambiar de backend mañana es cambiar el contenedor, no tocar m
 El flujo estrella: en una traza de Tempo, el botón **"Logs for this span"** salta a Loki
 filtrado por ese `traceId`. `start-all.sh` imprime estas URLs al terminar.
 
-## Patrón de instrumentación por micro (Boot 4 — plantilla: product-ms)
+**De una petición a su traza en 2 pasos** (verificado E2E 2026-07-16): toda respuesta del
+gateway trae `X-Trace-Id`; pégalo en Tempo y tienes el waterfall completo del salto:
+
+```
+http post                          [SERVER ] 122 ms   arqui-gateway     ← raíz (X-Trace-Id)
+  ├─ security filterchain / authorize exchange / secured request  [INTERNAL]
+  └─ HTTP POST                     [CLIENT ] 116 ms   arqui-gateway     ← llamada proxificada
+       └─ http post /api/orders    [SERVER ] 114 ms   arqui-order-ms
+            └─ get · pexpire · del [CLIENT ]          arqui-order-ms    ← carrito en Redis
+```
+
+En Loki, ese mismo `trace_id` trae el access log del edge (`POST /api/orders 201 122ms`) y los
+hitos de negocio del micro — la latencia del access log y la del span raíz cuadran.
+
+## Patrón de instrumentación por micro (Boot 4 — plantilla: notification-ms)
+
+> **Usa notification-ms, no product-ms, como plantilla nueva**: hacen lo mismo, pero
+> notification-ms resuelve la versión del appender por alineación (sin pin) y product-ms
+> arrastra el pin del piloto. Ambos verificados.
 
 1. **Pom del boot**: `spring-boot-starter-opentelemetry` (sustituye al par
    `spring-boot-micrometer-tracing-opentelemetry` + `micrometer-tracing-bridge-otel`;
    con el starter, ese gotcha de las dos dependencias desaparece) + el appender de logs
    `io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0` (alpha, asumido).
-2. **Pom padre**: pin de `io.opentelemetry:opentelemetry-api-incubator:1.62.0-alpha`
-   en `dependencyManagement` (ver gotcha 2).
+2. **Versión del appender = la que corresponde al SDK OTel del BOM de Boot**, no la última
+   publicada. En Boot 4.1 (SDK 1.62) es **`2.28.1-alpha`** — arrastra `api-incubator
+   1.62.0-alpha` y **no hace falta pin**. La `2.29.0-alpha` salta a `1.63` y reintroduce el
+   fallo del gotcha 2. Comprueba con `mvn dependency:tree` que SDK y `api-incubator` van a
+   la par. (product-ms usa `2.21.0-alpha` + pin de `api-incubator` en el pom padre: llega al
+   mismo sitio por la fuerza — es el camino viejo, no lo copies.)
 3. **`OtelConfig` en boot**: bean que llama `OpenTelemetryAppender.install(openTelemetry)`
    — sin él los logs se descartan en silencio.
 4. **`logback-spring.xml`**: appender `OTEL` con `captureMdcAttributes=*` colgado del
@@ -47,20 +71,76 @@ filtrado por ese `traceId`. `start-all.sh` imprime estas URLs al terminar.
 6. **`service.name`** sale solo de `spring.application.name` (default de Boot) — no hace
    falta `resource-attributes`. **Sampling 1.0 en `-local`** (el default 0.1 perdería 9 de
    cada 10 trazas en una demo).
+7. **En el gateway (WebFlux), las métricas por ruta NO están donde crees**: sus
+   `http_server_requests_*` salen con **`uri=UNKNOWN`** en el tráfico proxificado — WebFlux no
+   puede mapear la ruta a un patrón de controller, porque no hay controller. La visibilidad
+   por ruta está en la métrica propia de Spring Cloud Gateway, que sí trae `routeId`:
+   ```promql
+   spring_cloud_gateway_requests_milliseconds_count{job="arqui-gateway", routeId="order"}
+   ```
+   No hay que activar nada (viene con el starter del gateway). Lo demás es idéntico al resto
+   de Boot 4; `spring.reactor.context-propagation: auto` (ya presente) es lo que restaura el
+   MDC en los hilos de Reactor — sin eso los logs saldrían sin traceId aunque el tracer vaya.
+8. **Si el micro trabaja por Kafka, `observation-enabled` NO es opcional**:
+   `spring.kafka.listener.observation-enabled: true` (consumer) y
+   `spring.kafka.template.observation-enabled: true` (productor / DLQ). Sin el del listener
+   no hay span para el consumo, y como **solo lo emitido dentro de un span lleva traceId**
+   (gotcha 4), los hitos de negocio del micro llegan a Loki sin correlación y no hay traza
+   del flujo real — instrumentar solo HTTP en un micro dirigido por eventos deja fuera
+   justo su trabajo. Ya lo tienen order-ms, product-ms (productor) y notification-ms.
+   De regalo, da métricas `spring_kafka_listener_*`.
 
-user-ms (Boot 3.5) no puede usar el starter: vía asimétrica (trazas + métricas con sus
-dependencias actuales; logs solo si sale barato) — detalle en el plan.
+## Patrón de instrumentación por micro (Boot 3.5 — plantilla: user-ms)
+
+user-ms no tiene `spring-boot-starter-opentelemetry` (es de Boot 4): sus piezas se montan a
+mano. **Las 3 señales funcionan igual** — la asimetría que el plan daba por probable
+("user-ms sin logs en Loki hasta subirlo a Boot 4") **no existe**: Boot 3.5 ya trae
+`OtlpLoggingAutoConfiguration`. Diferencias reales con la plantilla Boot 4:
+
+1. **Pom del boot**: en vez del starter, tres dependencias — `opentelemetry-exporter-otlp`
+   (sirve trazas **y** logs), `micrometer-registry-otlp` (métricas) y el appender de logback.
+   El bridge `micrometer-tracing-bridge-otel` ya estaba.
+2. **Versión del appender = la del SDK del BOM de Boot**, no la de product-ms:
+   instrumentation `2.15.0-alpha` ↔ SDK `1.49` (Boot 3.5); product-ms usa `2.21.0-alpha` ↔
+   SDK `1.62` (Boot 4.1). Elegida la alineada, **el gotcha 2 desaparece: aquí NO hace falta
+   pin de `api-incubator`** (el appender arrastra el `1.49.0-alpha` correcto). Verificado con
+   `mvn dependency:tree`. Regla al subir Boot: mueve el appender con el SDK.
+3. **Claves de configuración distintas** (verificadas contra el configuration-metadata de
+   Boot 3.5, NO extrapoladas de Boot 4). Todas cuelgan de `management.otlp.*`:
+   | Señal | Boot 3.5 (user-ms) | Boot 4.1 (product-ms) |
+   |---|---|---|
+   | trazas | `otlp.tracing.export.enabled` + `otlp.tracing.endpoint` | `tracing.export.enabled` + `opentelemetry.tracing.export.otlp.endpoint` |
+   | logs | `otlp.logging.export.enabled` + `otlp.logging.endpoint` | `logging.export.otlp.enabled` + `opentelemetry.logging.export.otlp.endpoint` |
+   | métricas | `otlp.metrics.export.enabled` + `.url` | igual |
+4. **`OtelConfig` y el bloque OTEL del `logback-spring.xml`: idénticos** a los de product-ms
+   (el install del appender es el mismo; gotcha 3 aplica igual). Mismos toggles por perfil
+   (OFF en la capa común, ON en `-local`) y mismo `service.name` desde
+   `spring.application.name`.
 
 ## Gotchas verificados en el piloto (no los reaprendas)
 
-1. **Trazas y logs exigen endpoint EXPLÍCITO en Boot 4.1** — solo métricas tiene default.
-   Sin `management.opentelemetry.tracing.export.otlp.endpoint` y
-   `management.opentelemetry.logging.export.otlp.endpoint` (→ `http://localhost:4318/v1/...`)
-   el exporter no se crea y la señal muere en silencio. El blog oficial sugiere lo
-   contrario; no es así.
-2. **El appender alpha arrastra `api-incubator` 1.55**, incompatible con el SDK 1.62 del
-   BOM de Boot 4.1 → `NoSuchMethodError` en `SdkConfigProvider` al arrancar. De ahí el pin
-   del paso 2. Revisar al subir Boot o el appender.
+1. **Trazas y logs exigen endpoint EXPLÍCITO — en Boot 4.1 Y en Boot 3.5**; solo métricas
+   tiene default. Sin la clave (→ `http://localhost:4318/v1/...`) el exporter no se crea y
+   la señal muere en silencio: en 3.5 está literalmente en un `@ConditionalOnProperty` sobre
+   `management.otlp.{tracing,logging}.endpoint`
+   (`Otlp{Tracing,Logging}Configurations$ConnectionDetails`); en 4.1, sobre
+   `management.opentelemetry.{tracing,logging}.export.otlp.endpoint`. El blog oficial
+   sugiere lo contrario; no es así.
+2. **Appender alpha desalineado del SDK = `NoSuchMethodError` al arrancar**. En product-ms
+   el appender `2.21.0-alpha` arrastra `api-incubator` 1.55 contra el SDK 1.62 del BOM de
+   Boot 4.1 → revienta en `SdkConfigProvider`; de ahí su pin. **La causa raíz es el
+   desalineamiento, no la falta de pin**: en user-ms y notification-ms se eligió el appender
+   que *corresponde* al SDK del BOM y no hizo falta pin ninguno. La correspondencia observada
+   (verificada en los tres, no extrapolada): **appender `2.N` ↔ SDK `1.(N+34)`**.
+
+   | Boot | SDK del BOM | appender alineado | ¿pin? |
+   |---|---|---|---|
+   | 3.5 (user-ms) | 1.49 | `2.15.0-alpha` | no |
+   | 4.0 | 1.55 | `2.21.0-alpha` | no |
+   | 4.1 (notification-ms) | 1.62 | `2.28.1-alpha` | no |
+
+   Al subir Boot, mover el appender con el SDK y comprobar con `mvn dependency:tree` que
+   `opentelemetry-sdk` y `opentelemetry-api-incubator` van a la par — antes de pinchar nada.
 3. **Declarar el appender en el xml no basta**: sin el `install()` de `OtelConfig` no hay
    error, solo silencio.
 4. **Solo los logs emitidos DENTRO de un span llevan traceId** (los de arranque,
@@ -70,7 +150,22 @@ dependencias actuales; logs solo si sale barato) — detalle en el plan.
 
 - **La traza NO cruza el outbox**: el relay publica en su propio hilo/tx, así que HTTP y
   evento son trazas distintas. Correlación entre ambos lados: por `orderId`/`eventId` en
-  los logs. Consecuencia del patrón Outbox, no perseguirlo.
+  los logs. Consecuencia del patrón Outbox, no perseguirlo. **Verificado en una compra real
+  con order-ms instrumentado** (2026-07-16) — así se ve en Tempo, dos trazas separadas:
+
+  ```
+  traza A (checkout)          http post /api/orders  [SERVER, raíz]  80 ms
+                                ├─ secured request / authorize / filterchain  [INTERNAL]
+                                └─ get · pexpire · del   [CLIENT]  ← carrito en Redis
+
+  traza B (relay del outbox)  task orderOutboxRelay.relayPending  [INTERNAL, raíz]  82 ms
+                                └─ arqui.order.events send  [PRODUCER]  40 ms
+  ```
+
+  Con notification-ms escuchando, su span de consumo cuelga de la **traza B** (el relay ya
+  propaga `traceparent`: tiene `template.observation-enabled`). Es decir: el salto que falta
+  entre A y B es el outbox, por diseño — no un fallo de instrumentación. **La traza sí cruza
+  servicios cuando la llamada es síncrona** (notification-ms → user-ms, un solo waterfall).
 - **Retención efímera**: el contenedor lgtm no tiene volumen; recrearlo borra el
   histórico. Aceptado para local (~1-1.5 GB de RAM extra en Docker Desktop).
 - **Solo entorno local**: producción real sería otro despliegue del backend; la

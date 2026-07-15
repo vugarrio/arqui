@@ -138,23 +138,33 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
   El mismo traceId aparece en los logs de todos los saltos y vuelve al cliente en `X-Trace-Id`
   ([TraceIdResponseFilter](../arqui-gateway/src/main/java/com/empresa/gateway/filter/TraceIdResponseFilter.java),
   que lee el span del tracer).
-- **Gotcha Boot 4** (gateway, catalog, notification, product, order): el módulo
+- **Gotcha Boot 4 — ya solo aplica a catalog-ms**: el módulo
   `spring-boot-micrometer-tracing-opentelemetry` trae la autoconfiguración pero **no** el bridge
   `io.micrometer:micrometer-tracing-bridge-otel` — sin las dos dependencias el tracer no se
-  activa (falla en silencio). En Boot 3 (user-ms) basta el bridge. En el gateway (WebFlux) hace
-  falta además `spring.reactor.context-propagation: auto` para que traceId/spanId lleguen al MDC.
+  activa (falla en silencio). Los servicios ya migrados a `spring-boot-starter-opentelemetry`
+  (gateway, product, order, notification) no lo sufren: el starter incluye el bridge. En Boot 3
+  (user-ms) basta el bridge. En el gateway (WebFlux) hace falta además
+  `spring.reactor.context-propagation: auto` para que traceId/spanId lleguen al MDC.
 - **Logs unificados**: los 6 servicios comparten `logback-spring.xml` y patrón
   `[app,traceId,spanId,x-external-request-id,userId:...]`; el userId lo extrae el gateway
   del JWT validado y viaja como cabecera `x-user-id` que Micrometer Baggage vuelca al MDC
   de cada micro (sin filtros) — convención completa en
   [conventions.md](conventions.md#logging-unificado-en-los-6-servicios).
-- **Backend LGTM en el compose (piloto)**: ya hay collector escuchando — el contenedor
-  `grafana/otel-lgtm` (Grafana+Loki+Tempo+Prometheus, OTLP :4318). **product-ms exporta
-  las 3 señales** con el starter oficial `spring-boot-starter-opentelemetry` (incluye el
-  bridge: en ese micro el gotcha de las dos dependencias ya no aplica); el resto sigue con
-  el par antiguo y sus trazas mueren en el proceso hasta extender el piloto
-  ([plan](plans/2026-07-12-observabilidad-lgtm.md)). Cómo instrumentar un micro, toggles
-  por perfil, URLs de Grafana y gotchas: [observability.md](observability.md).
+- **Backend LGTM en el compose**: hay collector escuchando — el contenedor
+  `grafana/otel-lgtm` (Grafana+Loki+Tempo+Prometheus, OTLP :4318). **5 de los 6 servicios
+  exportan las 3 señales** (gateway, user-ms, product-ms, order-ms, notification-ms); **solo
+  falta catalog-ms**. Los Boot 4 usan el starter oficial `spring-boot-starter-opentelemetry`
+  (incluye el bridge) y user-ms, sin starter en Boot 3.5, las piezas sueltas (exporter OTLP +
+  registry OTLP + appender). **La asimetría prevista para user-ms no existe: también manda
+  logs a Loki** — Boot 3.5 ya trae `OtlpLoggingAutoConfiguration`.
+- **Trazabilidad E2E, verificada (2026-07-16)**: una compra por el gateway produce el
+  waterfall **`gateway → order-ms`** en Tempo, localizable con el `X-Trace-Id` de la
+  respuesta, y desde el span se salta a los logs de Loki de ambos servicios. **La traza cruza
+  servicios en llamadas síncronas** (también notification-ms → user-ms, con el span del
+  consumer Kafka como raíz) y **no cruza el outbox**: el checkout y el relay son dos trazas
+  distintas, tal como predice el patrón. Waterfalls y detalle en
+  [observability.md](observability.md); cómo instrumentar un micro (plantilla por versión de
+  Boot), toggles por perfil, URLs de Grafana y gotchas, ahí mismo.
 
 ## Ampliación tienda — arquitectura objetivo (fases 1-2 IMPLEMENTADAS, resto diseñado)
 

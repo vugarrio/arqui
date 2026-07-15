@@ -34,8 +34,20 @@
         </encoder>
     </appender>
 
+    <!-- Logs → Loki por OTLP (plan 2026-07-12-observabilidad-lgtm.md). Bloque presente en
+         los servicios ya instrumentados (gateway, product-ms, user-ms, notification-ms,
+         order-ms); divergencia CONSCIENTE del xml común hasta replicarlo en catalog. El
+         appender entrega al SDK que instala OtelConfig; con el export apagado (perfil) no
+         envía nada. traceId/spanId van solos en la señal OTel (no hace falta el patrón); el
+         MDC (userId, x-external-request-id) se captura como atributos para filtrar en Loki. -->
+    <appender name="OTEL"
+              class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender">
+        <captureMdcAttributes>*</captureMdcAttributes>
+    </appender>
+
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="OTEL"/>
     </root>
 
 </configuration>
