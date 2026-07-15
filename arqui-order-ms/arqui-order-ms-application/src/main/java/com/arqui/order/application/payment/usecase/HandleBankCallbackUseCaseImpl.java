@@ -13,6 +13,9 @@ import com.arqui.order.domain.payment.PaymentIntent;
 import java.time.Clock;
 import java.time.Instant;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * UC-07: el callback asíncrono del banco (ya verificado HMAC por el ACL). Coordina el
  * desenlace intent → pedido en UNA transacción física (decisión 2 del diseño): el intent
@@ -25,6 +28,8 @@ import java.time.Instant;
  * nunca resucita.
  */
 public class HandleBankCallbackUseCaseImpl implements HandleBankCallbackUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(HandleBankCallbackUseCaseImpl.class);
 
     private final PaymentIntentRepository paymentIntentRepository;
     private final HandlePaymentOutcomeUseCase handlePaymentOutcome;
@@ -52,6 +57,7 @@ public class HandleBankCallbackUseCaseImpl implements HandleBankCallbackUseCase 
         // I-13: callback repetido sobre intent ya resuelto → registrar y salir (un solo efecto).
         if (intent.isTerminallyResolved()) {
             paymentIntentRepository.save(intent);
+            log.info("Callback duplicado ignorado: intent {} ya resuelto", intent.id().value());
             return;
         }
 
@@ -71,6 +77,8 @@ public class HandleBankCallbackUseCaseImpl implements HandleBankCallbackUseCase 
         if (result == PaymentOutcomeResult.ORDER_NOT_CHARGEABLE) {
             bankPaymentGateway.requestRefund(intent);
             intent.refund(now);
+            log.info("Pago autorizado sobre pedido {} ya no cobrable: reembolso solicitado (intent {})",
+                    intent.orderId().value(), intent.id().value());
         }
     }
 
@@ -80,5 +88,7 @@ public class HandleBankCallbackUseCaseImpl implements HandleBankCallbackUseCase 
                 ? PaymentOutcomeCommand.PaymentOutcome.REJECTED_RECOVERABLE   // UC-12: sigue PENDING
                 : PaymentOutcomeCommand.PaymentOutcome.REJECTED_DEFINITIVE;    // → PAYMENT_FAILED
         handlePaymentOutcome.execute(new PaymentOutcomeCommand(intent.orderId(), outcome));
+        log.info("Pago rechazado (intent {}): {} — {}", intent.id().value(), command.failureCode(),
+                command.recoverable() ? "recuperable, pedido sigue pendiente" : "definitivo");
     }
 }

@@ -15,6 +15,9 @@ import com.github.f4b6a3.uuid.UuidCreator;
 
 import java.time.Clock;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * UC-06/UC-12 (mismo caso de uso). Vive DENTRO del módulo payment (I-18): habla con el
  * pedido solo para leer su importe y comprobar que es cobrable — nunca lo muta.
@@ -26,6 +29,8 @@ import java.time.Clock;
  * un cobro fantasma sin registro.
  */
 public class StartPaymentUseCaseImpl implements StartPaymentUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(StartPaymentUseCaseImpl.class);
 
     private final OrderRepository orderRepository;
     private final PaymentIntentRepository paymentIntentRepository;
@@ -66,6 +71,9 @@ public class StartPaymentUseCaseImpl implements StartPaymentUseCase {
 
         String bankReference = bankPaymentGateway.submitCharge(intent); // ACL
         intent.submit(bankReference, now);
-        return paymentIntentRepository.save(intent);
+        var saved = paymentIntentRepository.save(intent);
+        log.info("Intento de pago {} iniciado para pedido {} (intento #{}, importe {} {})",
+                saved.id().value(), order.id().value(), attemptNo, amount.amount(), amount.currency());
+        return saved;
     }
 }

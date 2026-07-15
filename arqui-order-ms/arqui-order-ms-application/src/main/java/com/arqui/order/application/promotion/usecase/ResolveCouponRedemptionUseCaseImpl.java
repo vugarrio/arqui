@@ -4,10 +4,10 @@ import com.arqui.order.application.port.in.promotion.ResolveCouponRedemptionUseC
 import com.arqui.order.application.port.out.promotion.CouponRedemptionRepository;
 import com.arqui.order.domain.shared.OrderId;
 
+import java.time.Clock;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.time.Clock;
 
 /**
  * UC-19: no-op si el pedido no llevó cupón (findByOrderId vacío) y no-op si el canje ya

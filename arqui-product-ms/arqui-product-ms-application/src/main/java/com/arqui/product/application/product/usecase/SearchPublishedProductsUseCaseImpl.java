@@ -7,7 +7,10 @@ import com.arqui.product.application.product.command.ProductSearchCriteria;
 import com.arqui.product.application.product.command.PublishedProductSearchCriteria;
 import com.arqui.product.domain.model.Product;
 
+import lombok.extern.slf4j.Slf4j;
+
 // Sin @Service/@Transactional: bean en boot (patron user-ms).
+@Slf4j
 public class SearchPublishedProductsUseCaseImpl implements SearchPublishedProductsUseCase {
 
     private final ProductRepository productRepository;
@@ -18,6 +21,9 @@ public class SearchPublishedProductsUseCaseImpl implements SearchPublishedProduc
 
     @Override
     public PageResult<Product> execute(PublishedProductSearchCriteria criteria) {
+        log.debug("[SearchPublishedProducts] IN  text={} categoryId={} page={} size={}",
+                criteria.text(), criteria.categoryId(), criteria.page(), criteria.size());
+
         // El estado se fija AQUI, no llega del cliente: solo PUBLICADO por construccion.
         var cmsCriteria = new ProductSearchCriteria(
                 criteria.text(),
@@ -25,6 +31,9 @@ public class SearchPublishedProductsUseCaseImpl implements SearchPublishedProduc
                 ProductSearchCriteria.StatusFilter.PUBLISHED,
                 criteria.page(),
                 criteria.size());
-        return productRepository.search(cmsCriteria);
+        var result = productRepository.search(cmsCriteria);
+        log.debug("[SearchPublishedProducts] OUT totalElements={} totalPages={} page={}",
+                result.totalElements(), result.totalPages(), result.page());
+        return result;
     }
 }

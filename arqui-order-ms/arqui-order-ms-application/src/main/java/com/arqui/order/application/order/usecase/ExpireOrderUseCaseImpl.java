@@ -9,11 +9,11 @@ import com.arqui.order.application.port.out.persistence.StockItemRepository;
 import com.arqui.order.domain.order.Order;
 import com.arqui.order.domain.order.OrderStatus;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.time.Clock;
 import java.time.Instant;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * UC-08: pedido → EXPIRED + reserva LIBERADA + OrderExpired a outbox + intento en vuelo →

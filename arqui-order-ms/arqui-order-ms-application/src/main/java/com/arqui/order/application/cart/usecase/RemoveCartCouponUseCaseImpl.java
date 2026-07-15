@@ -6,8 +6,13 @@ import com.arqui.order.application.port.in.cart.RemoveCartCouponUseCase;
 import com.arqui.order.application.port.out.cart.CartRepository;
 import com.arqui.order.domain.cart.Cart;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /** UC-17. Idempotente: quitar un cupón que no está anotado devuelve el carrito tal cual. */
 public class RemoveCartCouponUseCaseImpl implements RemoveCartCouponUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(RemoveCartCouponUseCaseImpl.class);
 
     private final CartRepository cartRepository;
     private final CartViewProjector projector;
@@ -24,6 +29,9 @@ public class RemoveCartCouponUseCaseImpl implements RemoveCartCouponUseCase {
             cart.removeCoupon();
             cartRepository.save(cart);
         }
-        return projector.project(cart);
+
+        var view = projector.project(cart);
+        log.debug("[RemoveCartCoupon] Cupón eliminado del carrito {}", cartId);
+        return view;
     }
 }

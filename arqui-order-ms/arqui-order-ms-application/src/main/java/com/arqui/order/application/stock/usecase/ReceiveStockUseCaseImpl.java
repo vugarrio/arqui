@@ -9,11 +9,16 @@ import com.arqui.order.domain.stock.StockItem;
 
 import java.time.Clock;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * UC-10: entrada de mercancía (gestor). Bajo lock pesimista (una entrada y una reserva
  * concurrentes no deben pisarse el on_hand). Deja movimiento auditado (I-11).
  */
 public class ReceiveStockUseCaseImpl implements ReceiveStockUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(ReceiveStockUseCaseImpl.class);
 
     private final StockItemRepository stockItemRepository;
     private final StockMovementRepository stockMovementRepository;
@@ -35,6 +40,8 @@ public class ReceiveStockUseCaseImpl implements ReceiveStockUseCase {
         item.receive(command.quantity(), command.reference(), command.actorId(), clock.instant());
         var saved = stockItemRepository.save(item);
         stockMovementRepository.record(item.pullMovements());
+        log.info("Stock de {} recibido: +{} unidades (ref {}), on_hand ahora {}",
+                saved.productId(), command.quantity(), command.reference(), saved.onHand());
         return saved;
     }
 }

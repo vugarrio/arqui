@@ -12,10 +12,13 @@ import com.arqui.product.domain.model.Money;
 import com.arqui.product.domain.model.Product;
 import com.arqui.product.domain.model.Sku;
 
+import lombok.extern.slf4j.Slf4j;
+
 import java.time.Clock;
 
 // NO usar @Service ni @Transactional aqui: capa de aplicacion pura.
 // El bean y la frontera transaccional se declaran en boot (BeanConfiguration), patron user-ms.
+@Slf4j
 public class CreateProductUseCaseImpl implements CreateProductUseCase {
 
     private final ProductRepository productRepository;
@@ -32,6 +35,8 @@ public class CreateProductUseCaseImpl implements CreateProductUseCase {
 
     @Override
     public ProductWithWarnings execute(CreateProductCommand command) {
+        log.debug("[CreateProduct] IN  sku={} name={} type={}", command.sku(), command.name(), command.type());
+
         var sku = Sku.of(command.sku());
         if (productRepository.existsBySku(sku)) {
             throw new DuplicateSkuException(sku.value()); // I-2
@@ -47,6 +52,7 @@ public class CreateProductUseCaseImpl implements CreateProductUseCase {
                 refs, command.mainImageUrl(), assetRef, initialPrice, command.actorId(), clock.instant());
 
         var saved = productRepository.save(product);
+        log.debug("[CreateProduct] OUT productId={} sku={}", saved.id().value(), saved.sku().value());
         return new ProductWithWarnings(saved, verification.unknownRefs());
     }
 }

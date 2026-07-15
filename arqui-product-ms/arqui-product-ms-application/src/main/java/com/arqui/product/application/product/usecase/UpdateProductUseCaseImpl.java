@@ -11,10 +11,13 @@ import com.arqui.product.domain.model.DigitalAssetRef;
 import com.arqui.product.domain.model.MasterdataRefs;
 import com.arqui.product.domain.model.ProductStatus;
 
+import lombok.extern.slf4j.Slf4j;
+
 import java.time.Clock;
 import java.util.List;
 
 // Sin @Service/@Transactional: bean y frontera transaccional en boot (patron user-ms).
+@Slf4j
 public class UpdateProductUseCaseImpl implements UpdateProductUseCase {
 
     private final ProductRepository productRepository;
@@ -34,6 +37,8 @@ public class UpdateProductUseCaseImpl implements UpdateProductUseCase {
 
     @Override
     public ProductWithWarnings execute(UpdateProductCommand command) {
+        log.debug("[UpdateProduct] IN  productId={} name={}", command.productId().value(), command.name());
+
         var product = productRepository.findById(command.productId())
                 .orElseThrow(() -> new ProductNotFoundException(command.productId().value().toString()));
 
@@ -53,6 +58,7 @@ public class UpdateProductUseCaseImpl implements UpdateProductUseCase {
         var warnings = saved.status() instanceof ProductStatus.Draft
                 ? verification.unknownRefs()
                 : List.<String>of();
+        log.debug("[UpdateProduct] OUT productId={}", saved.id().value());
         return new ProductWithWarnings(saved, warnings);
     }
 }

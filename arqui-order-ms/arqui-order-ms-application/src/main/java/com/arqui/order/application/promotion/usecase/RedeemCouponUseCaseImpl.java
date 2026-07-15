@@ -13,13 +13,13 @@ import com.arqui.order.domain.promotion.RedemptionId;
 import com.arqui.order.domain.shared.Money;
 import com.arqui.order.domain.shared.OrderId;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.Locale;
 import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * UC-18, dentro de LA transacción del checkout (I-19): FOR UPDATE sobre el cupón

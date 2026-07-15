@@ -6,7 +6,10 @@ import com.arqui.product.application.port.out.persistence.ProductRepository;
 import com.arqui.product.application.product.command.ProductSearchCriteria;
 import com.arqui.product.domain.model.Product;
 
+import lombok.extern.slf4j.Slf4j;
+
 // Sin @Service/@Transactional: bean en boot (patron user-ms).
+@Slf4j
 public class SearchProductsUseCaseImpl implements SearchProductsUseCase {
 
     private final ProductRepository productRepository;
@@ -17,6 +20,11 @@ public class SearchProductsUseCaseImpl implements SearchProductsUseCase {
 
     @Override
     public PageResult<Product> execute(ProductSearchCriteria criteria) {
-        return productRepository.search(criteria);
+        log.debug("[SearchProducts] IN  text={} categoryId={} status={} page={} size={}",
+                criteria.text(), criteria.categoryId(), criteria.status(), criteria.page(), criteria.size());
+        var result = productRepository.search(criteria);
+        log.debug("[SearchProducts] OUT totalElements={} totalPages={} page={}",
+                result.totalElements(), result.totalPages(), result.page());
+        return result;
     }
 }

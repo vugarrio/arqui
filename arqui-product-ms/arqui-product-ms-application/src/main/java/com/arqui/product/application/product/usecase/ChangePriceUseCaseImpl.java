@@ -8,15 +8,13 @@ import com.arqui.product.domain.exception.ProductNotFoundException;
 import com.arqui.product.domain.model.Money;
 import com.arqui.product.domain.model.Product;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.Clock;
 
 // Sin @Service/@Transactional: bean y frontera transaccional en boot (patron user-ms).
+@Slf4j
 public class ChangePriceUseCaseImpl implements ChangePriceUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(ChangePriceUseCaseImpl.class);
 
     private final ProductRepository productRepository;
     private final ProductEventPublisher productEventPublisher;
@@ -32,6 +30,9 @@ public class ChangePriceUseCaseImpl implements ChangePriceUseCase {
 
     @Override
     public Product execute(ChangePriceCommand command) {
+        log.debug("[ChangePrice] IN  productId={} amount={} currency={} reason={}",
+                command.productId().value(), command.amount(), command.currency(), command.reason());
+
         var product = productRepository.findById(command.productId())
                 .orElseThrow(() -> new ProductNotFoundException(command.productId().value().toString()));
 
@@ -46,6 +47,7 @@ public class ChangePriceUseCaseImpl implements ChangePriceUseCase {
                 saved.id().value(),
                 oldPrice.amount(), oldPrice.currency(),
                 newPrice.amount(), newPrice.currency());
+        log.debug("[ChangePrice] OUT productId={}", saved.id().value());
         return saved;
     }
 }

@@ -23,9 +23,6 @@ import com.arqui.order.domain.shared.OrderId;
 import com.arqui.order.domain.shared.ProductType;
 import com.arqui.order.domain.stock.StockItem;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -36,6 +33,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * UC-05, la transacción central. TODO ESTO en una sola transacción local (boot la abre):
@@ -49,6 +49,7 @@ import java.util.stream.Collectors;
 public class CheckoutUseCaseImpl implements CheckoutUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(CheckoutUseCaseImpl.class);
+
     private static final String CURRENCY = "EUR";
 
     private final OrderRepository orderRepository;

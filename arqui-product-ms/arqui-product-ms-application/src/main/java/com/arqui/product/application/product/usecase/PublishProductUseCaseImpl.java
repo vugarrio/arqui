@@ -8,15 +8,13 @@ import com.arqui.product.domain.exception.ProductNotFoundException;
 import com.arqui.product.domain.model.Product;
 import com.arqui.product.domain.model.ProductId;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.Clock;
 
 // Sin @Service/@Transactional: bean y frontera transaccional en boot (patron user-ms).
+@Slf4j
 public class PublishProductUseCaseImpl implements PublishProductUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(PublishProductUseCaseImpl.class);
 
     private final ProductRepository productRepository;
     private final MasterdataReplicaRepository masterdataReplicaRepository;
@@ -35,6 +33,8 @@ public class PublishProductUseCaseImpl implements PublishProductUseCase {
 
     @Override
     public Product execute(ProductId productId) {
+        log.debug("[PublishProduct] IN  productId={}", productId.value());
+
         var product = productRepository.findById(productId)
                 .orElseThrow(() -> new ProductNotFoundException(productId.value().toString()));
 
@@ -44,7 +44,7 @@ public class PublishProductUseCaseImpl implements PublishProductUseCase {
         var events = product.pullDomainEvents();
         var saved = productRepository.save(product);
         productEventPublisher.publish(events); // ProductPublished via outbox, misma tx
-        log.info("Producto {} ({}) publicado", saved.id().value(), saved.sku().value());
+        log.info("[PublishProduct] Producto {} ({}) publicado", saved.id().value(), saved.sku().value());
         return saved;
     }
 }
