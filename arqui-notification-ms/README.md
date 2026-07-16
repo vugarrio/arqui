@@ -1,40 +1,52 @@
 # arqui-notification-ms
 
-Microservicio de gestión y envío de notificaciones multicanal con arquitectura hexagonal (Ports & Adapters) y estructura multi-módulo Maven.
+Microservicio de notificaciones multicanal (email, SMS y web en tiempo real vía SSE) con
+arquitectura hexagonal (Ports & Adapters) y estructura multi-módulo Maven.
+
+Tiene **dos puertas de entrada**: la API REST y el consumer de `arqui.order.events` (fase 3),
+que envía el email de confirmación de compra cuando order-ms publica `OrderPaid`.
+
+Contexto interno para agentes y navegación por `docs/`: [AGENTS.md](AGENTS.md).
 
 ## Stack técnico
 
-| Elemento | Versión objetivo | Versión entorno local |
-|---|---|---|
-| Java | 25 | 21 |
-| Spring Boot | 4.0.1 | 3.5.11 |
-| MapStruct | 1.5.5.Final | 1.5.5.Final |
-| OpenAPI Generator | 7.17.0 | 7.10.0 |
-| Spring Data JDBC | BOM | BOM |
-| Liquibase | BOM | BOM |
-| PostgreSQL | BOM | BOM |
-| Lombok | 1.18.42 | 1.18.42 |
+| Elemento | Versión |
+|---|---|
+| Java | 25 |
+| Spring Boot | 4.1.0 |
+| Spring Kafka | BOM |
+| Spring Data JDBC | BOM |
+| Spring Security (resource server JWT) | BOM |
+| Liquibase | BOM |
+| PostgreSQL | BOM |
+| Jackson 3 (`tools.jackson`) | BOM |
+| MapStruct | 1.6.3 |
+| OpenAPI Generator | 7.21.0 |
+| Lombok | 1.18.44 |
 
-> Para actualizar al stack objetivo basta con cambiar `java.version`, `maven.compiler.release` y `spring-boot.version` en el [pom.xml](pom.xml) raíz.
+Versiones declaradas en el [pom.xml](pom.xml) raíz. Virtual Threads habilitados
+(`spring.threads.virtual.enabled`): servicio I/O-bound con modelo imperativo, sin WebFlux.
 
 ---
 
 ## Estructura de módulos
 
 ```
-arqui-notification-ms/                                    ← Parent POM (sin código)
-├── arqui-notification-ms-domain/                         ← Java puro. Cero dependencias de framework
-├── arqui-notification-ms-application/                    ← Puertos + casos de uso
-├── arqui-notification-ms-infra-input-rest/               ← Controller REST + contrato OpenAPI generado
-├── arqui-notification-ms-infra-output-persistence/       ← Spring Data JDBC + Liquibase
-├── arqui-notification-ms-infra-output-channels/          ← Adapters: Email, SMS, Web SSE
-└── arqui-notification-ms-boot/                           ← @SpringBootApplication + configuración
+arqui-notification-ms/                                 ← Parent POM (sin código)
+├── arqui-notification-ms-domain/                      ← Java puro. Cero dependencias de framework
+├── arqui-notification-ms-application/                 ← Puertos + casos de uso
+├── arqui-notification-ms-infrastructure/              ← Agregador de adapters
+│   ├── -infrastructure-rest/                          ← Controller REST + OpenAPI generado + SSE
+│   ├── -infrastructure-persistence/                   ← Spring Data JDBC
+│   ├── -infrastructure-channels/                      ← Adapters: Email, SMS, Web SSE
+│   └── -infrastructure-messaging/                     ← Consumer Kafka + adapter REST a user-ms
+└── arqui-notification-ms-boot/                        ← @SpringBootApplication + config + Liquibase
 ```
 
 Dirección de dependencias (el compilador actúa como policía de la arquitectura):
 
 ```
-domain  ←  application  ←  infra-adapters  ←  boot
+domain  ←  application  ←  infrastructure-*  ←  boot
 ```
 
 ---
@@ -47,8 +59,8 @@ domain  ←  application  ←  infra-adapters  ←  boot
 Notification
 ├── NotificationId          record (Value Object) — wraps UUID
 ├── UserId                  record (Value Object) — wraps UUID
-├── NotificationChannel     sealed interface — EMAIL | SMS | WEB
-├── NotificationStatus      sealed interface — PENDING | SENT | FAILED | READ
+├── NotificationChannel     sealed interface — Email | Sms | Web
+├── NotificationStatus      sealed interface — Pending | Sent | Failed | Read
 ├── NotificationPriority    enum — CRITICAL | HIGH | NORMAL | LOW
 ├── NotificationContent     record — (subject, body)
 ├── RecipientContact        record — email / teléfono / userId según canal
@@ -57,11 +69,15 @@ Notification
 └── readAt                  Instant (nullable, solo canal WEB)
 ```
 
-### Sealed classes (Java 25)
+Transiciones: `create()` deja la notificación en `Pending`; `markAsSent()`, `markAsFailed(reason)`
+y `markAsRead()` (solo canal WEB) validan el estado de origen y lanzan
+`InvalidNotificationStateException` si la transición es ilegal.
+
+### Sealed interfaces
 
 ```java
 public sealed interface NotificationChannel
-    permits NotificationChannel.Email, NotificationChannel.Sms, NotificationChannel.Web {
+        permits NotificationChannel.Email, NotificationChannel.Sms, NotificationChannel.Web {
 
     record Email(String address) implements NotificationChannel {}
     record Sms(String phone)     implements NotificationChannel {}
@@ -69,8 +85,8 @@ public sealed interface NotificationChannel
 }
 
 public sealed interface NotificationStatus
-    permits NotificationStatus.Pending, NotificationStatus.Sent,
-            NotificationStatus.Failed, NotificationStatus.Read {
+        permits NotificationStatus.Pending, NotificationStatus.Sent,
+                NotificationStatus.Failed, NotificationStatus.Read {
 
     record Pending()             implements NotificationStatus {}
     record Sent(Instant at)      implements NotificationStatus {}
@@ -87,6 +103,9 @@ public sealed interface NotificationStatus
 | `NotificationFailedEvent` | Fallo en el envío |
 | `NotificationReadEvent` | Notificación web marcada como leída |
 
+> Son eventos **internos del dominio**: hoy no se publican a Kafka. El micro es consumidor
+> del bus, no productor (salvo la DLQ de su propio consumer).
+
 ---
 
 ## Casos de uso
@@ -100,6 +119,7 @@ Package: `com.empresa.notification.usecase`
 | `GetNotificationUseCase` | `GetNotificationUseCaseImpl` | Obtener por ID |
 | `ListNotificationsUseCase` | `ListNotificationsUseCaseImpl` | Listar con filtros y paginación |
 | `MarkNotificationAsReadUseCase` | `MarkNotificationAsReadUseCaseImpl` | Marcar como leída (canal WEB) |
+| `ProcessOrderPaidUseCase` | `ProcessOrderPaidUseCaseImpl` | Fase 3: email de confirmación al pagarse un pedido |
 
 ## Puertos OUT
 
@@ -108,6 +128,7 @@ Package: `com.empresa.notification.output`
 **Persistencia:**
 - `SaveNotificationOutPort` — persistir/actualizar una notificación
 - `FindNotificationOutPort` — buscar por ID o por userId con filtros
+- `ProcessedEventOutPort` — idempotencia del consumer (dedupe por `eventId`)
 
 **Canales:**
 - `EmailSenderOutPort` — envío por email
@@ -115,14 +136,61 @@ Package: `com.empresa.notification.output`
 - `WebNotificationOutPort` — push SSE al cliente web conectado
 - `SseEmitterRegistryPort` — registro de conexiones SSE activas
 
+**Integración:**
+- `UserDirectoryOutPort` — resuelve `userId → email` contra user-ms (el evento no lleva PII)
+
+---
+
+## Fase 3 — Consumo de `OrderPaid`
+
+Cuando order-ms publica `OrderPaid` en `arqui.order.events`, este micro envía el email de
+confirmación de compra, con desglose de IVA, cupón (si lo hay) y enlaces de descarga de las
+líneas digitales.
+
+```
+order-ms ──OrderPaid──> [arqui.order.events]
+                              │
+                              ▼
+                    OrderEventsConsumer            (infrastructure-messaging)
+                              │  OrderPaidEnvelope.parse() — Jackson 3, parseo manual
+                              │  · eventType != OrderPaid  → ack, se ignora (p. ej. OrderExpired)
+                              │  · schemaVersion ∉ {1,2}   → excepción → DLQ
+                              ▼
+                    ProcessOrderPaidUseCase        (application)
+                              │
+                              ├─ 1. ¿alreadyProcessed(eventId)? ──sí──> DUPLICATE (no-op)
+                              ├─ 2. UserDirectoryOutPort.emailOf(userId)
+                              │       └─ vacío → RECIPIENT_UNKNOWN (se marca procesado)
+                              ├─ 3. OrderPaidEmailComposer.compose(command)
+                              ├─ 4. SendNotificationUseCase.send(...)  → canal Email
+                              │       └─ FAILED → excepción SIN marcar → reintento/DLQ
+                              └─ 5. markProcessed(eventId) → PROCESSED
+```
+
+**Decisiones que sostienen este flujo:**
+
+- **Contrato como Published Language**: el envelope se parsea a mano contra el JSON Schema de
+  order-ms (`arqui-order-ms/contracts/order-paid.v1|v2.schema.json`), no por binding a records.
+  El consumer es **bilingüe**: acepta v1 y v2 (v2 añade el bloque opcional `discount`).
+- **Idempotencia por `eventId`** en la tabla `processed_events`: el relay entrega at-least-once,
+  pero el cliente recibe exactamente un email por pedido.
+- **Sin PII en el bus**: el evento trae `userId`, no el email. El destinatario se resuelve contra
+  user-ms con una cuenta de servicio (interina hasta OAuth2/fase 5).
+- **Errores**: `DefaultErrorHandler` con backoff de 5 reintentos × 2 s y DLQ
+  `arqui.notification.dlq.order-events`. Reprocesar la DLQ reenvía el email — el evento nunca se
+  pierde. Payload malformado o versión no soportada no se reintentan: van directos a la DLQ.
+
+Análisis y diseño: [docs/analysis-fase3-order-paid.md](docs/analysis-fase3-order-paid.md) ·
+[docs/design-fase3-order-paid.md](docs/design-fase3-order-paid.md)
+
 ---
 
 ## API REST
 
-Base path: `/api/v1`
-Swagger UI: `http://localhost:8082/api/v1/swagger-ui.html`
+Base path: `${API_BASE_PATH}` (vacío en perfil `local`; el gateway enruta `/api/v1` en cloud)
+Swagger UI: `http://localhost:8082/swagger-ui.html`
 
-Contrato OpenAPI 3.1: [notification-api.yaml](arqui-notification-ms-infra-input-rest/src/main/resources/openapi/notification-api.yaml)
+Contrato OpenAPI: [notification-api.yaml](arqui-notification-ms-infrastructure/arqui-notification-ms-infrastructure-rest/src/main/resources/openapi/notification-api.yaml)
 
 ### Endpoints
 
@@ -177,43 +245,23 @@ ErrorResponse:
 
 ---
 
-## Sistema de notificaciones WEB (SSE)
+## Seguridad
 
-**Tecnología: Server-Sent Events (SSE)**
+Resource server JWT ([SecurityConfig.java](arqui-notification-ms-boot/src/main/java/com/empresa/notification/config/SecurityConfig.java)):
+valida los tokens RS256 emitidos por user-ms contra su JWKS. No puede emitirlos — la clave
+privada vive solo en user-ms. El decoder descarga el JWKS de forma lazy y lo cachea, así que
+notification-ms arranca aunque user-ms esté caído.
 
-Razón: unidireccional servidor→cliente, soportado nativamente por Spring (`SseEmitter`), sin el overhead de WebSocket (bidireccional innecesario para push de notificaciones).
+| Ruta | Acceso |
+|---|---|
+| `/actuator/**` | público |
+| `/swagger-ui/**`, `/v3/api-docs/**` | público |
+| resto (incluidos todos los `/notifications/**`) | **JWT requerido** |
 
-### Flujo completo
+Sesiones `STATELESS`, CSRF deshabilitado. El claim `roles` de user-ms ya trae el prefijo `ROLE_`.
 
-```
-1. Usuario se autentica → obtiene JWT (arqui-user-ms)
-2. Cliente abre conexión:
-   GET /api/v1/notifications/stream
-   Header: X-User-Id: <userId>
-3. SseController registra el SseEmitter en WebSseNotificationOutAdapter
-4. Cuando llega POST /notifications con channel=WEB:
-   a. SendNotificationUseCase llama a WebNotificationOutPort
-   b. Si el usuario está conectado → push SSE inmediato
-   c. La notificación se persiste en BD siempre (disponible para consulta posterior)
-5. Cliente desconecta → emitter se elimina del registro
-```
-
-### Registro in-memory de conexiones activas
-
-```java
-// infra-output-channels — WebSseNotificationOutAdapter
-Map<String, SseEmitter> activeEmitters = new ConcurrentHashMap<>();
-```
-
-> ⚠️ **Limitación conocida (multi-pod) — propuesta pendiente de implementar.**
-> Este registro vive en memoria de **un** pod. En despliegue con varias réplicas,
-> si el envío lo procesa un pod distinto al que tiene la conexión SSE del usuario,
-> la notificación no se entrega en tiempo real (bug silencioso).
->
-> Solución diseñada (aún **no implementada**): [docs/sse-multipod-fanout.md](docs/sse-multipod-fanout.md)
-> — fanout entre pods con **Redis Pub/Sub**, ingesta dual **REST + Kafka** y
-> **replay desde Postgres** (no leídas al reconectar). Sin tocar dominio ni casos
-> de uso. Incluye diagramas Mermaid de punta a punta.
+> Los `curl` de la sección de pruebas necesitan `-H "Authorization: Bearer <token>"`.
+> Obtén el token con el login de user-ms (`:8081`).
 
 ---
 
@@ -235,12 +283,69 @@ CREATE TABLE notifications (
     sent_at      TIMESTAMP,
     read_at      TIMESTAMP
 );
-
-CREATE INDEX idx_notifications_user_id ON notifications(user_id);
-CREATE INDEX idx_notifications_status  ON notifications(status);
 ```
 
-Migración Liquibase: [changelog-0001.xml](arqui-notification-ms-infra-output-persistence/src/main/resources/db/changelogs/changelog-0001.xml)
+Índices: `user_id`, `status`, `(user_id, channel)`, `created_at DESC`.
+
+### Tabla `processed_events` (fase 3)
+
+```sql
+CREATE TABLE processed_events (
+    event_id     UUID PRIMARY KEY,
+    processed_at TIMESTAMP NOT NULL DEFAULT now()
+);
+```
+
+### Dos mecanismos de esquema
+
+| Perfil | Mecanismo |
+|---|---|
+| `local` | `spring.sql.init` con [db/schema.sql](arqui-notification-ms-boot/src/main/resources/db/schema.sql) — Liquibase **desactivado** |
+| `cloud` | Liquibase: [changelog-0001](arqui-notification-ms-boot/src/main/resources/db/changelogs/changelog-0001.xml) (notifications) + [changelog-0002](arqui-notification-ms-boot/src/main/resources/db/changelogs/changelog-0002.xml) (processed_events), agregados por `changelog-${LIQUIBASE_CHANGELOG}` |
+
+> ⚠️ El esquema vive duplicado en ambos mecanismos: **deuda de coherencia conocida** del micro.
+> Un cambio de tabla hay que hacerlo en los dos sitios.
+
+---
+
+## Sistema de notificaciones WEB (SSE)
+
+**Tecnología: Server-Sent Events (SSE)**
+
+Razón: unidireccional servidor→cliente, soportado nativamente por Spring (`SseEmitter`), sin el
+overhead de WebSocket (bidireccional innecesario para push de notificaciones).
+
+### Flujo completo
+
+```
+1. Usuario se autentica → obtiene JWT (arqui-user-ms)
+2. Cliente abre conexión:
+   GET /notifications/stream
+   Header: X-User-Id: <userId>
+3. El controller registra el SseEmitter en WebSseNotificationOutAdapter
+4. Cuando llega POST /notifications con channel=WEB:
+   a. SendNotificationUseCase llama a WebNotificationOutPort
+   b. Si el usuario está conectado → push SSE inmediato
+   c. La notificación se persiste en BD siempre (disponible para consulta posterior)
+5. Cliente desconecta → emitter se elimina del registro
+```
+
+### Registro in-memory de conexiones activas
+
+```java
+// infrastructure-channels — WebSseNotificationOutAdapter
+Map<String, SseEmitter> activeEmitters = new ConcurrentHashMap<>();
+```
+
+> ⚠️ **Limitación conocida (multi-pod) — propuesta pendiente de implementar.**
+> Este registro vive en memoria de **un** pod. En despliegue con varias réplicas,
+> si el envío lo procesa un pod distinto al que tiene la conexión SSE del usuario,
+> la notificación no se entrega en tiempo real (bug silencioso).
+>
+> Solución diseñada (aún **no implementada**): [docs/sse-multipod-fanout.md](docs/sse-multipod-fanout.md)
+> — fanout entre pods con **Redis Pub/Sub**, ingesta dual **REST + Kafka** y
+> **replay desde Postgres** (no leídas al reconectar). Sin tocar dominio ni casos
+> de uso. Incluye diagramas Mermaid de punta a punta.
 
 ---
 
@@ -254,6 +359,28 @@ Migración Liquibase: [changelog-0001.xml](arqui-notification-ms-infra-output-pe
 
 ---
 
+## Observabilidad
+
+Las tres señales por OTLP hacia el stack LGTM (ver [../docs/observability.md](../docs/observability.md)).
+**Apagadas en `application.yml`** — si se exporta y a dónde es cosa del entorno; el perfil `local`
+las enciende contra el contenedor `lgtm` del compose (Grafana en `http://localhost:3000`).
+
+| Señal | Endpoint local |
+|---|---|
+| Métricas | `localhost:4318` (default) |
+| Trazas | `http://localhost:4318/v1/traces` — sampling 1.0 en local |
+| Logs | `http://localhost:4318/v1/logs` |
+
+Observación de Kafka activada (`listener`/`template`): **no es cosmética aquí** — todo el trabajo
+del micro entra por Kafka y sin span no hay traza del flujo ni `traceId` en los logs de negocio.
+
+Correlación en el MDC vía baggage: `x-user-id` (la pone el gateway desde el JWT validado) y
+`x-external-request-id` (la pone el cliente).
+
+Actuator expuesto: `health`, `info`, `metrics`, `env`, `loggers`.
+
+---
+
 ## Configuración
 
 ### Variables de entorno
@@ -261,36 +388,59 @@ Migración Liquibase: [changelog-0001.xml](arqui-notification-ms-infra-output-pe
 | Variable | Default | Descripción |
 |---|---|---|
 | `SERVER_PORT` | `8082` | Puerto del servidor |
-| `API_BASE_PATH` | `/api/v1` | Context path base |
-| `BD_URL` | `jdbc:postgresql://localhost:5432/notifications` | URL JDBC |
-| `BD_USER` | `postgres` | Usuario BD |
-| `BD_PD` | `postgres` | Contraseña BD |
-| `MAIL_HOST` | `localhost` | Servidor SMTP |
-| `MAIL_PORT` | `1025` | Puerto SMTP |
-| `MAIL_USER` | _(vacío)_ | Usuario SMTP |
-| `MAIL_PD` | _(vacío)_ | Contraseña SMTP |
+| `API_BASE_PATH` | `/` (vacío en `local`) | Context path base |
 | `SPRING_PROFILES_ACTIVE` | `local` | Perfil activo |
+| `BD_URL` / `BD_USER` / `BD_PD` | — (perfil `cloud`) | Conexión JDBC |
+| `HIKARI_MAX_POOL_SIZE` | `10` | Tamaño máximo del pool |
+| `HIKARI_MIN_IDLE` | `2` | Conexiones idle mínimas |
+| `HIKARI_CONN_TIMEOUT` | `30000` | Timeout de conexión (ms) |
+| `LIQUIBASE_CHANGELOG` | `changelog-dev.xml` | Changelog agregador a aplicar |
+| `KAFKA_BROKERS` | `localhost:9092` | Brokers de Kafka |
+| `JWT_JWKS_URI` | `http://localhost:8081/.well-known/jwks.json` | JWKS de user-ms |
+| `USER_MS_URL` | `http://localhost:8081` | Base URL de user-ms (directo, no por gateway) |
+| `SVC_NOTIFICATION_EMAIL` | `svc-notification@empresa.com` | Cuenta de servicio para user-ms |
+| `SVC_NOTIFICATION_PASSWORD` | `Admin1234!` | Credencial de la cuenta de servicio (dev) |
+| `MAIL_HOST` / `MAIL_PORT` | `localhost` / `1025` | Servidor SMTP |
+| `MAIL_USER` / `MAIL_PD` | _(vacío)_ | Credenciales SMTP |
+| `MAIL_SMTP_AUTH` | `false` | Auth SMTP |
+| `MAIL_SMTP_STARTTLS` | `false` | STARTTLS |
+
+### Propiedades del micro
+
+| Propiedad | Default | Descripción |
+|---|---|---|
+| `notification.order-events.topic` | `arqui.order.events` | Topic de entrada |
+| `notification.order-events.group` | `notification-ms` | Consumer group |
+| `notification.order-events.dlq` | `arqui.notification.dlq.order-events` | DLQ del consumer |
+| `notification.user-directory.base-url` | `${USER_MS_URL}` | Resolución del destinatario |
 
 ### Ficheros de configuración
 
-- [application.yml](arqui-notification-ms-boot/src/main/resources/application.yml) — configuración base
-- [application-local.yml](arqui-notification-ms-boot/src/main/resources/application-local.yml) — overrides locales
+- [application.yml](arqui-notification-ms-boot/src/main/resources/application.yml) — base (telemetría apagada, sin URLs ni credenciales)
+- [application-local.yml](arqui-notification-ms-boot/src/main/resources/application-local.yml) — Postgres local, Mailpit, LGTM, Liquibase off
+- [application-cloud.yml](arqui-notification-ms-boot/src/main/resources/application-cloud.yml) — despliegue
 
 ---
 
 ## Arranque local
 
-### 1. Base de datos PostgreSQL
+### 1. Infraestructura (docker-compose del monorepo)
+
+Levanta Postgres, Kafka, Mailpit y el stack LGTM:
 
 ```bash
-docker run -d \
-  --name notifications-db \
-  -p 5432:5432 \
-  -e POSTGRES_DB=notifications \
-  -e POSTGRES_USER=postgres \
-  -e POSTGRES_PASSWORD=postgres \
-  postgres:15
+cd ../docker
+docker compose up -d postgres kafka mailpit lgtm
 ```
+
+| Servicio | URL |
+|---|---|
+| Mailpit (bandeja SMTP) | http://localhost:8025 |
+| Kafka UI | http://localhost:8090 |
+| Grafana (LGTM) | http://localhost:3000 |
+
+El consumer necesita además **user-ms** (`:8081`) arriba para resolver el destinatario, y
+**order-ms** para producir `OrderPaid`.
 
 ### 2. Compilar
 
@@ -309,20 +459,29 @@ mvn spring-boot:run -pl arqui-notification-ms-boot
 
 ```bash
 # Swagger UI
-open http://localhost:8082/api/v1/swagger-ui.html
+open http://localhost:8082/swagger-ui.html
 
-# Health check
-curl http://localhost:8082/api/v1/actuator/health
+# Health check (público)
+curl http://localhost:8082/actuator/health
 ```
 
 ---
 
 ## Pruebas de los endpoints
 
+Todos los endpoints de `/notifications` exigen JWT. Obtén uno de user-ms y expórtalo:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8081/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@empresa.com","password":"Admin1234!"}' | jq -r .token)
+```
+
 ### Enviar notificación email
 
 ```bash
-curl -X POST http://localhost:8082/api/v1/notifications \
+curl -X POST http://localhost:8082/notifications \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "userId": "550e8400-e29b-41d4-a716-446655440000",
@@ -334,18 +493,22 @@ curl -X POST http://localhost:8082/api/v1/notifications \
   }'
 ```
 
+El correo aparece en Mailpit: http://localhost:8025
+
 ### Enviar notificación web (push SSE)
 
 Terminal 1 — abrir conexión SSE:
 ```bash
 curl -N \
+  -H "Authorization: Bearer $TOKEN" \
   -H "X-User-Id: 550e8400-e29b-41d4-a716-446655440000" \
-  http://localhost:8082/api/v1/notifications/stream
+  http://localhost:8082/notifications/stream
 ```
 
 Terminal 2 — enviar notificación:
 ```bash
-curl -X POST http://localhost:8082/api/v1/notifications \
+curl -X POST http://localhost:8082/notifications \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "userId": "550e8400-e29b-41d4-a716-446655440000",
@@ -359,28 +522,21 @@ curl -X POST http://localhost:8082/api/v1/notifications \
 ### Listar notificaciones de un usuario
 
 ```bash
-curl "http://localhost:8082/api/v1/notifications?userId=550e8400-e29b-41d4-a716-446655440000&page=0&size=10"
+curl -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:8082/notifications?userId=550e8400-e29b-41d4-a716-446655440000&page=0&size=10"
 ```
 
 ### Marcar como leída
 
 ```bash
-curl -X PATCH http://localhost:8082/api/v1/notifications/{id}/read
+curl -X PATCH -H "Authorization: Bearer $TOKEN" \
+  http://localhost:8082/notifications/{id}/read
 ```
 
----
+### Probar el flujo de fase 3
 
-## Fase futura — Integración Kafka
-
-El diseño actual está preparado para recibir notificaciones vía eventos Kafka sin modificar el dominio ni los casos de uso. Solo hay que añadir un nuevo módulo de entrada:
-
-```
-arqui-notification-ms-infra-input-kafka/
-└── KafkaNotificationConsumer  →  llama a SendNotificationUseCase
-```
-
-El contrato de entrada (Avro schema) definirá el evento `NotificationRequestedEvent`.
-Los casos de uso y el dominio no cambian — solo se añade un puerto de entrada nuevo.
+Completa una compra en order-ms hasta el pago: `OrderPaid` viaja por `arqui.order.events` y el
+email de confirmación aparece en Mailpit. Estrategia y detalle de tests: [docs/testing.md](docs/testing.md).
 
 ---
 
@@ -393,4 +549,10 @@ Los casos de uso y el dominio no cambian — solo se añade un puerto de entrada
 | Módulo separado para canales | Incluir en persistence | Email/SMS/SSE tienen dependencias radicalmente distintas a JDBC |
 | SMS como stub | Integrar Twilio directamente | Mantiene el dominio desacoplado; Twilio es un detalle de infraestructura |
 | Virtual Threads habilitados | WebFlux reactivo | Servicio I/O-bound; Virtual Threads permiten modelo imperativo sin overhead |
-| `WebSseNotificationOutAdapter` implementa 2 puertos | Dos adapters distintos | Evita que `infra-input-rest` dependa de `infra-output-channels` |
+| `WebSseNotificationOutAdapter` implementa 2 puertos | Dos adapters distintos | Evita que `-rest` dependa de `-channels` |
+| Parseo manual del envelope (`JsonMapper`) | Binding automático a records | El contrato es el Published Language de order-ms; el parseo explícito hace visible la ruptura de contrato |
+| Consumer bilingüe v1 + v2 | Migrar el topic a v2 | El topic arranca en `earliest`: los eventos v1 históricos siguen siendo válidos |
+| Resolver el email contra user-ms | Meter el email en el evento | Sin PII en el bus |
+| Idempotencia en `processed_events` | Confiar en el orden de Kafka | El relay entrega at-least-once: exactamente un email por pedido |
+
+Decisiones vigentes con su contexto completo: [docs/decisions.md](docs/decisions.md).
