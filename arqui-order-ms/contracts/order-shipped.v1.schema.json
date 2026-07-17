@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arqui.local/contracts/order-shipped.v1.schema.json",
+  "title": "OrderShipped v1",
+  "description": "El gestor marcó el pedido como enviado (backoffice). Consumidor: notification-ms (push web). Payload mínimo: quien quiera la ficha completa tiene su réplica. Lleva userId, NUNCA email (sin PII en el bus).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "schemaVersion", "occurredOn", "aggregateId", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "const": "OrderShipped" },
+    "schemaVersion": { "const": 1 },
+    "occurredOn": { "type": "string", "format": "date-time" },
+    "aggregateId": { "type": "string", "format": "uuid" },
+    "payload": { "$ref": "#/$defs/orderShippedPayload" }
+  },
+  "$defs": {
+    "orderShippedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["orderId", "userId", "shippedAt"],
+      "properties": {
+        "orderId": { "type": "string", "format": "uuid" },
+        "userId": { "type": "string", "format": "uuid" },
+        "shippedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}
