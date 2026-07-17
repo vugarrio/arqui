@@ -313,7 +313,7 @@ class OrderTest {
     }
 
     @Nested
-    @DisplayName("Transiciones de admin markShipped / markDelivered (fase 3)")
+    @DisplayName("Transiciones de gestor markShipped / markDelivered")
     class AdminTransitions {
 
         @Test

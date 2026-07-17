@@ -1,9 +1,11 @@
 package com.arqui.order.infrastructure.messaging.outbox;
 
 import com.arqui.order.application.port.out.messaging.OrderEventPublisher;
+import com.arqui.order.domain.order.event.OrderDelivered;
 import com.arqui.order.domain.order.event.OrderEvent;
 import com.arqui.order.domain.order.event.OrderExpired;
 import com.arqui.order.domain.order.event.OrderPaid;
+import com.arqui.order.domain.order.event.OrderShipped;
 import com.github.f4b6a3.uuid.UuidCreator;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -53,6 +55,8 @@ public class OutboxOrderEventPublisher implements OrderEventPublisher {
         return switch (event) {
             case OrderPaid e -> e.orderId().value();
             case OrderExpired e -> e.orderId().value();
+            case OrderShipped e -> e.orderId().value();
+            case OrderDelivered e -> e.orderId().value();
         };
     }
 
@@ -60,6 +64,8 @@ public class OutboxOrderEventPublisher implements OrderEventPublisher {
         return switch (event) {
             case OrderPaid e -> e.paidAt();
             case OrderExpired e -> e.expiredAt();
+            case OrderShipped e -> e.shippedAt();
+            case OrderDelivered e -> e.deliveredAt();
         };
     }
 }

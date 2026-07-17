@@ -3,9 +3,11 @@ package com.arqui.order.infrastructure.messaging;
 import com.arqui.order.domain.order.Order;
 import com.arqui.order.domain.order.OrderLine;
 import com.arqui.order.domain.order.ShippingAddress;
+import com.arqui.order.domain.order.event.OrderDelivered;
 import com.arqui.order.domain.order.event.OrderEvent;
 import com.arqui.order.domain.order.event.OrderExpired;
 import com.arqui.order.domain.order.event.OrderPaid;
+import com.arqui.order.domain.order.event.OrderShipped;
 import com.arqui.order.domain.shared.Money;
 import com.arqui.order.domain.shared.OrderId;
 import com.arqui.order.domain.shared.ProductType;
@@ -58,6 +60,18 @@ class OrderEventProducerContractTest {
     }
 
     @Test
+    void orderShippedCumpleElSchemaV1() {
+        var event = eventOf(buildShippedOrder(), OrderShipped.class);
+        assertMatchesSchema(event, "order-shipped.v1.schema.json");
+    }
+
+    @Test
+    void orderDeliveredCumpleElSchemaV1() {
+        var event = eventOf(buildDeliveredOrder(), OrderDelivered.class);
+        assertMatchesSchema(event, "order-delivered.v1.schema.json");
+    }
+
+    @Test
     void elSchemaRechazaUnTipoAjeno() {
         // Control negativo: un OrderExpired NO valida contra el schema de OrderPaid.
         var event = eventOf(buildExpiredOrder(), OrderExpired.class);
@@ -104,6 +118,8 @@ class OrderEventProducerContractTest {
         return switch (event) {
             case OrderPaid e -> e.orderId().value();
             case OrderExpired e -> e.orderId().value();
+            case OrderShipped e -> e.orderId().value();
+            case OrderDelivered e -> e.orderId().value();
         };
     }
 
@@ -125,6 +141,18 @@ class OrderEventProducerContractTest {
         var order = Order.checkout(OrderId.newId(), UUID.randomUUID(), List.of(physicalLine()),
                 address(), "idem-key-3", Instant.now(), Duration.ofMinutes(15), discount);
         order.markPaid(Instant.now());
+        return order;
+    }
+
+    private static Order buildShippedOrder() {
+        var order = buildPaidOrder();
+        order.markShipped(Instant.now());
+        return order;
+    }
+
+    private static Order buildDeliveredOrder() {
+        var order = buildShippedOrder();
+        order.markDelivered(Instant.now());
         return order;
     }
 
