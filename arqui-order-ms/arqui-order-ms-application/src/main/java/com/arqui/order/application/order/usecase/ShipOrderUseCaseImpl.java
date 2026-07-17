@@ -1,6 +1,7 @@
 package com.arqui.order.application.order.usecase;
 
 import com.arqui.order.application.port.in.order.ShipOrderUseCase;
+import com.arqui.order.application.port.out.messaging.OrderEventPublisher;
 import com.arqui.order.application.port.out.persistence.OrderRepository;
 import com.arqui.order.domain.exception.OrderNotFoundException;
 import com.arqui.order.domain.order.Order;
@@ -20,10 +21,14 @@ public class ShipOrderUseCaseImpl implements ShipOrderUseCase {
     private static final Logger log = LoggerFactory.getLogger(ShipOrderUseCaseImpl.class);
 
     private final OrderRepository orderRepository;
+    private final OrderEventPublisher orderEventPublisher;
     private final Clock clock;
 
-    public ShipOrderUseCaseImpl(OrderRepository orderRepository, Clock clock) {
+    public ShipOrderUseCaseImpl(OrderRepository orderRepository,
+                                OrderEventPublisher orderEventPublisher,
+                                Clock clock) {
         this.orderRepository = orderRepository;
+        this.orderEventPublisher = orderEventPublisher;
         this.clock = clock;
     }
 
@@ -31,8 +36,9 @@ public class ShipOrderUseCaseImpl implements ShipOrderUseCase {
     public Order execute(OrderId orderId) {
         var order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException(orderId.value().toString()));
-        order.markShipped(clock.instant());
+        order.markShipped(clock.instant()); // emite OrderShipped (fase 5)
         var saved = orderRepository.save(order);
+        orderEventPublisher.publish(order.pullDomainEvents()); // outbox, misma tx (I-10)
         log.info("Pedido {} → SHIPPED (backoffice)", orderId.value());
         return saved;
     }
