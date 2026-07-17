@@ -7,5 +7,5 @@ package com.arqui.order.domain.order.event;
  * La application los extrae con {@code pullDomainEvents()} y los entrega al port out
  * {@code OrderEventPublisher} en la MISMA transacción (I-10) — el adapter escribe outbox.
  */
-public sealed interface OrderEvent permits OrderPaid, OrderExpired {
+public sealed interface OrderEvent permits OrderPaid, OrderExpired, OrderShipped, OrderDelivered {
 }
