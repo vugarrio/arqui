@@ -5,14 +5,14 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 /**
  * Puerto de salida para el registro de emitters SSE.
  *
- * Necesario para desacoplar el adaptador REST (SseController) del adaptador
- * de canal (WebSseNotificationOutAdapter) sin violar la restriccion que impide
- * dependencias directas entre modulos de infraestructura.
+ * Necesario para desacoplar el adaptador REST (NotificationRestController) del
+ * registro local de conexiones (LocalSseEmitterRegistry) sin violar la
+ * restriccion que impide dependencias directas entre modulos de infraestructura.
  *
  * Flujo:
- *   SseController (infra-input-rest)
+ *   NotificationRestController (infra-input-rest)
  *       -> SseEmitterRegistryPort (application)
- *           <- WebSseNotificationOutAdapter (infra-output-channels)
+ *           <- LocalSseEmitterRegistry (infra-output-channels)
  *
  * NOTA: SseEmitter es una clase de Spring Web MVC. Se acepta como excepcion
  * pragmatica en este puerto porque SSE es un concepto HTTP por definicion
@@ -23,5 +23,14 @@ public interface SseEmitterRegistryPort {
 
     void registerEmitter(String userId, SseEmitter emitter);
 
-    void removeEmitter(String userId);
+    /**
+     * Retira la conexion del usuario SOLO si el emitter indicado sigue siendo el
+     * activo (retirada condicional por identidad). Evita la carrera de reconexion:
+     * el complete() del emitter reemplazado dispara su onCompletion tardio, que
+     * NO debe borrar al emitter nuevo registrado bajo la misma clave.
+     *
+     * @param userId  identificador del usuario
+     * @param emitter el emitter que solicita su propia retirada
+     */
+    void removeEmitter(String userId, SseEmitter emitter);
 }

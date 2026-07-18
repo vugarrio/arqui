@@ -31,18 +31,19 @@ import java.util.UUID;
  * Adaptador REST de entrada. Implementa la interfaz generada por OpenAPI Generator.
  * NUNCA modifica la interfaz generada: el contrato es el YAML.
  *
- * El metodo streamNotifications() se delega a SseController, que registra la ruta
- * /notifications/stream con produces=text/event-stream usando SseEmitter.
- * Este metodo existe para satisfacer el contrato de NotificationsApi y devuelve 501.
- * Spring MVC resuelve la ambiguedad de ruta correctamente porque SseController tiene
- * un @GetMapping mas especifico (produces="text/event-stream") que tiene precedencia.
+ * El metodo streamNotifications() abre la conexion SSE del usuario y registra el
+ * emitter en el SseEmitterRegistryPort (implementado por LocalSseEmitterRegistry
+ * en infra-channels). El stream no tiene timeout de servidor (SSE_TIMEOUT_MS = 0):
+ * las conexiones muertas las retira el heartbeat del registro y el cliente
+ * EventSource reconecta solo (fase 5, sse-multipod-fanout §8).
  */
 @Slf4j
 @RestController
 @RequiredArgsConstructor
 public class NotificationRestController implements NotificationsApi {
 
-    private static final long SSE_TIMEOUT_MS = 300_000L;
+    /** 0 = sin timeout de servidor: la vida de la conexion la gobierna el heartbeat. */
+    private static final long SSE_TIMEOUT_MS = 0L;
 
     private final SendNotificationUseCase sendNotificationUseCase;
     private final SendBulkNotificationUseCase sendBulkNotificationUseCase;
@@ -134,18 +135,21 @@ public class NotificationRestController implements NotificationsApi {
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
         sseEmitterRegistry.registerEmitter(userId, emitter);
 
+        // Cada callback pasa SU emitter: la retirada es condicional por identidad,
+        // asi el onCompletion tardio de un emitter reemplazado no borra al nuevo.
         emitter.onCompletion(() -> {
             log.info("Conexion SSE completada para userId={}", userId);
-            sseEmitterRegistry.removeEmitter(userId);
+            sseEmitterRegistry.removeEmitter(userId, emitter);
         });
+        // Con SSE_TIMEOUT_MS = 0 este callback nunca dispara (codigo muerto deliberado).
         emitter.onTimeout(() -> {
             log.info("Timeout SSE para userId={}", userId);
-            sseEmitterRegistry.removeEmitter(userId);
+            sseEmitterRegistry.removeEmitter(userId, emitter);
             emitter.complete();
         });
         emitter.onError(ex -> {
             log.error("Error en conexion SSE para userId={}: {}", userId, ex.getMessage());
-            sseEmitterRegistry.removeEmitter(userId);
+            sseEmitterRegistry.removeEmitter(userId, emitter);
         });
 
         // Generics borrados en runtime: SseEmitter es manejado por Spring MVC correctamente
