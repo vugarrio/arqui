@@ -1,5 +1,6 @@
 package com.empresa.notification.channels.web;
 
+import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.output.SseEmitterRegistryPort;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -7,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
@@ -81,6 +83,34 @@ public class LocalSseEmitterRegistry implements SseEmitterRegistryPort {
             removeEmitter(userId, emitter);
             return false;
         }
+    }
+
+    /**
+     * Catch-up al reconectar (§6): encolado LOCAL directo por el emitter de este
+     * pod, sin pasar por el fanout — a diferencia de la entrega en vivo, lo
+     * pendiente solo interesa a la conexion que acaba de abrirse aqui. Mismo
+     * formato de evento que la entrega en vivo (id = id de la notificacion,
+     * para deduplicar en cliente).
+     *
+     * El int devuelto son eventos INTENTADOS: llamado antes de que Spring
+     * materialice la respuesta, send() bufferiza sin poder fallar (no hay
+     * entrega confirmada; las conexiones muertas las delata la entrega en vivo
+     * o el heartbeat). Si un send falla igualmente (emitter completado o ya
+     * inicializado y roto), deliver retira la conexion y el bucle se
+     * interrumpe: el resto queda en Postgres para el siguiente catch-up.
+     */
+    @Override
+    public int catchUp(String userId, List<Notification> pending) {
+        int delivered = 0;
+        for (Notification notification : pending) {
+            if (!deliver(userId, notification.getId().toString(), SseEventPayloads.of(notification))) {
+                log.warn("Catch-up SSE interrumpido para userId={} en notificacion={}",
+                        userId, notification.getId());
+                break;
+            }
+            delivered++;
+        }
+        return delivered;
     }
 
     /**

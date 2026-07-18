@@ -20,6 +20,7 @@ import com.empresa.notification.usecase.SendNotificationCommand;
 import com.empresa.notification.usecase.SendNotificationUseCase;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -33,7 +34,10 @@ import java.util.UUID;
  *
  * El metodo streamNotifications() abre la conexion SSE del usuario y registra el
  * emitter en el SseEmitterRegistryPort (implementado por LocalSseEmitterRegistry
- * en infra-channels). El stream no tiene timeout de servidor (SSE_TIMEOUT_MS = 0):
+ * en infra-channels) y hace catch-up: empuja las notificaciones WEB no leidas
+ * (status SENT) por el emitter recien abierto via SseEmitterRegistryPort.catchUp
+ * — entrega LOCAL directa, nunca a traves del fanout entre pods
+ * (sse-multipod-fanout §6). El stream no tiene timeout de servidor (SSE_TIMEOUT_MS = 0):
  * las conexiones muertas las retira el heartbeat del registro y el cliente
  * EventSource reconecta solo (fase 5, sse-multipod-fanout §8).
  */
@@ -44,6 +48,16 @@ public class NotificationRestController implements NotificationsApi {
 
     /** 0 = sin timeout de servidor: la vida de la conexion la gobierna el heartbeat. */
     private static final long SSE_TIMEOUT_MS = 0L;
+
+    /**
+     * Tope del catch-up al abrir el stream: como mucho UNA pagina con las N no
+     * leidas MAS RECIENTES (la query ordena created_at DESC); si hay mas, el
+     * resto sigue accesible por el GET /notifications paginado. El inicializador
+     * cubre la instanciacion directa en tests unitarios; Spring lo sobreescribe
+     * con la property (coherente con notification.web.heartbeat-ms).
+     */
+    @Value("${notification.web.catchup-size:50}")
+    private int catchupSize = 50;
 
     private final SendNotificationUseCase sendNotificationUseCase;
     private final SendBulkNotificationUseCase sendBulkNotificationUseCase;
@@ -151,6 +165,37 @@ public class NotificationRestController implements NotificationsApi {
             log.error("Error en conexion SSE para userId={}: {}", userId, ex.getMessage());
             sseEmitterRegistry.removeEmitter(userId, emitter);
         });
+
+        // Catch-up (fase 5, sse-multipod-fanout §6): lo generado mientras el usuario
+        // estaba desconectado ya vive en Postgres como SENT (no leidas); se encola
+        // por el emitter recien registrado via el propio registro — entrega LOCAL
+        // directa, NUNCA por el fanout entre pods (WebNotificationOutPort): lo
+        // pendiente solo interesa a la conexion que acaba de abrirse en este pod.
+        // Como mucho una pagina: las catchup-size no leidas MAS RECIENTES; el resto
+        // sigue accesible por el GET /notifications paginado. La query devuelve
+        // DESC por fecha: se invierte para encolar en orden cronologico. El id de
+        // cada evento SSE = id de la notificacion (dedupe en cliente). En este
+        // punto la respuesta aun no esta materializada por Spring, asi que los
+        // send() se bufferizan sin fallar: el contador son eventos ENCOLADOS, no
+        // entrega confirmada.
+        //
+        // Best-effort: si la consulta lanza (p. ej. Postgres caido) NO se propaga —
+        // propagar dejaria un emitter zombi en el registro (Spring nunca llegaria a
+        // inicializar la respuesta y los push en vivo se encolarian en un buffer
+        // muerto). Establecer la conexion es lo prioritario; lo pendiente se
+        // recupera en la proxima reconexion o por el GET paginado.
+        try {
+            NotificationPage pending = listNotificationsUseCase.list(
+                    new ListNotificationsQuery(xUserId, "WEB", "SENT", 0, catchupSize));
+            int caughtUp = sseEmitterRegistry.catchUp(userId, pending.content().reversed());
+            if (caughtUp > 0) {
+                log.info("Catch-up SSE: {} notificaciones no leidas encoladas para userId={}",
+                        caughtUp, userId);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Catch-up SSE fallido para userId={} (el stream sigue abierto): {}",
+                    userId, ex.getMessage());
+        }
 
         // Generics borrados en runtime: SseEmitter es manejado por Spring MVC correctamente
         return (ResponseEntity<String>) (ResponseEntity<?>) ResponseEntity.ok(emitter);

@@ -1,11 +1,22 @@
 package com.empresa.notification.channels.web;
 
+import com.empresa.notification.domain.model.Notification;
+import com.empresa.notification.domain.model.NotificationChannel;
+import com.empresa.notification.domain.model.NotificationContent;
+import com.empresa.notification.domain.model.NotificationId;
+import com.empresa.notification.domain.model.NotificationPriority;
+import com.empresa.notification.domain.model.NotificationStatus;
+import com.empresa.notification.domain.model.RecipientContact;
+import com.empresa.notification.domain.model.UserId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -119,6 +130,50 @@ class LocalSseEmitterRegistryTest {
         assertThat(dead.completedWithError).isTrue();
         // El vivo sobrevive al heartbeat
         assertThat(registry.deliver("user-alive", "id-2", "{}")).isTrue();
+    }
+
+    @Test
+    @DisplayName("catchUp con conexion viva entrega todas las pendientes y devuelve cuantas")
+    void catchUpEntregaTodasLasPendientes() {
+        registry.registerEmitter("user-1", new SseEmitter());
+        List<Notification> pending = List.of(webSentNotification(), webSentNotification());
+
+        assertThat(registry.catchUp("user-1", pending)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("catchUp se interrumpe al morir la conexion: devuelve las entregadas y no insiste con el resto")
+    void catchUpSeInterrumpeSiLaConexionMuere() {
+        FailingSseEmitter dead = new FailingSseEmitter();
+        registry.registerEmitter("user-1", dead);
+        List<Notification> pending = List.of(
+                webSentNotification(), webSentNotification(), webSentNotification());
+
+        assertThat(registry.catchUp("user-1", pending)).isZero();
+        // Un unico intento fisico: al primer fallo el emitter se retira del
+        // registro y el resto ni se intenta (queda para el proximo catch-up)
+        assertThat(dead.sendAttempts).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("catchUp sin emitter registrado no entrega nada")
+    void catchUpSinEmitterNoEntregaNada() {
+        assertThat(registry.catchUp("user-1", List.of(webSentNotification()))).isZero();
+    }
+
+    private Notification webSentNotification() {
+        UUID userId = UUID.randomUUID();
+        return new Notification(
+                NotificationId.of(UUID.randomUUID()),
+                UserId.of(userId),
+                new NotificationChannel.Web(userId.toString()),
+                new NotificationStatus.Sent(Instant.now()),
+                NotificationPriority.NORMAL,
+                NotificationContent.of("Pedido enviado", "cuerpo"),
+                RecipientContact.of(userId.toString()),
+                Instant.now(),
+                Instant.now(),
+                null);
     }
 
     /** Simula una conexion TCP muerta: todo send() lanza IOException. */
