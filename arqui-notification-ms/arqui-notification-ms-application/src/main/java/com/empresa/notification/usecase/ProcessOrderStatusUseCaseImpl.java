@@ -29,7 +29,7 @@ public class ProcessOrderStatusUseCaseImpl implements ProcessOrderStatusUseCase 
     public Result process(ProcessOrderStatusCommand command) {
         if (processedEventPort.alreadyProcessed(command.eventId())) {
             log.info("{} {} ya procesado (pedido {}): no-op",
-                    command.milestone(), command.eventId(), command.orderId());
+                    eventName(command.milestone()), command.eventId(), command.orderId());
             return Result.DUPLICATE;
         }
 
@@ -51,7 +51,15 @@ public class ProcessOrderStatusUseCaseImpl implements ProcessOrderStatusUseCase 
 
         processedEventPort.markProcessed(command.eventId());
         log.info("{} {} procesado: push web del pedido {} generado",
-                command.milestone(), command.eventId(), command.orderId());
+                eventName(command.milestone()), command.eventId(), command.orderId());
         return Result.PROCESSED;
+    }
+
+    /** Nombre del evento del Published Language (grep consistente con topic/outbox). */
+    private static String eventName(ProcessOrderStatusCommand.Milestone milestone) {
+        return switch (milestone) {
+            case SHIPPED -> "OrderShipped";
+            case DELIVERED -> "OrderDelivered";
+        };
     }
 }

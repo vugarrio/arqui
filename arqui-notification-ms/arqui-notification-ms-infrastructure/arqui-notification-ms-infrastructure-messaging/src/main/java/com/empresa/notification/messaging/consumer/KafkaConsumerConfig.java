@@ -38,9 +38,11 @@ public class KafkaConsumerConfig {
 
         // 5 reintentos x 2s: user-ms o mailpit reiniciando se recuperan solos.
         var errorHandler = new DefaultErrorHandler(recoverer, new FixedBackOff(2000L, 5L));
-        // Version/payload invalidos NO se recuperan reintentando: a la DLQ directamente.
+        // Version/payload invalidos NO se recuperan reintentando: a la DLQ directamente
+        // (cubre los dos parsers del consumer: OrderPaid y OrderShipped/OrderDelivered).
         errorHandler.addNotRetryableExceptions(
                 OrderPaidEnvelope.UnsupportedEventException.class,
+                OrderStatusEnvelope.UnsupportedEventException.class,
                 IllegalArgumentException.class);
         return errorHandler;
     }
