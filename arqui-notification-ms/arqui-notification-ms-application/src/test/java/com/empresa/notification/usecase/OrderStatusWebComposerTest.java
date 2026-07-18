@@ -25,8 +25,8 @@ class OrderStatusWebComposerTest {
 
         assertThat(content.subject()).isEqualTo("Pedido enviado");
         assertThat(content.body())
-                .contains(command.orderId().toString().substring(0, 8))
-                .contains("en camino");
+                .isEqualTo("Tu pedido " + command.orderId().toString().substring(0, 8)
+                        + " está en camino.");
     }
 
     @Test
@@ -38,7 +38,7 @@ class OrderStatusWebComposerTest {
 
         assertThat(content.subject()).isEqualTo("Pedido entregado");
         assertThat(content.body())
-                .contains(command.orderId().toString().substring(0, 8))
-                .contains("entregado");
+                .isEqualTo("Tu pedido " + command.orderId().toString().substring(0, 8)
+                        + " ha sido entregado. ¡Gracias por tu compra!");
     }
 }

@@ -1,6 +1,5 @@
 package com.empresa.notification.usecase;
 
-import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.domain.model.NotificationChannel;
 import com.empresa.notification.domain.model.NotificationPriority;
 import com.empresa.notification.domain.model.NotificationStatus;
@@ -35,19 +34,7 @@ class ProcessOrderStatusUseCaseImplTest {
         }
     };
 
-    private SendNotificationCommand sentCommand;
-    private NotificationStatus statusToReturn = new NotificationStatus.Sent(Instant.now());
-    private final SendNotificationUseCase sendUseCase = command -> {
-        sentCommand = command;
-        var notification = Notification.create(command.userId(), command.channel(),
-                command.priority(), command.content(), command.recipient());
-        if (statusToReturn instanceof NotificationStatus.Sent sent) {
-            notification.markAsSent(sent.at());
-        } else if (statusToReturn instanceof NotificationStatus.Failed failed) {
-            notification.markAsFailed(failed.reason());
-        }
-        return notification;
-    };
+    private final RecordingSendNotificationUseCase sendUseCase = new RecordingSendNotificationUseCase();
 
     private final ProcessOrderStatusUseCaseImpl useCase =
             new ProcessOrderStatusUseCaseImpl(processedPort, sendUseCase);
@@ -67,6 +54,7 @@ class ProcessOrderStatusUseCaseImplTest {
 
         assertThat(result).isEqualTo(ProcessOrderStatusUseCase.Result.PROCESSED);
         assertThat(processed).contains(cmd.eventId());
+        var sentCommand = sendUseCase.commands().getFirst();
         assertThat(sentCommand.channel())
                 .isEqualTo(new NotificationChannel.Web(cmd.userId().toString()));
         assertThat(sentCommand.priority()).isEqualTo(NotificationPriority.NORMAL);
@@ -84,6 +72,7 @@ class ProcessOrderStatusUseCaseImplTest {
 
         assertThat(result).isEqualTo(ProcessOrderStatusUseCase.Result.PROCESSED);
         assertThat(processed).contains(cmd.eventId());
+        var sentCommand = sendUseCase.commands().getFirst();
         assertThat(sentCommand.channel())
                 .isEqualTo(new NotificationChannel.Web(cmd.userId().toString()));
         assertThat(sentCommand.content().subject()).isEqualTo("Pedido entregado");
@@ -96,14 +85,14 @@ class ProcessOrderStatusUseCaseImplTest {
         processed.add(cmd.eventId());
 
         assertThat(useCase.process(cmd)).isEqualTo(ProcessOrderStatusUseCase.Result.DUPLICATE);
-        assertThat(sentCommand).isNull();
+        assertThat(sendUseCase.commands()).isEmpty();
     }
 
     @Test
     @DisplayName("canal FAILED: lanza SIN marcar procesado (el consumer reintenta/DLQ)")
     void canalFailedNoMarcaYLanza() {
         var cmd = command(UUID.randomUUID(), ProcessOrderStatusCommand.Milestone.DELIVERED);
-        statusToReturn = new NotificationStatus.Failed("Redis caido");
+        sendUseCase.alwaysReturn(new NotificationStatus.Failed("Redis caido"));
 
         assertThatThrownBy(() -> useCase.process(cmd))
                 .isInstanceOf(IllegalStateException.class)
