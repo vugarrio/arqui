@@ -1,33 +1,39 @@
-# Fase 6 — Starter de seguridad e identidad desde el JWT · Plan de implementación
+# Fase 6 — Plataforma de starters: seguridad + observabilidad · Plan de implementación
 
 > **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** un starter compartido (`arqui-security-starter`) que centraliza la validación JWT y la
-extracción tipada de la identidad (`CurrentUser`) en los 4 micros Boot 4, y de paso cierra el
-hallazgo de seguridad de la review de fase 5: la identidad deja de venir de la cabecera
-`x-user-id` (falsificable saltándose el gateway) y pasa a derivarse siempre del token validado.
+**Goal:** crear la plataforma compartida del monorepo (`arqui-platform/`: padre agregador + BOM)
+con dos starters para los micros Boot 4 — `arqui-security-starter` (validación JWT + identidad
+tipada `CurrentUser`, cerrando el hallazgo de seguridad de la review de fase 5: adiós
+`x-user-id` como fuente de verdad) y `arqui-observability-starter` (deps OTel con la versión
+del appender alineada, instalación del appender de logs y defaults seguros, hoy copiados a
+mano en cada micro según docs/observability.md).
 
-**Architecture:** módulo Maven independiente con auto-configuración Spring Boot 4
-(`@AutoConfiguration` + `AutoConfiguration.imports`): un `JwtAuthenticationConverter` único
-(claim `roles`, sin prefijo — hoy copiado idéntico en 4 micros), un `SecurityFilterChain` por
-defecto retirable (`@ConditionalOnMissingBean`), el record `CurrentUser {userId, email, roles}`
-construido desde el `Jwt` del principal, y un `HandlerMethodArgumentResolver` para inyectarlo en
-controllers. Los micros con reglas propias (order-ms) conservan su chain y consumen solo el
-converter + resolver; los planos (notification-ms) borran su `SecurityConfig`.
+**Architecture:** `arqui-platform/` es un proyecto Maven agregador con tres módulos: el BOM
+(`arqui-platform-bom`, pom importable que fija las versiones de la familia — los micros nunca
+fijan versiones de starters sueltas), el starter de seguridad (auto-configuración con
+`JwtAuthenticationConverter` único, `SecurityFilterChain` por defecto retirable, `CurrentUser`
++ resolver) y el de observabilidad (deps `spring-boot-starter-opentelemetry` + appender logback
+alineado, bean `OpenTelemetryAppender.install`, defaults OFF por `EnvironmentPostProcessor` y
+fragmento logback includable). Los micros importan el BOM y declaran los starters sin versión.
 
-**Tech Stack:** Java 25 + Spring Boot 4 (la MISMA versión que usan los micros — leerla de
+**Tech Stack:** Java 25 + Spring Boot 4 (la MISMA versión que los micros — leerla de
 `arqui-notification-ms/pom.xml`, no asumirla), `spring-boot-starter-oauth2-resource-server`,
-JUnit 5 + `ApplicationContextRunner` para tests de auto-configuración.
+`spring-boot-starter-opentelemetry` + `opentelemetry-logback-appender-1.0:2.28.1-alpha`
+(regla appender↔SDK de docs/observability.md), JUnit 5 + `ApplicationContextRunner`.
 
 **Decisiones de alcance (PO, 2026-07-19):**
-- Starter **solo Boot 4**: notification-ms, order-ms, product-ms, billing-ms. user-ms (Boot 3,
-  emisor del token) queda FUERA hasta su migración; el gateway (SCG reactivo) también — su
-  `UserIdPropagationFilter` se conserva como conveniencia, pero deja de ser fuente de verdad.
-- La identidad SIEMPRE del `sub` del JWT validado. `x-user-id` desaparece como entrada de los
-  controllers de notification-ms y product-ms.
-- `POST /notifications` y `POST /notifications/bulk` pasan a **ROLE_ADMIN** (ningún flujo de
-  usuario los usa: las notificaciones reales nacen de eventos Kafka). `GET /notifications`,
-  el stream y `markAsRead` fuerzan `userId == sub` para ROLE_USER (admin exento en GET).
+- Estructura de plataforma: `arqui-platform/` (padre + BOM) — NO starters sueltos en la raíz.
+  Un starter = una capacidad; nada de dominio ni utilidades "ya que estamos".
+- Solo Boot 4: notification-ms, order-ms, product-ms, billing-ms (+ gateway para el starter de
+  observabilidad — es Boot 4 reactivo y ese starter no tiene nada servlet-only). user-ms
+  (Boot 3, emisor del token) queda FUERA de ambos hasta su migración.
+- Identidad SIEMPRE del `sub` del JWT validado; `x-user-id` deja de ser entrada de controllers
+  (notification-ms, product-ms) y queda como traza del gateway.
+- `POST /notifications` y `/notifications/bulk` pasan a ROLE_ADMIN; GET/stream/markAsRead
+  fuerzan `userId == sub` para ROLE_USER (admin exento en GET).
+- catalog-ms: si resulta ser Boot 4, se instrumenta vía el starter de observabilidad (cierra
+  el único pendiente del plan LGTM); si no, se documenta y queda fuera.
 
 ## Flujo de punta a punta: dónde se valida qué
 
@@ -81,39 +87,86 @@ Kafka→Redis→SSE no cambia ni un byte. La fase 6 cambia la FUENTE de la ident
 de validaciones.
 
 **Estado de partida verificado (2026-07-19):**
-- El claim set real de user-ms (`JwtTokenAdapter`): `sub` = userId (UUID), `email`, `roles`
-  (lista CON prefijo `ROLE_`). **No hay claim de nombre** → `CurrentUser` no lleva fullName.
+- Claims reales de user-ms (`JwtTokenAdapter`): `sub` = userId (UUID), `email`, `roles` (lista
+  CON prefijo `ROLE_`). **No hay claim de nombre** → `CurrentUser` no lleva fullName.
 - El `jwtAuthenticationConverter()` privado está copiado carácter a carácter en los 4
   SecurityConfig (claim `roles`, prefijo `""`).
-- order-ms ya deriva la identidad del token (`AuthenticatedUser.java`, rest) — es el patrón a
-  generalizar; su SecurityConfig además define matchers por rol y entry points JSON propios.
-- notification-ms usa `x-user-id` en el stream/queries del `NotificationRestController`;
-  product-ms lo usa en `ProductController`/`CreateProductCommand` (auditoría createdBy).
-- Los micros son proyectos Maven independientes (groupIds distintos) que se consumen del
-  repo local (`mvn install`): el starter será otro proyecto raíz más, instalado antes que ellos.
+- order-ms ya deriva la identidad del token (`AuthenticatedUser.java`, rest) — patrón a
+  generalizar; su SecurityConfig define además matchers por rol y entry points JSON propios.
+- notification-ms usa `x-user-id` en `NotificationRestController`; product-ms en
+  `ProductController`/`CreateProductCommand` (auditoría createdBy).
+- Observabilidad (docs/observability.md, patrón Boot 4 = notification-ms): en CADA micro se
+  repiten (1) las deps `spring-boot-starter-opentelemetry` + appender logback con la regla de
+  versión appender↔SDK (2.28.1-alpha para Boot 4.1/SDK 1.62 — product-ms arrastra el camino
+  viejo 2.21.0-alpha + pin de api-incubator, a retirar), (2) el bean `OtelConfig` con
+  `OpenTelemetryAppender.install(...)` (sin él los logs se descartan en silencio), (3) el
+  appender `OTEL` de `logback-spring.xml` con `captureMdcAttributes=*`, y (4) los toggles
+  OFF-en-común/ON-en-local. Los toggles Kafka (`observation-enabled`) y el sampling son
+  por-micro y NO van al starter.
+- Los micros son proyectos Maven independientes que se consumen del repo local (`mvn install`):
+  `arqui-platform` se instala antes que ellos (actualizar orden en `start-all.sh`/README si lo
+  documentan).
 
 **Rama de trabajo:** `claude/fase6-security-starter` (crear desde main al empezar).
 
 ---
 
-## Chunk 1 — El starter (`arqui-security-starter`)
+## Chunk 1 — La plataforma: agregador + BOM + `arqui-security-starter`
 
-### Task 1: Esqueleto del proyecto
+### Task 1: Esqueleto de `arqui-platform` (padre + BOM + módulo starter vacío)
 
 **Files:**
-- Create: `arqui-security-starter/pom.xml`
-- Create: `arqui-security-starter/README.md` (esqueleto; se completa en Task 5)
-- Create: `arqui-security-starter/.gitignore` (copiar del de notification-ms)
+- Create: `arqui-platform/pom.xml` (padre agregador)
+- Create: `arqui-platform/arqui-platform-bom/pom.xml`
+- Create: `arqui-platform/arqui-security-starter/pom.xml`
+- Create: `arqui-platform/README.md` (esqueleto; se completa en Task 5)
+- Create: `arqui-platform/.gitignore` (copiar del de notification-ms)
 
 - [ ] **Step 1.1:** Leer la versión EXACTA de Boot y Java en `arqui-notification-ms/pom.xml`
   (parent `spring-boot-starter-parent` y `<java.version>`); usar las mismas.
 
-- [ ] **Step 1.2:** `pom.xml` — GAV `com.arqui.platform:arqui-security-starter:0.1.0-SNAPSHOT`,
-  parent `spring-boot-starter-parent` (misma versión que los micros), packaging jar:
+- [ ] **Step 1.2:** Padre `arqui-platform/pom.xml` — GAV
+  `com.arqui.platform:arqui-platform:0.1.0-SNAPSHOT`, `<packaging>pom</packaging>`, parent
+  `spring-boot-starter-parent` (misma versión que los micros), módulos `arqui-platform-bom` y
+  `arqui-security-starter`. El plugin `spring-boot-maven-plugin` NO repackagea (son librerías):
+  no declararlo o `<skip>true</skip>`.
+
+- [ ] **Step 1.3:** BOM `arqui-platform-bom/pom.xml` — `<packaging>pom</packaging>`, SIN parent
+  de Boot (BOM puro), `dependencyManagement` con los starters de la familia:
+
+```xml
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.arqui.platform</groupId>
+    <artifactId>arqui-platform-bom</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.arqui.platform</groupId>
+                <artifactId>arqui-security-starter</artifactId>
+                <version>0.1.0-SNAPSHOT</version>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.platform</groupId>
+                <artifactId>arqui-observability-starter</artifactId>
+                <version>0.1.0-SNAPSHOT</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>
+```
+
+  (La entrada del observability-starter se declara ya aunque el módulo llegue en el Chunk 4:
+  el BOM es el catálogo de la familia; si el orden de build lo impide, añadirla en la Task 14
+  y anotarlo.)
+
+- [ ] **Step 1.4:** Pom del starter de seguridad (módulo hijo del padre):
 
 ```xml
 <dependencies>
-    <!-- compileOnly conceptual: el starter no arrastra el servidor web -->
     <dependency>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
@@ -135,25 +188,24 @@ de validaciones.
     <dependency>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-web</artifactId>
-        <scope>test</scope> <!-- para el contexto MVC de los tests -->
+        <scope>test</scope> <!-- contexto MVC de los tests -->
     </dependency>
 </dependencies>
 ```
 
-  (El plugin `spring-boot-maven-plugin` NO se hereda con repackage: es una librería, añadir
-  `<skip>true</skip>` o no declararlo. Verificar que `mvn install` produce un jar plano.)
+- [ ] **Step 1.5:** `cd arqui-platform && JAVA_HOME=$(/usr/libexec/java_home -v 25) mvn install -q`
+  → BUILD SUCCESS (3 artefactos en el repo local, jars planos).
 
-- [ ] **Step 1.3:** Compilar vacío: `cd arqui-security-starter && JAVA_HOME=$(/usr/libexec/java_home -v 25) mvn install -q` → BUILD SUCCESS.
-
-- [ ] **Step 1.4: Commit** — `git commit -m "feat(security-starter): esqueleto del proyecto"`.
+- [ ] **Step 1.6: Commit** — `git commit -m "feat(platform): agregador arqui-platform con BOM y esqueleto del security starter"`.
 
 ### Task 2: `CurrentUser`
 
 **Files:**
-- Create: `arqui-security-starter/src/main/java/com/arqui/platform/security/CurrentUser.java`
-- Test: `arqui-security-starter/src/test/java/com/arqui/platform/security/CurrentUserTest.java`
+- Create: `arqui-platform/arqui-security-starter/src/main/java/com/arqui/platform/security/CurrentUser.java`
+- Test: `arqui-platform/arqui-security-starter/src/test/java/com/arqui/platform/security/CurrentUserTest.java`
 
-- [ ] **Step 2.1: Tests que fallan** (construir un `Jwt` de test con `Jwt.withTokenValue("t").header("alg","RS256").subject(...).claim(...)...build()`):
+- [ ] **Step 2.1: Tests que fallan** (construir un `Jwt` de test con
+  `Jwt.withTokenValue("t").header("alg","RS256").subject(...).claim(...)...build()`):
 
 ```java
 @Test
@@ -212,12 +264,12 @@ public record CurrentUser(UUID userId, String email, Set<String> roles) {
 
 - [ ] **Step 2.4:** Tests → PASS. **Step 2.5: Commit.**
 
-### Task 3: Auto-configuración (converter + chain por defecto)
+### Task 3: Auto-configuración de seguridad (converter + chain por defecto)
 
 **Files:**
-- Create: `arqui-security-starter/src/main/java/com/arqui/platform/security/ArquiSecurityAutoConfiguration.java`
-- Create: `arqui-security-starter/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`
-- Test: `arqui-security-starter/src/test/java/com/arqui/platform/security/ArquiSecurityAutoConfigurationTest.java`
+- Create: `arqui-platform/arqui-security-starter/src/main/java/com/arqui/platform/security/ArquiSecurityAutoConfiguration.java`
+- Create: `arqui-platform/arqui-security-starter/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`
+- Test: `arqui-platform/arqui-security-starter/src/test/java/com/arqui/platform/security/ArquiSecurityAutoConfigurationTest.java`
 
 - [ ] **Step 3.1: Tests que fallan** — con `WebApplicationContextRunner` + la autoconfig:
 
@@ -247,8 +299,7 @@ void elConverterLeeElClaimRolesSinPrefijo() {
   (El runner necesita `JwtDecoder` mockeado como bean de usuario — el real exigiría
   `jwk-set-uri`; documentarlo en el test.)
 
-- [ ] **Step 3.2:** FAIL. **Step 3.3: Implementar** (el código de la conversación de diseño,
-  ajustado a lo verificado):
+- [ ] **Step 3.2:** FAIL. **Step 3.3: Implementar:**
 
 ```java
 package com.arqui.platform.security;
@@ -257,7 +308,6 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -309,7 +359,7 @@ public class ArquiSecurityAutoConfiguration {
 }
 ```
 
-  `AutoConfiguration.imports`: una línea con el FQN de la clase.
+  `AutoConfiguration.imports`: una línea por autoconfig (FQN).
 
   OJO: `@EnableMethodSecurity` aquí habilita `@PreAuthorize` en TODOS los adoptantes —
   verificar en la adopción que ningún micro lo re-declara (duplicarlo no rompe, pero sobra).
@@ -319,9 +369,9 @@ public class ArquiSecurityAutoConfiguration {
 ### Task 4: Inyección de `CurrentUser` en controllers
 
 **Files:**
-- Create: `arqui-security-starter/src/main/java/com/arqui/platform/security/CurrentUserArgumentResolver.java`
-- Create: `arqui-security-starter/src/main/java/com/arqui/platform/security/ArquiSecurityWebMvcConfiguration.java` (registra el resolver; misma `AutoConfiguration.imports`)
-- Test: `arqui-security-starter/src/test/java/com/arqui/platform/security/CurrentUserArgumentResolverTest.java`
+- Create: `arqui-platform/arqui-security-starter/src/main/java/com/arqui/platform/security/CurrentUserArgumentResolver.java`
+- Create: `arqui-platform/arqui-security-starter/src/main/java/com/arqui/platform/security/ArquiSecurityWebMvcConfiguration.java` (registra el resolver; misma `AutoConfiguration.imports`)
+- Test: `arqui-platform/arqui-security-starter/src/test/java/com/arqui/platform/security/CurrentUserArgumentResolverTest.java`
 
 - [ ] **Step 4.1: Tests que fallan** — `supportsParameter` true solo para `CurrentUser`;
   `resolveArgument` con un `JwtAuthenticationToken` en el SecurityContext devuelve el
@@ -361,55 +411,59 @@ public class ArquiSecurityWebMvcConfiguration implements WebMvcConfigurer {
 }
 ```
 
-- [ ] **Step 4.4:** PASS; `mvn install` del starter completo verde. **Step 4.5: Commit.**
+- [ ] **Step 4.4:** PASS; `mvn install` de arqui-platform completo verde. **Step 4.5: Commit.**
 
-### Task 5: README del starter
+### Task 5: README de la plataforma
 
-- [ ] **Step 5.1:** README con: qué hace, cómo adoptarlo (dependencia + `jwk-set-uri` en yaml),
-  cuándo declarar chain propio (matchers por rol) y qué NO meter jamás en este módulo (nada de
-  dominio, DTOs de negocio ni utilidades "ya que estamos" — el starter es seguridad o no es).
-  Commit `docs(security-starter): README de adopción`.
+- [ ] **Step 5.1:** `arqui-platform/README.md` con: qué es la plataforma y su regla de oro
+  (un starter = una capacidad; nada de dominio, DTOs de negocio ni utilidades "ya que
+  estamos"), cómo adopta un micro (importar el BOM + declarar starters sin versión + su
+  `jwk-set-uri`), cuándo declarar chain propio, y el versionado (una versión de familia; los
+  micros suben cambiando solo la del BOM). Commit `docs(platform): README de adopción`.
 
 ---
 
 ## Chunk 2 — Adopción en notification-ms + fix de identidad (el hallazgo de la review)
 
-### Task 6: notification-ms adopta el starter
+### Task 6: notification-ms adopta el BOM y el starter
 
 **Files:**
-- Modify: `arqui-notification-ms/pom.xml` (o el pom del módulo boot: donde viva la dep de oauth2-resource-server hoy) — añadir `com.arqui.platform:arqui-security-starter`
+- Modify: pom de notification-ms (donde viva hoy la dep de oauth2-resource-server): importar
+  `arqui-platform-bom` en `dependencyManagement` (type pom, scope import) + dependencia
+  `arqui-security-starter` SIN versión; retirar la dep directa de oauth2-resource-server si
+  queda redundante
 - Delete: `arqui-notification-ms/arqui-notification-ms-boot/src/main/java/com/empresa/notification/config/SecurityConfig.java`
 
-- [ ] **Step 6.1:** Añadir la dependencia, borrar `SecurityConfig` (su chain es idéntico al del
-  starter), `mvn test` del micro → verde. El `jwk-set-uri` ya está en los yaml: no se toca.
-- [ ] **Step 6.2:** Arrancar el micro en local y `curl` al stream vía gateway con JWT → 200 y
-  `:ping` (smoke de que el chain del starter funciona igual).
+- [ ] **Step 6.1:** BOM + dependencia, borrar `SecurityConfig` (su chain es idéntico al del
+  starter), `mvn test` del micro → verde. El `jwk-set-uri` de los yaml no se toca.
+- [ ] **Step 6.2:** Arrancar en local y `curl` al stream vía gateway con JWT → 200 y `:ping`
+  (smoke de que el chain del starter funciona igual).
 - [ ] **Step 6.3: Commit.**
 
 ### Task 7: identidad del token en el controller (adiós `x-user-id`)
 
 **Files:**
 - Modify: `arqui-notification-ms/.../rest/controller/NotificationRestController.java`
-- Modify: `arqui-notification-ms/.../rest/.../openapi/notification-api.yaml` (quitar el header `x-user-id` del contrato; los endpoints de usuario operan sobre "mi" identidad)
+- Modify: `arqui-notification-ms/.../openapi/notification-api.yaml` (quitar el header
+  `x-user-id` del contrato; los endpoints de usuario operan sobre "mi" identidad)
 - Test: ampliar `NotificationRestControllerSseCatchUpTest` + tests nuevos de autorización
 
 - [ ] **Step 7.1: Tests que fallan:**
   - stream: el userId registrado en el registry es el `sub` del JWT (no una cabecera).
-  - `GET /notifications` con ROLE_USER y `userId` ajeno en el query → 403 (o se ignora el
-    parámetro y se fuerza el propio — decidir con el contrato; preferencia: 403 explícito).
-  - `markAsRead` de una notificación de OTRO userId → 403/404 (leer la notificación y
-    comparar `getUserId()` con el sub ANTES de marcar).
-  - `POST /notifications` con ROLE_USER → 403; con ROLE_ADMIN → 201 (`@PreAuthorize("hasRole('ADMIN')")`
-    en send y bulk — method security ya activa vía starter).
+  - `GET /notifications` con ROLE_USER y `userId` ajeno → 403 explícito.
+  - `markAsRead` de una notificación de OTRO userId → 403/404 (leer la notificación y comparar
+    `getUserId()` con el sub ANTES de marcar).
+  - `POST /notifications` con ROLE_USER → 403; con ROLE_ADMIN → 201
+    (`@PreAuthorize("hasRole('ADMIN')")` en send y bulk — method security ya activa vía starter).
 - [ ] **Step 7.2:** FAIL. **Step 7.3:** Implementar con `CurrentUser` inyectado
-  (`public SseEmitter streamNotifications(CurrentUser user)`); el filtro de queries usa
-  `user.userId()`; los checks de admin con `user.isAdmin()` o `@PreAuthorize`.
+  (`streamNotifications(CurrentUser user)`); las queries usan `user.userId()`; los checks de
+  admin con `user.isAdmin()` o `@PreAuthorize`.
 - [ ] **Step 7.4:** `mvn test` del micro completo → verde. **Step 7.5: Commit.**
 
 ### Task 8: verificación en vivo del fix
 
 - [ ] **Step 8.1:** Con gateway + user-ms + notification-ms arrancados: login como user, stream
-  vía gateway → sigue funcionando (la web NO cambia: el gateway ya mandaba el Bearer).
+  vía gateway → sigue funcionando (la web NO cambia: ya manda el Bearer).
 - [ ] **Step 8.2:** Ataques que ahora fallan (documentar salida):
   `curl :8082/notifications/stream -H "Authorization: Bearer <jwt-user>" -H "x-user-id: <uuid-ajeno>"`
   → el stream abierto es el del PROPIO sub (la cabecera se ignora);
@@ -418,24 +472,30 @@ public class ArquiSecurityWebMvcConfiguration implements WebMvcConfigurer {
 
 ---
 
-## Chunk 3 — Adopción en el resto de micros Boot 4
+## Chunk 3 — Seguridad en el resto de micros Boot 4
 
-### Task 9: order-ms (conserva su chain, adopta converter + CurrentUser)
+### Task 9: order-ms (conserva su chain, adopta BOM + converter + CurrentUser)
 
 **Files:**
-- Modify: pom del boot de order-ms (dependencia starter)
-- Modify: `arqui-order-ms/arqui-order-ms-boot/src/main/java/com/arqui/order/boot/config/SecurityConfig.java` — borrar el `jwtAuthenticationConverter()` privado; inyectar el bean del starter en el chain propio (que se queda: matchers por rol + entry points JSON son suyos)
-- Modify/Delete: `arqui-order-ms/.../rest/AuthenticatedUser.java` — sustituir por `CurrentUser` del starter en sus usos (grep de referencias) y borrar la clase
-- Test: `mvn test` completo (ArchUnit incluido: verificar que la dependencia nueva no viola reglas de paquetes)
+- Modify: pom del boot de order-ms (BOM import + dependencia starter sin versión)
+- Modify: `arqui-order-ms/arqui-order-ms-boot/src/main/java/com/arqui/order/boot/config/SecurityConfig.java` —
+  borrar el `jwtAuthenticationConverter()` privado; inyectar el bean del starter en el chain
+  propio (que se queda: matchers por rol + entry points JSON son suyos)
+- Modify/Delete: `arqui-order-ms/.../rest/AuthenticatedUser.java` — sustituir por `CurrentUser`
+  del starter en sus usos (grep de referencias) y borrar la clase
+- Test: `mvn test` completo (ArchUnit incluido: verificar que la dependencia nueva no viola
+  reglas de paquetes)
 
-- [ ] **Step 9.1-9.4:** dependencia → refactor → tests verdes → commit.
+- [ ] **Step 9.1-9.4:** BOM+dependencia → refactor → tests verdes → commit.
 
 ### Task 10: product-ms (adopta + quita `x-user-id` de la auditoría)
 
 **Files:**
 - Modify: pom + `SecurityConfig` de product-ms (mismo criterio que order-ms: si su chain solo
-  difiere en matchers, conservarlo con el converter del starter; si es idéntico al default, borrarlo)
-- Modify: `ProductController` — el `createdBy`/auditoría sale de `CurrentUser.userId()`, no de la cabecera; ajustar `CreateProductCommand` si tipaba el header
+  difiere en matchers, conservarlo con el converter del starter; si es idéntico al default,
+  borrarlo)
+- Modify: `ProductController` — el `createdBy`/auditoría sale de `CurrentUser.userId()`, no de
+  la cabecera; ajustar `CreateProductCommand` si tipaba el header
 - Test: los del módulo rest de product-ms
 
 - [ ] **Step 10.1-10.4:** ídem patrón Task 9.
@@ -443,7 +503,7 @@ public class ArquiSecurityWebMvcConfiguration implements WebMvcConfigurer {
 ### Task 11: billing-ms
 
 - [ ] **Step 11.1:** Mismo patrón (leer su SecurityConfig primero; no usa `x-user-id`, así que
-  solo converter/chain). `mvn test` verde. Commit.
+  solo BOM + converter/chain). `mvn test` verde. Commit.
 
 ### Task 12: gateway — degradar `x-user-id` a conveniencia
 
@@ -452,37 +512,161 @@ public class ArquiSecurityWebMvcConfiguration implements WebMvcConfigurer {
 
 - [ ] **Step 12.1:** Documentar que desde fase 6 la cabecera es solo trazabilidad/debug: los
   micros derivan la identidad del JWT y la ignoran como fuente de verdad. NO se borra el filtro
-  (sigue limpiando la cabecera entrante, lo cual es defensa en profundidad). Commit.
+  (sigue limpiando la cabecera entrante: defensa en profundidad). Commit.
 
 ---
 
-## Chunk 4 — Documentación y verificación E2E
+## Chunk 4 — `arqui-observability-starter`
 
-### Task 13: docs transversales
+> Absorbe el patrón Boot 4 de docs/observability.md (plantilla notification-ms). Lo que queda
+> en cada micro: sus toggles ON de `-local`, el sampling, los `observation-enabled` de Kafka
+> y el patrón de consola de su logback. Lo que se va al starter: deps con versión alineada,
+> instalación del appender, defaults OFF y el fragmento logback del appender OTEL.
+
+### Task 13: el módulo del starter
 
 **Files:**
-- Modify: `docs/conventions.md` (sección seguridad: el starter es la forma canónica; chain propio solo con matchers)
-- Modify: `docs/architecture.md` (si enumera la seguridad por micro)
-- Modify: `docs/index.md` (entrada del router al README del starter)
-- Modify: `arqui-user-ms/docs/security_design.md` — nota de que los resource servers consumen vía starter
-- Modify: `start-all.sh` / README raíz si documentan orden de build (el starter se instala antes que los micros)
+- Modify: `arqui-platform/pom.xml` (añadir el módulo)
+- Create: `arqui-platform/arqui-observability-starter/pom.xml`
+- Create: `.../src/main/java/com/arqui/platform/observability/ArquiObservabilityAutoConfiguration.java`
+- Create: `.../src/main/java/com/arqui/platform/observability/ArquiObservabilityDefaults.java` (`EnvironmentPostProcessor`)
+- Create: `.../src/main/resources/arqui-observability-logback.xml` (fragmento includable)
+- Create: `.../src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`
+- Create: `.../src/main/resources/META-INF/spring.factories` (el `EnvironmentPostProcessor` se registra aquí, no en imports)
+- Test: `.../src/test/java/com/arqui/platform/observability/ArquiObservabilityAutoConfigurationTest.java`
 
-- [ ] **Step 13.1:** Aplicar y commitear.
+- [ ] **Step 13.1:** Pom del módulo: `spring-boot-starter-opentelemetry` +
+  `io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0:2.28.1-alpha`
+  (LA REGLA: versión del appender = la del SDK OTel del BOM de Boot — verificar con
+  `mvn dependency:tree` que SDK y `api-incubator` van a la par; si el Boot de los micros no
+  fuera 4.1/SDK 1.62, recalcular con la regla 2.N ↔ SDK 1.(N+34) de docs/observability.md).
 
-### Task 14: verificación E2E en local
+- [ ] **Step 13.2: Tests que fallan** — contexto con la autoconfig y un `OpenTelemetry` de
+  test: existe el bean instalador y se invoca `OpenTelemetryAppender.install` (verificable
+  instalando y comprobando que el appender estático quedó poblado, o vía spy del initializer);
+  el `EnvironmentPostProcessor` aporta los defaults OFF con precedencia MÍNIMA (un property
+  source del micro los sobreescribe).
 
-- [ ] **Step 14.1:** `start-all` (o arranque manual): login web, compra con toasts de fase 5
-  intactos (regresión), CMS crea producto (auditoría con el sub del admin).
-- [ ] **Step 14.2:** Repetir los ataques de la Task 8 contra cada micro tocado; salida documentada.
-- [ ] **Step 14.3:** Actualizar el estado de este plan y commit final
+- [ ] **Step 13.3: Implementar:**
+
+```java
+/**
+ * Observabilidad estándar (fase 6): instala el appender OTel de logback sobre el
+ * OpenTelemetry del contexto — sin esto los logs se descartan EN SILENCIO
+ * (docs/observability.md, patrón Boot 4 §3). Las señales van OFF por defecto
+ * (ArquiObservabilityDefaults): cada micro las enciende en su perfil local/cloud.
+ */
+@AutoConfiguration
+@ConditionalOnClass(OpenTelemetryAppender.class)
+public class ArquiObservabilityAutoConfiguration {
+
+    @Bean
+    @ConditionalOnBean(OpenTelemetry.class)
+    InitializingBean arquiOtelLogbackInstaller(OpenTelemetry openTelemetry) {
+        return () -> OpenTelemetryAppender.install(openTelemetry);
+    }
+}
+```
+
+```java
+/** Defaults seguros para tests/CI: exports OFF salvo que el micro diga lo contrario. */
+public class ArquiObservabilityDefaults implements EnvironmentPostProcessor {
+    @Override
+    public void postProcessEnvironment(ConfigurableEnvironment env, SpringApplication app) {
+        Map<String, Object> defaults = Map.of(
+                "management.otlp.metrics.export.enabled", "false",
+                "management.tracing.export.enabled", "false",
+                "management.logging.export.otlp.enabled", "false");
+        env.getPropertySources().addLast(
+                new MapPropertySource("arqui-observability-defaults", defaults));
+    }
+}
+```
+
+  Fragmento `arqui-observability-logback.xml` (los micros lo incluyen con UNA línea):
+
+```xml
+<included>
+    <appender name="OTEL"
+              class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender">
+        <captureMdcAttributes>*</captureMdcAttributes>
+    </appender>
+</included>
+```
+
+- [ ] **Step 13.4:** PASS; `mvn install` de arqui-platform verde. **Step 13.5: Commit.**
+
+### Task 14: adopción en notification-ms (plantilla) y verificación de señales
+
+**Files:**
+- Modify: pom del boot de notification-ms — sustituir `spring-boot-starter-opentelemetry` +
+  appender por `arqui-observability-starter` (sin versión, vía BOM)
+- Delete: su `OtelConfig` (lo aporta el starter)
+- Modify: su `logback-spring.xml` — el appender OTEL local se sustituye por
+  `<include resource="arqui-observability-logback.xml"/>` (la consola y el resto, intactos)
+- Modify: su `application.yml` — retirar los `enabled: false` comunes que ahora aporta el
+  starter (los ON de `-local` y los `observation-enabled` de Kafka NO se tocan)
+
+- [ ] **Step 14.1:** Aplicar, `mvn test` verde, arrancar con la infra LGTM levantada y verificar
+  las 3 señales como manda docs/observability.md §"Cómo verificar que un micro emite"
+  (trazas en Tempo, logs con traceId en Loki, métricas en Prometheus).
+- [ ] **Step 14.2: Commit.**
+
+### Task 15: adopción en order-ms, product-ms, billing-ms y gateway
+
+- [ ] **Step 15.1:** Mismo patrón por micro. En **product-ms**, retirar además el pin de
+  `api-incubator` del pom padre y el appender `2.21.0-alpha` (el camino viejo del piloto —
+  verificar con `mvn dependency:tree` que queda alineado vía starter). En el **gateway**
+  (WebFlux): el starter aplica igual (no tiene nada servlet-only); sus particularidades
+  (`spring.reactor.context-propagation: auto`, métricas por routeId) se quedan como están.
+- [ ] **Step 15.2:** `mvn test` de cada micro; arranque + señales visibles por cada uno.
+- [ ] **Step 15.3: Commit** (uno por micro o uno por lote, criterio del implementador).
+
+### Task 16: catalog-ms — cerrar el pendiente LGTM (condicional)
+
+- [ ] **Step 16.1:** Leer la versión de Boot de catalog-ms. Si es Boot 4: adoptar BOM +
+  observability-starter + include de logback + toggles ON en su perfil local → verificar las
+  3 señales (cierra el único pendiente del plan de observabilidad). Si NO es Boot 4:
+  documentarlo en docs/observability.md y dejarlo fuera con nota.
+- [ ] **Step 16.2: Commit.**
+
+---
+
+## Chunk 5 — Documentación y verificación E2E
+
+### Task 17: docs transversales
+
+**Files:**
+- Modify: `docs/conventions.md` (sección plataforma: BOM + starters como forma canónica;
+  chain propio solo con matchers; un starter = una capacidad)
+- Modify: `docs/observability.md` (el patrón por-micro pasa a "adopta el starter"; conservar
+  los gotchas como historia/racional)
+- Modify: `docs/architecture.md` (si enumera seguridad/observabilidad por micro)
+- Modify: `docs/index.md` (entrada del router al README de arqui-platform)
+- Modify: `arqui-user-ms/docs/security_design.md` (nota: los resource servers consumen vía starter)
+- Modify: `start-all.sh` / README raíz si documentan orden de build (arqui-platform se instala
+  ANTES que los micros)
+
+- [ ] **Step 17.1:** Aplicar y commitear.
+
+### Task 18: verificación E2E en local
+
+- [ ] **Step 18.1:** Arranque completo: login web, compra con toasts de fase 5 intactos
+  (regresión), CMS crea producto (auditoría con el sub del admin).
+- [ ] **Step 18.2:** Repetir los ataques de la Task 8 contra cada micro tocado; salida documentada.
+- [ ] **Step 18.3:** Observabilidad post-migración: waterfall gateway→order-ms en Tempo, hitos
+  de negocio con traceId en Loki, métricas de los 5 (o 6, con catalog) servicios en Prometheus.
+- [ ] **Step 18.4:** Actualizar el estado de este plan y commit final
   `docs(plan): fase 6 verificada E2E`.
 
 ---
 
 ## Fuera de alcance (documentado, no implementado)
 
-- user-ms (Boot 3): adoptará el starter cuando migre a Boot 4; su emisión de tokens no cambia.
-- Gateway reactivo: el starter es servlet/MVC; un `arqui-security-starter-reactive` solo si
-  algún día hay más de un servicio reactivo (hoy sería un módulo para un único consumidor).
-- Claims nuevos en el token (nombre, tenant): decisión de user-ms, no de este starter.
+- user-ms (Boot 3): adoptará ambos starters cuando migre a Boot 4; su emisión de tokens no cambia.
+- `arqui-security-starter-reactive` para el gateway: hoy sería un módulo para un único
+  consumidor — el gateway conserva su validación propia.
+- Claims nuevos en el token (nombre, tenant): decisión de user-ms, no de la plataforma.
 - mTLS / service mesh: la defensa de red va por infraestructura, no por código.
+- Publicación a un registry (Artifactory/Nexus): mientras todo viva en el monorepo, el repo
+  local de Maven basta; el BOM deja la puerta abierta.
