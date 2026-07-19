@@ -12,6 +12,8 @@ export function NotificationBell() {
   const { data } = useUnreadNotifications();
   const markAsRead = useMarkAsRead();
   const unread = data?.content ?? [];
+  // El total real de no leídas: la lista es una página (size 20), el badge no.
+  const unreadCount = data?.totalElements ?? 0;
 
   useEffect(() => {
     if (!open) return;
@@ -33,9 +35,9 @@ export function NotificationBell() {
         aria-label="Notificaciones"
       >
         <Bell className="h-5 w-5" />
-        {unread.length > 0 && (
+        {unreadCount > 0 && (
           <Badge className="absolute -right-1 -top-1 h-4 min-w-4 justify-center rounded-full px-1 text-[10px]">
-            {unread.length}
+            {unreadCount}
           </Badge>
         )}
       </button>

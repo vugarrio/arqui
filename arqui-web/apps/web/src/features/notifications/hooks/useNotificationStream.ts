@@ -2,29 +2,39 @@ import { selectIsAuthenticated, useAuthStore } from '@arqui/shared';
 import type { NotificationEvent } from '@arqui/shared';
 import { fetchEventSource } from '@microsoft/fetch-event-source';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+
+const RECONNECT_DELAY_MS = 3000;
 
 /**
  * Abre el stream SSE de notificaciones (vía gateway: /api/notifications/stream)
  * mientras haya sesión. El gateway valida el JWT e inyecta x-user-id: aquí solo
  * viaja Authorization — EventSource nativo no envía cabeceras, por eso el
  * cliente es fetch-based. Cada evento `notification` → toast + invalidación de
- * la lista de la campanita. fetchEventSource reconecta solo con backoff; el
- * catch-up del servidor repone lo perdido y el `id` del evento (id de la
- * notificación) permite deduplicar cuando catch-up y entrega en vivo solapan.
+ * la lista de la campanita.
+ *
+ * Reconexión: NO se usa el retry interno de fetchEventSource porque reutiliza
+ * el header Authorization ya evaluado — con el token refrescado por axios, el
+ * retry interno se quedaría en bucle de 401 con el token caducado. En su lugar,
+ * cada error corta el stream y reabre desde el efecto (retryKey), releyendo el
+ * token vigente de localStorage. El catch-up del servidor repone lo perdido y
+ * `seen` (a nivel de componente) deduplica los toasts entre reconexiones.
  */
 export function useNotificationStream() {
   const isAuthenticated = useAuthStore(selectIsAuthenticated);
   const queryClient = useQueryClient();
+  const [retryKey, setRetryKey] = useState(0);
+  const seenRef = useRef(new Set<string>());
 
   useEffect(() => {
     if (!isAuthenticated) return;
 
     const controller = new AbortController();
-    const seen = new Set<string>();
+    const seen = seenRef.current;
+    let retryTimer: number | undefined;
 
-    void fetchEventSource(
+    fetchEventSource(
       `${import.meta.env.VITE_API_BASE_URL}/notifications/stream`,
       {
         headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
@@ -41,15 +51,23 @@ export function useNotificationStream() {
           });
           void queryClient.invalidateQueries({ queryKey: ['notifications'] });
         },
-        onerror: () => {
-          // Devolver undefined → fetchEventSource aplica su retry con backoff.
-          // El retry relee este objeto de opciones, pero headers ya quedó
-          // evaluado: si el token caducó y el 401 persiste, la reconexión real
-          // llega al cerrar/reabrir sesión (el useEffect se re-ejecuta).
+        onerror: (err) => {
+          // Lanzar corta el retry interno (header caducado); la reconexión real
+          // la hace el catch de abajo re-ejecutando el efecto con token fresco.
+          throw err instanceof Error ? err : new Error('sse-error');
         },
       }
-    );
+    ).catch(() => {
+      if (controller.signal.aborted) return; // desmontaje o logout: no reabrir
+      retryTimer = window.setTimeout(
+        () => setRetryKey((k) => k + 1),
+        RECONNECT_DELAY_MS
+      );
+    });
 
-    return () => controller.abort();
-  }, [isAuthenticated, queryClient]);
+    return () => {
+      controller.abort();
+      window.clearTimeout(retryTimer);
+    };
+  }, [isAuthenticated, queryClient, retryKey]);
 }

@@ -71,6 +71,18 @@ describe('NotificationBell', () => {
     expect(await screen.findByText('2')).toBeInTheDocument();
   });
 
+  it('el badge muestra el total real aunque supere la página listada', async () => {
+    vi.spyOn(notificationsApi, 'listWebUnread').mockResolvedValue({
+      ...page([notification('n1', 'Pedido enviado')]),
+      totalElements: 35,
+      totalPages: 2,
+    });
+
+    renderBell();
+
+    expect(await screen.findByText('35')).toBeInTheDocument();
+  });
+
   it('abre el panel al pulsar la campanita y lista las notificaciones', async () => {
     vi.spyOn(notificationsApi, 'listWebUnread').mockResolvedValue(
       page([notification('n1', 'Pedido enviado')])
