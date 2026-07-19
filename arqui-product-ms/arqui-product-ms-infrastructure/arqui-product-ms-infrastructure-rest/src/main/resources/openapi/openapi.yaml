@@ -49,10 +49,8 @@ paths:
       operationId: createProduct
       x-required-roles:
         - ROLE_ADMIN
-      parameters:
-        - $ref: '#/components/parameters/XUserIdHeader'
       requestBody:
-        description: Datos de alta del producto (el autor viaja en la cabecera x-user-id, no en el cuerpo)
+        description: Datos de alta del producto (el autor sale del `sub` del JWT validado, no del cuerpo ni de cabeceras)
         required: true
         content:
           application/json:
@@ -235,7 +233,6 @@ paths:
         - ROLE_ADMIN
       parameters:
         - $ref: '#/components/parameters/ProductIdPath'
-        - $ref: '#/components/parameters/XUserIdHeader'
       requestBody:
         description: Nuevo precio con su motivo
         required: true
@@ -438,15 +435,6 @@ components:
         minimum: 1
         maximum: 100
         default: 20
-    XUserIdHeader:
-      name: x-user-id
-      in: header
-      description: Identificador del usuario autenticado, inyectado por el gateway a partir del JWT. Se usa como autor (`actorId`) en la trazabilidad de negocio.
-      required: true
-      schema:
-        type: string
-        example: admin@arqui.com
-
   responses:
     BadRequest:
       description: Datos de entrada inválidos (formato de SKU, precio no positivo, moneda no soportada, campos obligatorios ausentes...)

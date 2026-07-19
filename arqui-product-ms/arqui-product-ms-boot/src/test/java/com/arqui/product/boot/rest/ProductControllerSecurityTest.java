@@ -51,8 +51,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * tests §8): 401/403 en la superficie CMS, acceso anónimo en /published, y el mapeo de
  * errores de negocio (422 con missing[], 409 con code) a través del advice real.
  */
+// La autoconfig del starter aporta el JwtAuthenticationConverter que SecurityConfig
+// inyecta (fase 6); el slice @WebMvcTest no carga autoconfigs de starters custom solo
 @WebMvcTest(controllers = {ProductController.class, PublishedProductController.class})
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, com.arqui.platform.security.ArquiSecurityAutoConfiguration.class})
 class ProductControllerSecurityTest {
 
     @Autowired
@@ -97,7 +99,6 @@ class ProductControllerSecurityTest {
     @Test
     void cmsWithoutTokenIs401WithContractBody() throws Exception {
         mockMvc.perform(post("/api/products")
-                        .header("x-user-id", "admin@arqui.com")
                         .contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
@@ -106,8 +107,7 @@ class ProductControllerSecurityTest {
     @Test
     void cmsWithTokenButWithoutAdminRoleIs403() throws Exception {
         mockMvc.perform(post("/api/products")
-                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER")))
-                        .header("x-user-id", "user@arqui.com")
+                        .with(jwt().jwt(j -> j.subject("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")).authorities(new SimpleGrantedAuthority("ROLE_USER")))
                         .contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
                 .andExpect(status().isForbidden());
     }
@@ -118,8 +118,7 @@ class ProductControllerSecurityTest {
                 .thenReturn(new ProductWithWarnings(draft(), List.of("categoría desconocida en la réplica de masterdata")));
 
         mockMvc.perform(post("/api/products")
-                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
-                        .header("x-user-id", "admin@arqui.com")
+                        .with(jwt().jwt(j -> j.subject("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
                         .contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", org.hamcrest.Matchers.startsWith("/api/products/")))
@@ -133,7 +132,7 @@ class ProductControllerSecurityTest {
                 List.of("descripción", "imagen principal", "referencia de artefacto de entrega digital (I-5)")));
 
         mockMvc.perform(post("/api/products/{id}/publish", UUID.randomUUID())
-                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                        .with(jwt().jwt(j -> j.subject("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("PRODUCT_NOT_PUBLISHABLE"))
                 .andExpect(jsonPath("$.missing.length()").value(3))
@@ -145,8 +144,7 @@ class ProductControllerSecurityTest {
         when(createProductUseCase.execute(any())).thenThrow(new DuplicateSkuException("TECL-MEC-001"));
 
         mockMvc.perform(post("/api/products")
-                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
-                        .header("x-user-id", "admin@arqui.com")
+                        .with(jwt().jwt(j -> j.subject("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
                         .contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("DUPLICATE_SKU"));

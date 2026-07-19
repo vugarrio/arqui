@@ -1,5 +1,6 @@
 package com.arqui.product.infrastructure.rest.controller;
 
+import com.arqui.platform.security.CurrentUser;
 import com.arqui.product.application.port.in.product.ChangePriceUseCase;
 import com.arqui.product.application.port.in.product.CreateProductUseCase;
 import com.arqui.product.application.port.in.product.DiscontinueProductUseCase;
@@ -60,9 +61,11 @@ public class ProductController implements ProductsApi {
     }
 
     @Override
-    public ResponseEntity<ProductWithWarningsResponse> createProduct(String xUserId,
-                                                                     CreateProductRequest createProductRequest) {
-        var result = createProductUseCase.execute(ProductRestMapper.toCreateCommand(createProductRequest, xUserId));
+    public ResponseEntity<ProductWithWarningsResponse> createProduct(CreateProductRequest createProductRequest) {
+        // Fase 6: el actor de auditoria es el sub del JWT validado (la cabecera
+        // x-user-id del gateway queda como traza y aqui se ignora)
+        var actorId = CurrentUser.fromContext().userId().toString();
+        var result = createProductUseCase.execute(ProductRestMapper.toCreateCommand(createProductRequest, actorId));
         var location = URI.create("/api/products/" + result.product().id().value());
         return ResponseEntity.created(location).body(ProductRestMapper.toResponse(result));
     }
@@ -81,10 +84,10 @@ public class ProductController implements ProductsApi {
     }
 
     @Override
-    public ResponseEntity<ProductResponse> changePrice(UUID id, String xUserId,
-                                                       ChangePriceRequest changePriceRequest) {
+    public ResponseEntity<ProductResponse> changePrice(UUID id, ChangePriceRequest changePriceRequest) {
+        var actorId = CurrentUser.fromContext().userId().toString();
         var product = changePriceUseCase.execute(
-                ProductRestMapper.toChangePriceCommand(id, changePriceRequest, xUserId));
+                ProductRestMapper.toChangePriceCommand(id, changePriceRequest, actorId));
         return ResponseEntity.status(201).body(ProductRestMapper.toResponse(product));
     }
 

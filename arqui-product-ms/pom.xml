@@ -59,6 +59,16 @@
                 <scope>import</scope>
             </dependency>
 
+            <!-- Plataforma arqui (fase 6): fija las versiones de la familia de starters;
+                 los modulos los declaran SIN version (arqui-platform/README.md) -->
+            <dependency>
+                <groupId>com.arqui.platform</groupId>
+                <artifactId>arqui-platform-bom</artifactId>
+                <version>0.1.0-SNAPSHOT</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
             <!-- El appender de logback OTel (2.21.0-alpha, boot) arrastra un
                  api-incubator 1.55 incompatible con el SDK 1.62 del BOM de Boot:
                  NoSuchMethodError en SdkConfigProvider al arrancar. Se alinea con
