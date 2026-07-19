@@ -60,16 +60,13 @@
             <artifactId>arqui-security-starter</artifactId>
         </dependency>
 
-        <!-- Micrometer Tracing (OTel): en Boot 4 hacen falta las dos piezas (gotcha
-             architecture.md). Cuando el rollout LGTM llegue aquí, sustituir el par por
-             spring-boot-starter-opentelemetry (ver docs/observability.md). -->
+        <!-- Las 3 señales via plataforma (fase 6): sustituye al par
+             spring-boot-micrometer-tracing-opentelemetry + micrometer-tracing-bridge-otel
+             y completa el rollout LGTM en billing (docs/observability.md). Los ON de
+             -local viven en su application-local.yml. -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.micrometer</groupId>
-            <artifactId>micrometer-tracing-bridge-otel</artifactId>
+            <groupId>com.arqui.platform</groupId>
+            <artifactId>arqui-observability-starter</artifactId>
         </dependency>
 
         <!-- Tests: ArchUnit (fronteras + naming) y slice de seguridad del controller -->

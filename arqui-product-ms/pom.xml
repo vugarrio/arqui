@@ -69,16 +69,6 @@
                 <scope>import</scope>
             </dependency>
 
-            <!-- El appender de logback OTel (2.21.0-alpha, boot) arrastra un
-                 api-incubator 1.55 incompatible con el SDK 1.62 del BOM de Boot:
-                 NoSuchMethodError en SdkConfigProvider al arrancar. Se alinea con
-                 la versión del SDK; revisar al subir Boot o el appender. -->
-            <dependency>
-                <groupId>io.opentelemetry</groupId>
-                <artifactId>opentelemetry-api-incubator</artifactId>
-                <version>1.62.0-alpha</version>
-            </dependency>
-
             <!-- Modulos internos -->
             <dependency>
                 <groupId>com.arqui.product</groupId>

@@ -66,21 +66,10 @@ management:
     web:
       exposure:
         include: health,info,metrics,gateway,loggers
-  # Telemetría OTLP (docs/observability.md): APAGADA en la capa común — dónde y si se
-  # exporta es cosa del entorno; application-local.yml la enciende hacia el contenedor
-  # lgtm del compose. service.name sale de spring.application.name (default de Boot),
-  # alineado con el campo `app` del patrón de logs.
-  otlp:
-    metrics:
-      export:
-        enabled: false
-  logging:
-    export:
-      otlp:
-        enabled: false
+  # Telemetría OTLP (docs/observability.md): el OFF de la capa común lo aportan los
+  # defaults del arqui-observability-starter (fase 6); application-local.yml la
+  # enciende hacia el contenedor lgtm del compose.
   tracing:
-    export:
-      enabled: false
     propagation:
       type: w3c
     # Correlación de clientes externos: baggage la captura de la cabecera,

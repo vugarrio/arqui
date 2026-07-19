@@ -24,6 +24,33 @@ spring:
   kafka:
     bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
 
+# Telemetría → contenedor lgtm del compose (docs/observability.md). Métricas van al
+# endpoint default (localhost:4318); trazas y logs exigen endpoint EXPLÍCITO — sin él,
+# Boot no crea el exporter y la señal muere en silencio (gotcha 1).
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: true
+  logging:
+    export:
+      otlp:
+        enabled: true
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/logs
+  tracing:
+    export:
+      enabled: true
+    sampling:
+      probability: 1.0   # demo local: todas las trazas a Tempo (default 0.1 perdería 9/10)
+
 logging:
   level:
     com.arqui.billing: DEBUG
