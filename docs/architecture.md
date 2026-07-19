@@ -121,12 +121,15 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
 - user-ms **emite** JWT firmados con **RS256** (clave privada solo en user-ms) y publica la
   clave pública en `GET /.well-known/jwks.json`. Roles en claim `roles`; detalle en
   [arqui-user-ms/docs/security_design.md](../arqui-user-ms/docs/security_design.md).
-- catalog-ms, notification-ms, product-ms y order-ms son **resource servers**: validan los
-  tokens contra ese JWKS (`spring.security.oauth2.resourceserver.jwt.jwk-set-uri`, fetch lazy
-  + caché — arrancan aunque user-ms esté caído). Todos sus endpoints exigen token salvo
-  actuator, swagger y las rutas públicas explícitas: `GET /api/products/published/**`
+- catalog-ms, notification-ms, product-ms, order-ms y billing-ms son **resource servers**:
+  validan los tokens contra ese JWKS (`spring.security.oauth2.resourceserver.jwt.jwk-set-uri`,
+  fetch lazy + caché — arrancan aunque user-ms esté caído). Todos sus endpoints exigen token
+  salvo actuator, swagger y las rutas públicas explícitas: `GET /api/products/published/**`
   (catálogo web sin login) y `POST /api/payments/bank-callback` (sistema externo, autenticado
   aparte por **HMAC-SHA256** sobre el body, no por JWT — el banco mock no tiene token).
+  **Desde la fase 6** los Boot 4 lo hacen vía `arqui-security-starter` (converter de roles
+  único + `CurrentUser`): la identidad sale SIEMPRE del `sub` del JWT validado y `x-user-id`
+  queda como traza ([conventions.md](conventions.md#plataforma-compartida-arqui-platform--bom--starters-fase-6)).
 - Ningún micro salvo user-ms puede emitir tokens: es la razón de RS256 frente a un
   secreto HMAC compartido.
 
@@ -151,12 +154,14 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
   de cada micro (sin filtros) — convención completa en
   [conventions.md](conventions.md#logging-unificado-en-los-6-servicios).
 - **Backend LGTM en el compose**: hay collector escuchando — el contenedor
-  `grafana/otel-lgtm` (Grafana+Loki+Tempo+Prometheus, OTLP :4318). **5 de los 6 servicios
-  exportan las 3 señales** (gateway, user-ms, product-ms, order-ms, notification-ms); **solo
-  falta catalog-ms**. Los Boot 4 usan el starter oficial `spring-boot-starter-opentelemetry`
-  (incluye el bridge) y user-ms, sin starter en Boot 3.5, las piezas sueltas (exporter OTLP +
-  registry OTLP + appender). **La asimetría prevista para user-ms no existe: también manda
-  logs a Loki** — Boot 3.5 ya trae `OtlpLoggingAutoConfiguration`.
+  `grafana/otel-lgtm` (Grafana+Loki+Tempo+Prometheus, OTLP :4318). **6 de los 7 servicios
+  exportan las 3 señales** (gateway, user-ms, product-ms, order-ms, notification-ms y —
+  desde la fase 6 — billing-ms); **solo falta catalog-ms** (Boot 4.0/SDK 1.55, adoptará al
+  subir a 4.1 — [observability.md](observability.md)). Los Boot 4 lo hacen vía
+  `arqui-observability-starter` (deps alineadas + install del appender + defaults OFF) y
+  user-ms, sin starter en Boot 3.5, las piezas sueltas (exporter OTLP + registry OTLP +
+  appender). **La asimetría prevista para user-ms no existe: también manda logs a Loki** —
+  Boot 3.5 ya trae `OtlpLoggingAutoConfiguration`.
 - **Trazabilidad E2E, verificada (2026-07-16)**: una compra por el gateway produce el
   waterfall **`gateway → order-ms`** en Tempo, localizable con el `X-Trace-Id` de la
   respuesta, y desde el span se salta a los logs de Loki de ambos servicios. **La traza cruza

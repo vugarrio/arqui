@@ -246,7 +246,9 @@ Devuelve el perfil del usuario autenticado. El backend extrae el UUID del `sub` 
 - **Clase**: `JwtTokenAdapter` (Infraestructura) — implementa el port `TokenGenerator`
 - **Firma**: **RS256 (asimétrica)**. La clave privada solo la tiene user-ms; la pública se
   publica en `GET /.well-known/jwks.json` para que el resto de micros validen tokens como
-  resource servers (`jwk-set-uri`) **sin poder emitirlos**.
+  resource servers (`jwk-set-uri`) **sin poder emitirlos**. Desde la fase 6 los micros
+  Boot 4 consumen esa validación vía `arqui-security-starter` (converter de roles único +
+  `CurrentUser` con la identidad del `sub`); la emisión de user-ms no cambia.
 - **Claves**: `RsaKeyProvider` — PEMs por variables `JWT_PRIVATE_KEY_PEM` (PKCS#8) y
   `JWT_PUBLIC_KEY_PEM` (X.509/SPKI); si faltan (local/test) autogenera un par al arrancar
   (los tokens caducan al reiniciar).

@@ -13,7 +13,8 @@
 | Análisis y diseño de billing-ms (facturación — **implementado**, fase 4; pendiente E2E con frontends) | [arqui-billing-ms/docs/analysis.md](../arqui-billing-ms/docs/analysis.md) + [design.md](../arqui-billing-ms/docs/design.md) |
 | Convenciones comunes (stacks, naming hexagonal, paquetes, BD) | [conventions.md](conventions.md) |
 | Política de migraciones de BD | [liquibase.md](liquibase.md) |
-| Observabilidad: Grafana/Loki/Tempo/Prometheus, cómo instrumentar un micro, gotchas (**piloto en product-ms**) | [observability.md](observability.md) |
+| Observabilidad: Grafana/Loki/Tempo/Prometheus, cómo instrumentar un micro, gotchas | [observability.md](observability.md) |
+| Plataforma compartida: BOM + `arqui-security-starter` + `arqui-observability-starter`, cómo adopta un micro | [arqui-platform/README.md](../arqui-platform/README.md) |
 | Por qué Outbox y no KafkaTemplate directo, JsonMapper vs deserializer automático | [messaging-patterns.md](messaging-patterns.md) |
 | Push web en tiempo real (SSE multi-pod, fanout Redis, catch-up — **implementado**, fase 5) | [arqui-notification-ms/docs/sse-multipod-fanout.md](../arqui-notification-ms/docs/sse-multipod-fanout.md) + [plan](plans/2026-07-16-fase5-notificaciones-push-web.md) |
 | Probar las APIs a mano | [postman/](postman/) |

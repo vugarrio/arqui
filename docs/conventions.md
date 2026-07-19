@@ -65,6 +65,27 @@ tarea.
 2. El plugin de build genera interfaces y DTOs.
 3. El controller implementa la interfaz generada — nunca se edita lo generado.
 
+## Plataforma compartida (`arqui-platform/` — BOM + starters, fase 6)
+
+La forma canónica de consumir capacidades transversales en los micros Boot 4:
+
+- **Importar `arqui-platform-bom`** en el `dependencyManagement` y declarar los starters
+  **SIN versión** — un micro nunca fija versiones de la familia por su cuenta; se sube de
+  versión de plataforma cambiando solo la del BOM.
+- **`arqui-security-starter`**: resource server JWT contra el JWKS de user-ms, converter
+  de roles único (claim `roles`, ya con `ROLE_`) y `CurrentUser` (identidad SIEMPRE del
+  `sub` del token validado — `x-user-id` es solo traza del gateway). El chain por defecto
+  del starter cubre al micro sin reglas propias; **un chain propio solo se justifica con
+  matchers por rol o entry points propios** (order-ms, product-ms, billing-ms) y aun así
+  inyecta el converter del starter, nunca lo reimplementa.
+- **`arqui-observability-starter`**: deps OTel con la versión del appender alineada al SDK,
+  install del appender de logs y defaults OFF ([observability.md](observability.md)).
+- **Regla de oro: un starter = una capacidad transversal.** Nada de dominio, DTOs de
+  negocio ni utilidades "ya que estamos" — eso vive en el micro que lo necesita.
+- Build: `arqui-platform` se instala (`mvn install`) ANTES que los micros
+  ([arqui-platform/README.md](../arqui-platform/README.md)). user-ms (Boot 3) queda fuera
+  hasta su migración; catalog-ms (Boot 4.0) fuera del de observabilidad hasta subir a 4.1.
+
 ## Perfiles de configuración (los 3+ micros)
 
 Cada micro estructura su configuración en tres capas de Spring profiles:
@@ -94,10 +115,12 @@ Cada micro estructura su configuración en tres capas de Spring profiles:
   `application.yml`) — **cero filtros en los micros**.
 - **El userId lo escribe solo el gateway** (`UserIdPropagationFilter`): lo saca del JWT
   que él mismo valida (`sub` = UUID, sin PII) y lo manda como cabecera `x-user-id`,
-  **pisando siempre la entrante** — el cliente no elige su identidad. Trade-offs
-  aceptados: (1) tráfico directo a un micro sin gateway → userId vacío, y una cabecera
-  `x-user-id` inyectada directamente contra el micro entra en sus logs (se asume hasta
-  el cutover de fase 1, cuando el gateway sea paso obligado); (2) baggage no sanea:
+  **pisando siempre la entrante** — el cliente no elige su identidad. **Desde la fase 6
+  la cabecera es SOLO trazabilidad**: los micros derivan la identidad del `sub` de su
+  propia validación JWT (`arqui-security-starter`) y la ignoran como fuente de verdad.
+  Trade-offs aceptados: (1) tráfico directo a un micro sin gateway → userId vacío en
+  logs, y una cabecera `x-user-id` inyectada directamente contra el micro entra en sus
+  logs (solo en logs: la identidad ya no puede falsificarse así); (2) baggage no sanea:
   `x-external-request-id` entra crudo en el MDC.
 - En el gateway `userId` sale vacío en sus propios logs (WebFlux); el traceId une sus
   líneas con las del micro, que sí lo lleva. Detalle en

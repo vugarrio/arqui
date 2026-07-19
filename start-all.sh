@@ -89,6 +89,8 @@ build() {
   fi
 }
 
+# La plataforma va PRIMERO: los micros Boot 4 consumen sus artefactos del repo local
+build "arqui-platform"  "$WORKSPACE_DIR/arqui-platform"        "$JAVA25"
 build "catalog-ms"      "$WORKSPACE_DIR/arqui-catalog-ms"      "$JAVA25"
 build "user-ms"         "$WORKSPACE_DIR/arqui-user-ms"         "$JAVA21"
 build "notification-ms" "$WORKSPACE_DIR/arqui-notification-ms" "$JAVA25"

@@ -41,36 +41,43 @@ http post                          [SERVER ] 122 ms   arqui-gateway     ← raí
 En Loki, ese mismo `trace_id` trae el access log del edge (`POST /api/orders 201 122ms`) y los
 hitos de negocio del micro — la latencia del access log y la del span raíz cuadran.
 
-## Patrón de instrumentación por micro (Boot 4 — plantilla: notification-ms)
+## Patrón de instrumentación por micro (Boot 4 — desde fase 6: adopta el starter)
 
-> **Usa notification-ms, no product-ms, como plantilla nueva**: hacen lo mismo, pero
-> notification-ms resuelve la versión del appender por alineación (sin pin) y product-ms
-> arrastra el pin del piloto. Ambos verificados.
+> **La forma canónica es el `arqui-observability-starter`** (ver
+> [arqui-platform/README.md](../arqui-platform/README.md)): absorbe los pasos 1-3 y 5 del
+> patrón manual que se copiaba de notification-ms. Adoptado por gateway, notification-ms,
+> order-ms, product-ms y billing-ms (fase 6, 2026-07-20).
 
-1. **Pom del boot**: `spring-boot-starter-opentelemetry` (sustituye al par
-   `spring-boot-micrometer-tracing-opentelemetry` + `micrometer-tracing-bridge-otel`;
-   con el starter, ese gotcha de las dos dependencias desaparece) + el appender de logs
-   `io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0` (alpha, asumido).
-2. **Versión del appender = la que corresponde al SDK OTel del BOM de Boot**, no la última
-   publicada. En Boot 4.1 (SDK 1.62) es **`2.28.1-alpha`** — arrastra `api-incubator
-   1.62.0-alpha` y **no hace falta pin**. La `2.29.0-alpha` salta a `1.63` y reintroduce el
-   fallo del gotcha 2. Comprueba con `mvn dependency:tree` que SDK y `api-incubator` van a
-   la par. (product-ms usa `2.21.0-alpha` + pin de `api-incubator` en el pom padre: llega al
-   mismo sitio por la fuerza — es el camino viejo, no lo copies.)
-3. **`OtelConfig` en boot**: bean que llama `OpenTelemetryAppender.install(openTelemetry)`
-   — sin él los logs se descartan en silencio.
-4. **`logback-spring.xml`**: appender `OTEL` con `captureMdcAttributes=*` colgado del
-   root, junto al de consola. La consola sigue siendo para humanos (patrón
-   `[app,traceId,...]` intacto); a Loki los logs viajan estructurados por OTLP —
-   **el JSON en consola no hace falta nunca**.
-5. **Toggles por perfil**: exports **OFF en la capa común** de `application.yml` (seguro
-   para tests/CI), **ON en `-local`**. Apagar una señal = poner su `enabled` a `false`:
+Adoptar un micro Boot 4.1 son cuatro movimientos:
+
+1. **Pom del boot**: importar `arqui-platform-bom` + declarar `arqui-observability-starter`
+   SIN versión. El starter trae `spring-boot-starter-opentelemetry` y el appender de logs
+   con la versión ALINEADA al SDK del BOM de Boot (2.28.1-alpha ↔ SDK 1.62 en Boot 4.1) —
+   la regla appender↔SDK vive ahora en un único pom, el del starter.
+2. **Nada de `OtelConfig`**: el install del appender (`OpenTelemetryAppender.install`) lo
+   hace la autoconfiguración del starter, ordenada tras la autoconfig OTel de Boot.
+3. **`logback-spring.xml`**: `<include resource="arqui-observability-logback.xml"/>` y
+   `<appender-ref ref="OTEL"/>` en el root, junto a la consola. La consola sigue siendo
+   para humanos (patrón `[app,traceId,...]` intacto); a Loki los logs viajan estructurados
+   por OTLP — **el JSON en consola no hace falta nunca**.
+4. **Toggles por perfil**: el OFF de la capa común lo aportan los defaults del starter
+   (seguro para tests/CI, precedencia mínima); el micro solo declara los **ON de `-local`**
+   con sus endpoints explícitos de trazas/logs. Apagar una señal = poner su `enabled` a
+   `false`:
    - métricas: `management.otlp.metrics.export.enabled`
    - trazas: `management.tracing.export.enabled`
    - logs: `management.logging.export.otlp.enabled`
-6. **`service.name`** sale solo de `spring.application.name` (default de Boot) — no hace
-   falta `resource-attributes`. **Sampling 1.0 en `-local`** (el default 0.1 perdería 9 de
-   cada 10 trazas en una demo).
+
+Queda POR micro (deliberadamente fuera del starter): los ON de `-local`, el **sampling 1.0
+en `-local`** (el default 0.1 perdería 9 de cada 10 trazas en una demo), los
+`observation-enabled` de Kafka (punto 8) y el patrón de consola de su logback.
+**`service.name`** sale solo de `spring.application.name` (default de Boot) — no hace
+falta `resource-attributes`.
+
+> **catalog-ms queda fuera** (única excepción): es Boot **4.0.6** (SDK OTel 1.55) y el
+> starter alinea el appender con el SDK 1.62 de Boot 4.1 — mezclarlos reintroduce el
+> NoSuchMethodError del gotcha 2. Adoptará el starter al subir a Boot 4.1; hasta entonces
+> el pendiente LGTM de catalog sigue abierto, con esta causa documentada.
 7. **En el gateway (WebFlux), las métricas por ruta NO están donde crees**: sus
    `http_server_requests_*` salen con **`uri=UNKNOWN`** en el tráfico proxificado — WebFlux no
    puede mapear la ruta a un patrón de controller, porque no hay controller. La visibilidad

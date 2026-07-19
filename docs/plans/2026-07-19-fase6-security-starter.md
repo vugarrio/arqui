@@ -548,19 +548,19 @@ public class ArquiSecurityWebMvcConfiguration implements WebMvcConfigurer {
 - Create: `.../src/main/resources/META-INF/spring.factories` (el `EnvironmentPostProcessor` se registra aquí, no en imports)
 - Test: `.../src/test/java/com/arqui/platform/observability/ArquiObservabilityAutoConfigurationTest.java`
 
-- [ ] **Step 13.1:** Pom del módulo: `spring-boot-starter-opentelemetry` +
+- [x] **Step 13.1:** Pom del módulo: `spring-boot-starter-opentelemetry` +
   `io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0:2.28.1-alpha`
   (LA REGLA: versión del appender = la del SDK OTel del BOM de Boot — verificar con
   `mvn dependency:tree` que SDK y `api-incubator` van a la par; si el Boot de los micros no
   fuera 4.1/SDK 1.62, recalcular con la regla 2.N ↔ SDK 1.(N+34) de docs/observability.md).
 
-- [ ] **Step 13.2: Tests que fallan** — contexto con la autoconfig y un `OpenTelemetry` de
+- [x] **Step 13.2: Tests que fallan** — contexto con la autoconfig y un `OpenTelemetry` de
   test: existe el bean instalador y se invoca `OpenTelemetryAppender.install` (verificable
   instalando y comprobando que el appender estático quedó poblado, o vía spy del initializer);
   el `EnvironmentPostProcessor` aporta los defaults OFF con precedencia MÍNIMA (un property
   source del micro los sobreescribe).
 
-- [ ] **Step 13.3: Implementar:**
+- [x] **Step 13.3: Implementar:**
 
 ```java
 /**
@@ -607,7 +607,7 @@ public class ArquiObservabilityDefaults implements EnvironmentPostProcessor {
 </included>
 ```
 
-- [ ] **Step 13.4:** PASS; `mvn install` de arqui-platform verde. **Step 13.5: Commit.**
+- [x] **Step 13.4:** PASS; `mvn install` de arqui-platform verde. **Step 13.5: Commit.**
 
 ### Task 14: adopción en notification-ms (plantilla) y verificación de señales
 
@@ -620,28 +620,28 @@ public class ArquiObservabilityDefaults implements EnvironmentPostProcessor {
 - Modify: su `application.yml` — retirar los `enabled: false` comunes que ahora aporta el
   starter (los ON de `-local` y los `observation-enabled` de Kafka NO se tocan)
 
-- [ ] **Step 14.1:** Aplicar, `mvn test` verde, arrancar con la infra LGTM levantada y verificar
+- [x] **Step 14.1:** Aplicar, `mvn test` verde, arrancar con la infra LGTM levantada y verificar
   las 3 señales como manda docs/observability.md §"Cómo verificar que un micro emite"
   (trazas en Tempo, logs con traceId en Loki, métricas en Prometheus).
-- [ ] **Step 14.2: Commit.**
+- [x] **Step 14.2: Commit.**
 
 ### Task 15: adopción en order-ms, product-ms, billing-ms y gateway
 
-- [ ] **Step 15.1:** Mismo patrón por micro. En **product-ms**, retirar además el pin de
+- [x] **Step 15.1:** Mismo patrón por micro. En **product-ms**, retirar además el pin de
   `api-incubator` del pom padre y el appender `2.21.0-alpha` (el camino viejo del piloto —
   verificar con `mvn dependency:tree` que queda alineado vía starter). En el **gateway**
   (WebFlux): el starter aplica igual (no tiene nada servlet-only); sus particularidades
   (`spring.reactor.context-propagation: auto`, métricas por routeId) se quedan como están.
-- [ ] **Step 15.2:** `mvn test` de cada micro; arranque + señales visibles por cada uno.
-- [ ] **Step 15.3: Commit** (uno por micro o uno por lote, criterio del implementador).
+- [x] **Step 15.2:** `mvn test` de cada micro; arranque + señales visibles por cada uno.
+- [x] **Step 15.3: Commit** (uno por micro o uno por lote, criterio del implementador).
 
 ### Task 16: catalog-ms — cerrar el pendiente LGTM (condicional)
 
-- [ ] **Step 16.1:** Leer la versión de Boot de catalog-ms. Si es Boot 4: adoptar BOM +
+- [x] **Step 16.1:** Leer la versión de Boot de catalog-ms. Si es Boot 4: adoptar BOM +
   observability-starter + include de logback + toggles ON en su perfil local → verificar las
   3 señales (cierra el único pendiente del plan de observabilidad). Si NO es Boot 4:
   documentarlo en docs/observability.md y dejarlo fuera con nota.
-- [ ] **Step 16.2: Commit.**
+- [x] **Step 16.2: Commit.**
 
 ---
 
@@ -660,7 +660,7 @@ public class ArquiObservabilityDefaults implements EnvironmentPostProcessor {
 - Modify: `start-all.sh` / README raíz si documentan orden de build (arqui-platform se instala
   ANTES que los micros)
 
-- [ ] **Step 17.1:** Aplicar y commitear.
+- [x] **Step 17.1:** Aplicar y commitear.
 
 ### Task 18: verificación E2E en local
 
