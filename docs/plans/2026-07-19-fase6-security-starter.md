@@ -499,7 +499,7 @@ public class ArquiSecurityWebMvcConfiguration implements WebMvcConfigurer {
 - Test: `mvn test` completo (ArchUnit incluido: verificar que la dependencia nueva no viola
   reglas de paquetes)
 
-- [ ] **Step 9.1-9.4:** BOM+dependencia → refactor → tests verdes → commit.
+- [x] **Step 9.1-9.4:** BOM+dependencia → refactor → tests verdes → commit.
 
 ### Task 10: product-ms (adopta + quita `x-user-id` de la auditoría)
 
@@ -511,11 +511,11 @@ public class ArquiSecurityWebMvcConfiguration implements WebMvcConfigurer {
   la cabecera; ajustar `CreateProductCommand` si tipaba el header
 - Test: los del módulo rest de product-ms
 
-- [ ] **Step 10.1-10.4:** ídem patrón Task 9.
+- [x] **Step 10.1-10.4:** ídem patrón Task 9.
 
 ### Task 11: billing-ms
 
-- [ ] **Step 11.1:** Mismo patrón (leer su SecurityConfig primero; no usa `x-user-id`, así que
+- [x] **Step 11.1:** Mismo patrón (leer su SecurityConfig primero; no usa `x-user-id`, así que
   solo BOM + converter/chain). `mvn test` verde. Commit.
 
 ### Task 12: gateway — degradar `x-user-id` a conveniencia
@@ -523,7 +523,7 @@ public class ArquiSecurityWebMvcConfiguration implements WebMvcConfigurer {
 **Files:**
 - Modify: javadoc de `arqui-gateway/src/main/java/com/empresa/gateway/filter/UserIdPropagationFilter.java`
 
-- [ ] **Step 12.1:** Documentar que desde fase 6 la cabecera es solo trazabilidad/debug: los
+- [x] **Step 12.1:** Documentar que desde fase 6 la cabecera es solo trazabilidad/debug: los
   micros derivan la identidad del JWT y la ignoran como fuente de verdad. NO se borra el filtro
   (sigue limpiando la cabecera entrante: defensa en profundidad). Commit.
 
