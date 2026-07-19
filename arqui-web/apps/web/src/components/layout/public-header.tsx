@@ -9,6 +9,7 @@ import { ShoppingCart } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useCartLineCount } from '@/features/cart/hooks/useCart';
+import { NotificationBell } from '@/features/notifications/components/notification-bell';
 
 export function PublicHeader() {
   const isAuthenticated = useAuthStore(selectIsAuthenticated);
@@ -63,6 +64,7 @@ export function PublicHeader() {
       <div className="flex items-center gap-3">
         {isAuthenticated ? (
           <>
+            <NotificationBell />
             <Link
               to="/cart"
               className="relative rounded-md p-2 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors"

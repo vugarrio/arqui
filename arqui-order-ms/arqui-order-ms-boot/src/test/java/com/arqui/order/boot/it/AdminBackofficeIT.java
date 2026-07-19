@@ -17,6 +17,7 @@ import com.arqui.order.domain.shared.OrderId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
 import java.util.UUID;
@@ -28,6 +29,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * IT del backoffice (fase 4): transiciones de gestor PAID → SHIPPED → DELIVERED, listado
  * cross-usuario con filtro/paginación en BD y consulta batch de stock — todo por los ports
  * reales bajo Postgres (Testcontainers), como el resto de la suite.
+ *
+ * <p>Cubre además el invariante I-10 (outbox en la misma transacción que el agregado) para
+ * las transiciones de fase 5: OrderShipped y OrderDelivered. La cobertura de I-10 queda
+ * repartida: {@link OutboxSameCommitIT} verifica OrderPaid (y el relay); este IT, los
+ * eventos de ship/deliver.
  */
 class AdminBackofficeIT extends AbstractIntegrationTest {
 
@@ -47,6 +53,8 @@ class AdminBackofficeIT extends AbstractIntegrationTest {
     private GetStockLevelsUseCase getStockLevelsUseCase;
     @Autowired
     private TestDataSeeder seeder;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private static CheckoutCommand.ShippingAddressData address() {
         return new CheckoutCommand.ShippingAddressData("Ana", "Calle Mayor 1", null, "28013",
@@ -69,6 +77,13 @@ class AdminBackofficeIT extends AbstractIntegrationTest {
         return order;
     }
 
+    /** Filas del outbox del pedido con ese event_type (verificación del invariante I-10). */
+    private Integer countOutboxRows(Order order, String eventType) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM outbox WHERE aggregate_id = ? AND event_type = ?",
+                Integer.class, order.id().value(), eventType);
+    }
+
     @Test
     @DisplayName("Backoffice: PAID → ship → SHIPPED → deliver → DELIVERED (releído de BD)")
     void shipThenDeliverHappyPath() {
@@ -76,9 +91,12 @@ class AdminBackofficeIT extends AbstractIntegrationTest {
 
         shipOrderUseCase.execute(order.id());
         assertThat(getOrderAdminUseCase.execute(order.id()).status().label()).isEqualTo("SHIPPED");
+        // I-10 (fase 5): la fila OrderShipped queda en el outbox en el mismo commit que la transición.
+        assertThat(countOutboxRows(order, "OrderShipped")).isEqualTo(1);
 
         deliverOrderUseCase.execute(order.id());
         assertThat(getOrderAdminUseCase.execute(order.id()).status().label()).isEqualTo("DELIVERED");
+        assertThat(countOutboxRows(order, "OrderDelivered")).isEqualTo(1);
     }
 
     @Test
@@ -88,8 +106,9 @@ class AdminBackofficeIT extends AbstractIntegrationTest {
 
         assertThatThrownBy(() -> shipOrderUseCase.execute(order.id()))
                 .isInstanceOf(InvalidOrderStateException.class);
-        // Y no se movió nada:
+        // Y no se movió nada: ni el estado ni el outbox (caso simétrico de I-10).
         assertThat(getOrderAdminUseCase.execute(order.id()).status().label()).isEqualTo("PENDING_PAYMENT");
+        assertThat(countOutboxRows(order, "OrderShipped")).isZero();
     }
 
     @Test

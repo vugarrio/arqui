@@ -3,6 +3,7 @@ package com.empresa.notification.usecase;
 import com.empresa.notification.domain.model.NotificationChannel;
 import com.empresa.notification.domain.model.NotificationPriority;
 import com.empresa.notification.domain.model.NotificationStatus;
+import com.empresa.notification.domain.model.RecipientContact;
 import com.empresa.notification.domain.model.UserId;
 import com.empresa.notification.output.ProcessedEventOutPort;
 import com.empresa.notification.output.UserDirectoryOutPort;
@@ -13,6 +14,8 @@ import org.springframework.stereotype.Service;
 /**
  * Orquestacion de la fase 3 (design-fase3 D-F3-4):
  * idempotencia → resolver destinatario → componer → enviar (caso de uso existente) → marcar.
+ * La fase 5 añade, tras el email OK, un push web best-effort de confirmacion
+ * ({@link #sendWebPushBestEffort}).
  *
  * Fallos transitorios (user-ms caido, SMTP caido) salen como excepcion SIN marcar el
  * evento: el consumer de Kafka reintenta con backoff y, agotado, DLQ — reprocesar la
@@ -61,9 +64,37 @@ public class ProcessOrderPaidUseCaseImpl implements ProcessOrderPaidUseCase {
                     + command.orderId() + ": " + failed.reason());
         }
 
+        sendWebPushBestEffort(command, userId);
+
         processedEventPort.markProcessed(command.eventId());
-        log.info("OrderPaid {} procesado: email de confirmacion del pedido {} enviado",
+        log.info("OrderPaid {} procesado: email de confirmacion del pedido {} enviado y push web generado",
                 command.eventId(), command.orderId());
         return Result.PROCESSED;
+    }
+
+    /**
+     * Push web best-effort (fase 5): el email es el canal critico y YA salio — un fallo
+     * aqui no debe reintentar el consumo (reintentar duplicaria el email). Si el usuario
+     * no esta conectado, la notificacion queda persistida y la entrega el catch-up al
+     * reconectar. SendNotificationUseCaseImpl traga las excepciones del canal (deja la
+     * Notification FAILED), pero un fallo de persistencia SI propaga: el catch cubre
+     * tambien ese caso.
+     */
+    private void sendWebPushBestEffort(ProcessOrderPaidCommand command, UserId userId) {
+        try {
+            var webNotification = sendNotificationUseCase.send(new SendNotificationCommand(
+                    userId,
+                    new NotificationChannel.Web(command.userId().toString()),
+                    NotificationPriority.NORMAL, // HIGH se reserva al email transaccional
+                    OrderPaidWebComposer.compose(command),
+                    RecipientContact.of(command.userId().toString())));
+            if (webNotification.getStatus() instanceof NotificationStatus.Failed failed) {
+                log.warn("OrderPaid {}: canal web FAILED en el push (no bloquea): {}",
+                        command.eventId(), failed.reason());
+            }
+        } catch (RuntimeException ex) {
+            log.warn("OrderPaid {}: excepción enviando el push web (no bloquea): {}",
+                    command.eventId(), ex.getMessage(), ex);
+        }
     }
 }

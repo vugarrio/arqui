@@ -212,15 +212,19 @@ public class BeanConfiguration {
     }
 
     @Bean
-    public ShipOrderUseCase shipOrderUseCase(OrderRepository orderRepository, Clock clock,
+    public ShipOrderUseCase shipOrderUseCase(OrderRepository orderRepository,
+                                             OrderEventPublisher orderEventPublisher, Clock clock,
                                              PlatformTransactionManager tx) {
-        return transactional(new ShipOrderUseCaseImpl(orderRepository, clock), ShipOrderUseCase.class, tx);
+        return transactional(new ShipOrderUseCaseImpl(orderRepository, orderEventPublisher, clock),
+                ShipOrderUseCase.class, tx);
     }
 
     @Bean
-    public DeliverOrderUseCase deliverOrderUseCase(OrderRepository orderRepository, Clock clock,
+    public DeliverOrderUseCase deliverOrderUseCase(OrderRepository orderRepository,
+                                                   OrderEventPublisher orderEventPublisher, Clock clock,
                                                    PlatformTransactionManager tx) {
-        return transactional(new DeliverOrderUseCaseImpl(orderRepository, clock), DeliverOrderUseCase.class, tx);
+        return transactional(new DeliverOrderUseCaseImpl(orderRepository, orderEventPublisher, clock),
+                DeliverOrderUseCase.class, tx);
     }
 
     @Bean

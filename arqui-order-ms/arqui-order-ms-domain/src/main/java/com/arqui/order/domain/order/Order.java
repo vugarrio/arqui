@@ -2,9 +2,11 @@ package com.arqui.order.domain.order;
 
 import com.arqui.order.domain.exception.InvalidOrderDataException;
 import com.arqui.order.domain.exception.InvalidOrderStateException;
+import com.arqui.order.domain.order.event.OrderDelivered;
 import com.arqui.order.domain.order.event.OrderEvent;
 import com.arqui.order.domain.order.event.OrderExpired;
 import com.arqui.order.domain.order.event.OrderPaid;
+import com.arqui.order.domain.order.event.OrderShipped;
 import com.arqui.order.domain.shared.Money;
 import com.arqui.order.domain.shared.OrderId;
 
@@ -208,20 +210,22 @@ public class Order {
         domainEvents.add(buildOrderExpired(now));
     }
 
-    /** Transición de admin (aplazada a fase 3, trivial: se deja modelada). */
+    /** Transición de gestor (backoffice fase 4). Emite OrderShipped (fase 5). */
     public void markShipped(Instant now) {
         if (!(status instanceof OrderStatus.Paid)) {
             throw new InvalidOrderStateException("SHIPPED", status.label());
         }
         this.status = new OrderStatus.Shipped(now);
+        domainEvents.add(new OrderShipped(id, userId, now));
     }
 
-    /** Transición de admin (aplazada a fase 3). Solo para pedidos con líneas físicas. */
+    /** Transición de gestor (backoffice fase 4). Emite OrderDelivered (fase 5). Solo pedidos con líneas físicas. */
     public void markDelivered(Instant now) {
         if (!(status instanceof OrderStatus.Shipped)) {
             throw new InvalidOrderStateException("DELIVERED", status.label());
         }
         this.status = new OrderStatus.Delivered(now);
+        domainEvents.add(new OrderDelivered(id, userId, now));
     }
 
     /** ¿Admite pago? (StartPayment y desenlaces del banco preguntan esto, no el estado.) */

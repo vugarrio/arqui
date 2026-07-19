@@ -41,12 +41,19 @@ spring:
       observation-enabled: true
 
 # Fase 3: consumo de OrderPaid → email de confirmación + entrega digital
+# Fase 5: OrderShipped/OrderDelivered → push web SSE
 notification:
   order-events:
     topic: arqui.order.events
     group: notification-ms
     dlq: arqui.notification.dlq.order-events
   # Resolución userId → email contra user-ms (base-url y credenciales en local/cloud)
+  web:
+    # redis = fanout multi-pod (sse-multipod-fanout §5); local = un solo pod / tests
+    fanout: ${NOTIFICATION_WEB_FANOUT:redis}
+    redis-channel: web-notifications
+    heartbeat-ms: 25000
+    catchup-size: 50
 
 server:
   port: ${SERVER_PORT:8082}

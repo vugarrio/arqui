@@ -3,8 +3,10 @@ package com.arqui.order.domain.order;
 import com.arqui.order.domain.exception.InvalidOrderDataException;
 import com.arqui.order.domain.exception.InvalidOrderStateException;
 import com.arqui.order.domain.fixture.OrderFixture;
+import com.arqui.order.domain.order.event.OrderDelivered;
 import com.arqui.order.domain.order.event.OrderExpired;
 import com.arqui.order.domain.order.event.OrderPaid;
+import com.arqui.order.domain.order.event.OrderShipped;
 import com.arqui.order.domain.shared.OrderId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -311,7 +313,7 @@ class OrderTest {
     }
 
     @Nested
-    @DisplayName("Transiciones de admin markShipped / markDelivered (fase 3)")
+    @DisplayName("Transiciones de gestor markShipped / markDelivered")
     class AdminTransitions {
 
         @Test
@@ -323,6 +325,40 @@ class OrderTest {
 
             order.markDelivered(NOW.plusSeconds(180));
             assertThat(order.status()).isInstanceOf(OrderStatus.Delivered.class);
+        }
+
+        @Test
+        @DisplayName("markShipped emite OrderShipped (fase 5: push web)")
+        void markShippedEmitsOrderShipped() {
+            var order = OrderFixture.paidPhysicalOrder();
+            var now = NOW.plusSeconds(120);
+
+            order.markShipped(now);
+
+            var events = order.pullDomainEvents();
+            assertThat(events).hasSize(1);
+            var event = (OrderShipped) events.getFirst();
+            assertThat(event.orderId()).isEqualTo(order.id());
+            assertThat(event.userId()).isEqualTo(order.userId());
+            assertThat(event.shippedAt()).isEqualTo(now);
+        }
+
+        @Test
+        @DisplayName("markDelivered emite OrderDelivered (fase 5: push web)")
+        void markDeliveredEmitsOrderDelivered() {
+            var order = OrderFixture.paidPhysicalOrder();
+            order.markShipped(NOW.plusSeconds(120));
+            order.pullDomainEvents(); // descartar el OrderShipped
+            var now = NOW.plusSeconds(180);
+
+            order.markDelivered(now);
+
+            var events = order.pullDomainEvents();
+            assertThat(events).hasSize(1);
+            var event = (OrderDelivered) events.getFirst();
+            assertThat(event.orderId()).isEqualTo(order.id());
+            assertThat(event.userId()).isEqualTo(order.userId());
+            assertThat(event.deliveredAt()).isEqualTo(now);
         }
 
         @Test

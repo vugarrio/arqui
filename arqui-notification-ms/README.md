@@ -119,7 +119,8 @@ Package: `com.empresa.notification.usecase`
 | `GetNotificationUseCase` | `GetNotificationUseCaseImpl` | Obtener por ID |
 | `ListNotificationsUseCase` | `ListNotificationsUseCaseImpl` | Listar con filtros y paginación |
 | `MarkNotificationAsReadUseCase` | `MarkNotificationAsReadUseCaseImpl` | Marcar como leída (canal WEB) |
-| `ProcessOrderPaidUseCase` | `ProcessOrderPaidUseCaseImpl` | Fase 3: email de confirmación al pagarse un pedido |
+| `ProcessOrderPaidUseCase` | `ProcessOrderPaidUseCaseImpl` | Fase 3: email de confirmación al pagarse un pedido; fase 5: además push web best-effort |
+| `ProcessOrderStatusUseCase` | `ProcessOrderStatusUseCaseImpl` | Fase 5: `OrderShipped`/`OrderDelivered` → push web (sin email) |
 
 ## Puertos OUT
 
@@ -315,37 +316,38 @@ CREATE TABLE processed_events (
 Razón: unidireccional servidor→cliente, soportado nativamente por Spring (`SseEmitter`), sin el
 overhead de WebSocket (bidireccional innecesario para push de notificaciones).
 
-### Flujo completo
+### Flujo completo (fase 5)
 
 ```
 1. Usuario se autentica → obtiene JWT (arqui-user-ms)
-2. Cliente abre conexión:
-   GET /notifications/stream
-   Header: X-User-Id: <userId>
-3. El controller registra el SseEmitter en WebSseNotificationOutAdapter
-4. Cuando llega POST /notifications con channel=WEB:
-   a. SendNotificationUseCase llama a WebNotificationOutPort
-   b. Si el usuario está conectado → push SSE inmediato
-   c. La notificación se persiste en BD siempre (disponible para consulta posterior)
-5. Cliente desconecta → emitter se elimina del registro
+2. Cliente (React, fetch-event-source) abre GET /api/notifications/stream por el
+   gateway con Authorization; el gateway valida el JWT e inyecta x-user-id
+3. El controller registra el SseEmitter en LocalSseEmitterRegistry (timeout 0;
+   el heartbeat retira conexiones muertas) y empuja el catch-up: las WEB no
+   leídas (SENT) más recientes, SIEMPRE por el registro local
+4. Cuando un evento de pedido genera una notificación WEB (OrderPaid best-effort,
+   OrderShipped/OrderDelivered):
+   a. Se persiste en Postgres ANTES de publicar (durabilidad)
+   b. Con fanout=redis: PUBLISH al canal web-notifications; TODOS los pods lo
+      reciben y entrega el que tenga la conexión (RedisWebNotificationListener)
+      Con fanout=local: entrega directa del pod (WebSseNotificationOutAdapter)
+5. Cliente desconecta → el emitter se retira del registro por identidad
+   (el callback tardío de una conexión reemplazada no borra la nueva)
 ```
 
-### Registro in-memory de conexiones activas
+### Registro local + fanout multi-pod (implementado en fase 5)
 
 ```java
-// infrastructure-channels — WebSseNotificationOutAdapter
+// infrastructure-channels — LocalSseEmitterRegistry (conexiones de ESTE pod)
 Map<String, SseEmitter> activeEmitters = new ConcurrentHashMap<>();
 ```
 
-> ⚠️ **Limitación conocida (multi-pod) — propuesta pendiente de implementar.**
-> Este registro vive en memoria de **un** pod. En despliegue con varias réplicas,
-> si el envío lo procesa un pod distinto al que tiene la conexión SSE del usuario,
-> la notificación no se entrega en tiempo real (bug silencioso).
->
-> Solución diseñada (aún **no implementada**): [docs/sse-multipod-fanout.md](docs/sse-multipod-fanout.md)
-> — fanout entre pods con **Redis Pub/Sub**, ingesta dual **REST + Kafka** y
-> **replay desde Postgres** (no leídas al reconectar). Sin tocar dominio ni casos
-> de uso. Incluye diagramas Mermaid de punta a punta.
+> ✅ **Multi-pod resuelto (fase 5).** Diseño completo con diagramas:
+> [docs/sse-multipod-fanout.md](docs/sse-multipod-fanout.md). Fanout conmutable con
+> `notification.web.fanout=redis|local` (default `redis`): Redis Pub/Sub difunde
+> entre pods (broadcast efímero, NO cola), Postgres pone la durabilidad y el
+> catch-up de no leídas repone lo perdido al reconectar. La ingesta Kafka
+> `notifications.inbound` (§4 del doc) sigue siendo futura.
 
 ---
 

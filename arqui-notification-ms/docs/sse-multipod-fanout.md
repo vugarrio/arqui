@@ -1,6 +1,11 @@
 # Entrega de notificaciones Web (SSE) en despliegue multi-pod
 
-> **Estado:** Propuesta (la implementación actual es el MVP roto en multi-pod)
+> **Estado:** Implementado en fase 5 (2026-07-18) — salvo la ingesta Kafka (§4), que sigue
+> siendo futura. Fanout conmutable con `notification.web.fanout=redis|local` (default `redis`).
+> Divergencias menores sobre la propuesta: la retirada de emitters del registro es condicional
+> por identidad (`remove(userId, emitter)`, evita que el callback tardío de una conexión
+> reemplazada borre la nueva) y el catch-up de no leídas (§6) entrega SIEMPRE por el registro
+> local del pod que abre el stream — nunca atraviesa el fanout.
 > **Ámbito:** `arqui-notification-ms`, canal Web (Server-Sent Events)
 > **Decisión final (arquitectura mixta, cada tecnología en su sitio):**
 > - **Ingesta dual** — REST (actual) **+** Kafka (opcional), dos adapters de entrada

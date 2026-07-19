@@ -14,6 +14,14 @@ spring:
     username: ${BD_USER}
     password: ${BD_PD}
 
+  # Fase 5: fanout multi-pod del canal web SSE (Redis Pub/Sub). Sin REDIS_HOST el
+  # arranque falla rápido — el default de notification.web.fanout es redis y
+  # arrancar contra un localhost inexistente dejaría el canal web muerto en silencio.
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+
   mail:
     host: ${MAIL_HOST}
     port: ${MAIL_PORT}

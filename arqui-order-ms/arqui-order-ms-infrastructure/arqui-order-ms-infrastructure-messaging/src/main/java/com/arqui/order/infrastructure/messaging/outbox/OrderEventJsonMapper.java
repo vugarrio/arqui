@@ -1,9 +1,11 @@
 package com.arqui.order.infrastructure.messaging.outbox;
 
 import com.arqui.order.domain.order.TaxBreakdown;
+import com.arqui.order.domain.order.event.OrderDelivered;
 import com.arqui.order.domain.order.event.OrderEvent;
 import com.arqui.order.domain.order.event.OrderExpired;
 import com.arqui.order.domain.order.event.OrderPaid;
+import com.arqui.order.domain.order.event.OrderShipped;
 import com.arqui.order.domain.shared.Money;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -40,6 +42,8 @@ public final class OrderEventJsonMapper {
         return switch (event) {
             case OrderPaid e -> new MappedEvent("OrderPaid", 2, orderPaidPayload(e));
             case OrderExpired e -> new MappedEvent("OrderExpired", 1, orderExpiredPayload(e));
+            case OrderShipped e -> new MappedEvent("OrderShipped", 1, orderShippedPayload(e));
+            case OrderDelivered e -> new MappedEvent("OrderDelivered", 1, orderDeliveredPayload(e));
         };
     }
 
@@ -102,6 +106,22 @@ public final class OrderEventJsonMapper {
             l.put("name", line.name());
             l.put("quantity", line.quantity());
         }
+        return MAPPER.writeValueAsString(node);
+    }
+
+    private static String orderShippedPayload(OrderShipped e) {
+        ObjectNode node = MAPPER.createObjectNode();
+        node.put("orderId", e.orderId().value().toString());
+        node.put("userId", e.userId().toString());
+        node.put("shippedAt", e.shippedAt().toString());
+        return MAPPER.writeValueAsString(node);
+    }
+
+    private static String orderDeliveredPayload(OrderDelivered e) {
+        ObjectNode node = MAPPER.createObjectNode();
+        node.put("orderId", e.orderId().value().toString());
+        node.put("userId", e.userId().toString());
+        node.put("deliveredAt", e.deliveredAt().toString());
         return MAPPER.writeValueAsString(node);
     }
 

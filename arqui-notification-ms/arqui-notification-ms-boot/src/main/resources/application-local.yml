@@ -26,6 +26,12 @@ spring:
       connection-timeout: 3000        # ms máx para obtener conexión del pool
       initialization-fail-timeout: 3000  # ms máx en arranque; -1 = no bloquear startup
 
+  # Redis local (docker-compose publica 6379): fanout multi-pod del canal web SSE (fase 5)
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
   # SMTP local: Mailpit (docker-compose). UI: http://localhost:8025
   # Mailpit captura todo el correo saliente sin auth ni TLS.
   mail:

@@ -7,6 +7,7 @@ export { api, setAuthHandlers } from './api/axios';
 export { cartApi } from './api/cart.api';
 export { couponsApi } from './api/coupons.api';
 export { invoicesApi } from './api/invoices.api';
+export { notificationsApi } from './api/notifications.api';
 export { ordersApi } from './api/orders.api';
 export { productsApi } from './api/products.api';
 export { rolesApi } from './api/roles.api';
@@ -33,6 +34,7 @@ export {
 } from './stores/authStore';
 export type * from './types/auth.types';
 export type * from './types/invoice.types';
+export type * from './types/notification.types';
 export type * from './types/order.types';
 export type * from './types/product.types';
 export {

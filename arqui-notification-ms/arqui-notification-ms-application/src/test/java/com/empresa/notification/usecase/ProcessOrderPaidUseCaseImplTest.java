@@ -1,11 +1,9 @@
 package com.empresa.notification.usecase;
 
-import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.domain.model.NotificationChannel;
 import com.empresa.notification.domain.model.NotificationPriority;
 import com.empresa.notification.domain.model.NotificationStatus;
 import com.empresa.notification.domain.model.RecipientContact;
-import com.empresa.notification.domain.model.UserId;
 import com.empresa.notification.output.ProcessedEventOutPort;
 import com.empresa.notification.output.UserDirectoryOutPort;
 import org.junit.jupiter.api.DisplayName;
@@ -40,19 +38,7 @@ class ProcessOrderPaidUseCaseImplTest {
         }
     };
 
-    private SendNotificationCommand sentCommand;
-    private NotificationStatus statusToReturn = new NotificationStatus.Sent(Instant.now());
-    private final SendNotificationUseCase sendUseCase = command -> {
-        sentCommand = command;
-        var notification = Notification.create(command.userId(), command.channel(),
-                command.priority(), command.content(), command.recipient());
-        if (statusToReturn instanceof NotificationStatus.Sent sent) {
-            notification.markAsSent(sent.at());
-        } else if (statusToReturn instanceof NotificationStatus.Failed failed) {
-            notification.markAsFailed(failed.reason());
-        }
-        return notification;
-    };
+    private final RecordingSendNotificationUseCase sendUseCase = new RecordingSendNotificationUseCase();
 
     private static ProcessOrderPaidCommand command(UUID eventId) {
         var eur = new ProcessOrderPaidCommand.Amount(new BigDecimal("9.90"), "EUR");
@@ -63,7 +49,12 @@ class ProcessOrderPaidUseCaseImplTest {
     }
 
     private ProcessOrderPaidUseCaseImpl useCase(UserDirectoryOutPort directory) {
-        return new ProcessOrderPaidUseCaseImpl(processedPort, directory, sendUseCase);
+        return useCase(directory, sendUseCase);
+    }
+
+    private ProcessOrderPaidUseCaseImpl useCase(UserDirectoryOutPort directory,
+                                                SendNotificationUseCase sender) {
+        return new ProcessOrderPaidUseCaseImpl(processedPort, directory, sender);
     }
 
     @Test
@@ -76,9 +67,75 @@ class ProcessOrderPaidUseCaseImplTest {
 
         assertThat(result).isEqualTo(ProcessOrderPaidUseCase.Result.PROCESSED);
         assertThat(processed).contains(eventId);
-        assertThat(sentCommand.channel()).isEqualTo(new NotificationChannel.Email("ada@empresa.com"));
-        assertThat(sentCommand.priority()).isEqualTo(NotificationPriority.HIGH);
-        assertThat(sentCommand.recipient().value()).isEqualTo("ada@empresa.com");
+        var emailCommand = sendUseCase.commands().getFirst();
+        assertThat(emailCommand.channel()).isEqualTo(new NotificationChannel.Email("ada@empresa.com"));
+        assertThat(emailCommand.priority()).isEqualTo(NotificationPriority.HIGH);
+        assertThat(emailCommand.recipient().value()).isEqualTo("ada@empresa.com");
+    }
+
+    @Test
+    @DisplayName("además del email genera un push web NORMAL al userId (fase 5)")
+    void ademasDelEmailGeneraPushWeb() {
+        var cmd = command(UUID.randomUUID());
+        var useCase = useCase(id -> Optional.of(new RecipientContact("ada@empresa.com")));
+
+        useCase.process(cmd);
+
+        assertThat(sendUseCase.commands())
+                .extracting(c -> c.channel().channelType())
+                .containsExactly("EMAIL", "WEB");
+        var webCommand = sendUseCase.commands().get(1);
+        assertThat(webCommand.channel())
+                .isEqualTo(new NotificationChannel.Web(cmd.userId().toString()));
+        assertThat(webCommand.priority()).isEqualTo(NotificationPriority.NORMAL);
+        assertThat(webCommand.recipient().value()).isEqualTo(cmd.userId().toString());
+        assertThat(webCommand.userId().id()).isEqualTo(cmd.userId());
+        assertThat(webCommand.content().subject()).isEqualTo("Pedido confirmado");
+        // la fixture es un pedido 100 % digital: sin envio que prometer
+        // (variantes de texto cubiertas en OrderPaidWebComposerTest)
+        assertThat(webCommand.content().body())
+                .isEqualTo("Tu pedido " + cmd.orderId().toString().substring(0, 8)
+                        + " está pagado. Ya puedes descargar tus productos.");
+    }
+
+    @Test
+    @DisplayName("push web FAILED: best-effort, no bloquea ni repite el email — PROCESSED y marcado")
+    void elPushWebFallidoNoBloqueaNiRepiteElEmail() {
+        var cmd = command(UUID.randomUUID());
+        sendUseCase.returnInOrder(new NotificationStatus.Sent(Instant.now()),
+                new NotificationStatus.Failed("Redis caido"));
+        var useCase = useCase(id -> Optional.of(new RecipientContact("ada@empresa.com")));
+
+        var result = useCase.process(cmd);
+
+        assertThat(result).isEqualTo(ProcessOrderPaidUseCase.Result.PROCESSED);
+        assertThat(processed).contains(cmd.eventId());
+        // un solo intento de email y un solo intento de web: nada se reintenta
+        assertThat(sendUseCase.commands())
+                .extracting(c -> c.channel().channelType())
+                .containsExactly("EMAIL", "WEB");
+    }
+
+    @Test
+    @DisplayName("push web que LANZA excepción: también best-effort — PROCESSED y marcado")
+    void elPushWebQueLanzaTampocoBloquea() {
+        var cmd = command(UUID.randomUUID());
+        SendNotificationUseCase throwingOnWeb = c -> {
+            if (c.channel() instanceof NotificationChannel.Web) {
+                throw new IllegalStateException("persistencia caida");
+            }
+            return sendUseCase.send(c);
+        };
+        var useCase = useCase(id -> Optional.of(new RecipientContact("ada@empresa.com")), throwingOnWeb);
+
+        var result = useCase.process(cmd);
+
+        assertThat(result).isEqualTo(ProcessOrderPaidUseCase.Result.PROCESSED);
+        assertThat(processed).contains(cmd.eventId());
+        // el email salio una sola vez (el doble grabador solo vio el send de email)
+        assertThat(sendUseCase.commands())
+                .extracting(c -> c.channel().channelType())
+                .containsExactly("EMAIL");
     }
 
     @Test
@@ -89,7 +146,7 @@ class ProcessOrderPaidUseCaseImplTest {
         var useCase = useCase(id -> Optional.of(new RecipientContact("ada@empresa.com")));
 
         assertThat(useCase.process(command(eventId))).isEqualTo(ProcessOrderPaidUseCase.Result.DUPLICATE);
-        assertThat(sentCommand).isNull();
+        assertThat(sendUseCase.commands()).isEmpty();
     }
 
     @Test
@@ -100,19 +157,21 @@ class ProcessOrderPaidUseCaseImplTest {
 
         assertThat(useCase.process(command(eventId))).isEqualTo(ProcessOrderPaidUseCase.Result.RECIPIENT_UNKNOWN);
         assertThat(processed).contains(eventId);
-        assertThat(sentCommand).isNull();
+        assertThat(sendUseCase.commands()).isEmpty();
     }
 
     @Test
-    @DisplayName("canal FAILED: lanza SIN marcar procesado (el consumer reintenta/DLQ)")
+    @DisplayName("canal email FAILED: lanza SIN marcar procesado y sin intentar el push web")
     void failedChannelThrowsWithoutMarking() {
         var eventId = UUID.randomUUID();
-        statusToReturn = new NotificationStatus.Failed("SMTP caido");
+        sendUseCase.alwaysReturn(new NotificationStatus.Failed("SMTP caido"));
         var useCase = useCase(id -> Optional.of(new RecipientContact("ada@empresa.com")));
 
         assertThatThrownBy(() -> useCase.process(command(eventId)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("SMTP caido");
         assertThat(processed).doesNotContain(eventId);
+        // el email critico fallo: no se llega al push web
+        assertThat(sendUseCase.commands()).hasSize(1);
     }
 }
