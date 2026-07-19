@@ -40,39 +40,38 @@ de infraestructura (broker/red), no de tokens por mensaje. La fase 6 solo toca e
 síncrono, y sin añadir validaciones que no existieran ya.
 
 ```mermaid
-sequenceDiagram
-    autonumber
-    actor Ana as 🧑 Ana (web React)
-    participant GW as Gateway :8080
-    participant OMS as order-ms :8084
-    participant K as Kafka
-    participant NMS as notification-ms :8082
-    participant R as Redis Pub/Sub
+flowchart TD
+    ANA["🧑 Ana — web React<br/>abre el stream SSE con Bearer al entrar"]
 
-    rect rgb(38, 70, 120)
-    Note over Ana,OMS: TRAMO SÍNCRONO — JWT en cada salto (starter fase 6)
-    Ana->>GW: POST /api/orders · Authorization: Bearer JWT
-    Note over GW: valida firma+exp (JWKS cacheado) ~0,1 ms<br/>token relay: reenvía el MISMO Bearer
-    GW->>OMS: POST /orders · Bearer JWT
-    Note over OMS: starter: valida JWT ~0,1 ms<br/>CurrentUser.userId = jwt.sub ✔<br/>(réplica local de productos: NO llama a product-ms)
-    OMS->>OMS: checkout + save + outbox (misma tx) ~5 ms
-    OMS-->>Ana: 201 · pedido creado (total ~20-50 ms; JWT < 1 %)
+    subgraph SYNC["TRAMO SÍNCRONO — el usuario espera · JWT validado en cada salto"]
+        GW["Gateway :8080<br/>valida firma+exp (JWKS cacheado) ~0,1 ms<br/>token relay: reenvía el MISMO Bearer"]
+        OMS["order-ms :8084<br/>starter fase 6: valida JWT ~0,1 ms<br/>CurrentUser.userId = jwt.sub<br/>réplica local: NO llama a product-ms"]
+        DB[("Postgres<br/>checkout + outbox<br/>misma tx ~5 ms")]
     end
 
-    rect rgb(30, 80, 60)
-    Note over OMS,R: TRAMO ASÍNCRONO — SIN JWT (userId en el payload del evento)
-    OMS--)K: relay outbox → OrderPaid v2 {userId, ...}
-    K--)NMS: consumer (grupo notification-ms) · sin token
-    NMS->>NMS: push web: persistir en Postgres ANTES de publicar
-    NMS--)R: PUBLISH web-notifications {userId, eventId, payload}
-    R--)NMS: broadcast a TODOS los pods · entrega el que tenga la conexión
+    subgraph ASYNC["TRAMO ASÍNCRONO — el usuario NO espera · SIN JWT (userId en el payload)"]
+        K{{"Kafka<br/>arqui.order.events"}}
+        NMS["notification-ms :8082<br/>consumer sin token<br/>persiste ANTES de publicar"]
+        R{{"Redis Pub/Sub<br/>web-notifications<br/>broadcast a TODOS los pods"}}
     end
 
-    rect rgb(38, 70, 120)
-    Note over NMS,Ana: ENTREGA SSE — la conexión se abrió CON JWT
-    NMS--)Ana: SSE event:notification → 🔔 toast "Pedido confirmado"
-    Note over Ana: el stream se abrió con Bearer por el gateway;<br/>el userId del emitter = sub del token, no x-user-id
-    end
+    ANA -->|"1 · POST /api/orders + Bearer JWT"| GW
+    GW -->|"2 · mismo Bearer"| OMS
+    OMS --> DB
+    OMS -->|"3 · 201 en ~20-50 ms — el JWT pesa menos del 1%"| ANA
+
+    OMS -.->|"4 · relay outbox: OrderPaid v2 con userId"| K
+    K -.->|"5 · grupo notification-ms"| NMS
+    NMS -.->|"6 · PUBLISH userId + eventId + payload"| R
+    R -.->|"7 · entrega el pod que tenga la conexión"| NMS
+    NMS -.->|"8 · SSE event notification → 🔔 toast<br/>el userId del emitter = sub del token, no x-user-id"| ANA
+
+    classDef persona fill:#EEEDFE,stroke:#534AB7,color:#26215C;
+    classDef svc fill:#E1F5EE,stroke:#0F6E56,color:#04342C;
+    classDef infra fill:#F1EFE8,stroke:#888780,color:#2C2C2A;
+    class ANA persona;
+    class GW,OMS,NMS svc;
+    class K,R,DB infra;
 ```
 
 Lectura de eficiencia: los dos únicos puntos que validan JWT ya lo hacían antes de la fase 6
