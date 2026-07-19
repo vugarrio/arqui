@@ -17,10 +17,14 @@ import com.empresa.notification.usecase.MarkNotificationAsReadUseCase;
 import com.empresa.notification.usecase.NotificationPage;
 import com.empresa.notification.usecase.SendBulkNotificationUseCase;
 import com.empresa.notification.usecase.SendNotificationUseCase;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.Instant;
@@ -63,6 +67,19 @@ class NotificationRestControllerSseCatchUpTest {
                 mock(MarkNotificationAsReadUseCase.class),
                 mock(NotificationRestMapper.class),
                 sseEmitterRegistry);
+        // Fase 6: la identidad del stream sale del sub del JWT validado, no de cabeceras
+        Jwt jwt = Jwt.withTokenValue("t")
+                .header("alg", "RS256")
+                .subject(userId.toString())
+                .claim("email", "ana@example.com")
+                .claim("roles", List.of("ROLE_USER"))
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
+    }
+
+    @AfterEach
+    void limpiarContexto() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -74,7 +91,7 @@ class NotificationRestControllerSseCatchUpTest {
         when(listNotificationsUseCase.list(any())).thenReturn(
                 NotificationPage.of(List.of(newer, older), 0, 50, 2));
 
-        controller.streamNotifications(userId);
+        controller.streamNotifications();
 
         ArgumentCaptor<ListNotificationsQuery> queryCaptor =
                 ArgumentCaptor.forClass(ListNotificationsQuery.class);
@@ -105,7 +122,7 @@ class NotificationRestControllerSseCatchUpTest {
         when(listNotificationsUseCase.list(any())).thenReturn(
                 NotificationPage.of(List.of(), 0, 50, 0));
 
-        controller.streamNotifications(userId);
+        controller.streamNotifications();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Notification>> pendingCaptor =
@@ -122,7 +139,7 @@ class NotificationRestControllerSseCatchUpTest {
 
         // No propaga: propagar dejaria el emitter registrado pero sin respuesta
         // inicializada por Spring (zombi que bufferiza pushes en silencio)
-        assertThatCode(() -> controller.streamNotifications(userId))
+        assertThatCode(() -> controller.streamNotifications())
                 .doesNotThrowAnyException();
 
         verify(sseEmitterRegistry).registerEmitter(eq(userId.toString()), any(SseEmitter.class));

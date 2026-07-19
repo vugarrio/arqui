@@ -15,20 +15,6 @@
     <name>arqui-notification-ms-boot</name>
     <description>Composition root: unico JAR ejecutable, arranca el contexto Spring</description>
 
-    <!-- Plataforma arqui: el BOM fija las versiones de la familia de starters;
-         los starters se declaran SIN version (arqui-platform/README.md) -->
-    <dependencyManagement>
-        <dependencies>
-            <dependency>
-                <groupId>com.arqui.platform</groupId>
-                <artifactId>arqui-platform-bom</artifactId>
-                <version>0.1.0-SNAPSHOT</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
-
     <dependencies>
         <!-- Todos los adaptadores: el boot ensambla el grafo completo -->
         <dependency>

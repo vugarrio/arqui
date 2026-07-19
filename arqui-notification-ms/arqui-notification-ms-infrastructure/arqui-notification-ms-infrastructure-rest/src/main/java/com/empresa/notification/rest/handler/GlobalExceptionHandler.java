@@ -9,6 +9,7 @@ import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -69,6 +70,20 @@ public class GlobalExceptionHandler {
         log.warn("Error de validacion: {}", details);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(buildError("VALIDATION_ERROR", "La solicitud contiene campos invalidos", details, extractTraceId(request)));
+    }
+
+    /**
+     * Fase 6: sin este handler el catch-all de abajo convertiria el 403 en 500.
+     * Cubre tanto el AccessDeniedException lanzado por los controllers (userId
+     * ajeno) como el AuthorizationDeniedException de @PreAuthorize.
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(
+            AccessDeniedException ex, HttpServletRequest request) {
+        log.warn("Acceso denegado: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(buildError("ACCESS_DENIED", "No tienes permiso para esta operacion",
+                        List.of(), extractTraceId(request)));
     }
 
     @ExceptionHandler(Exception.class)
