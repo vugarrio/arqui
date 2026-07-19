@@ -29,6 +29,58 @@ JUnit 5 + `ApplicationContextRunner` para tests de auto-configuración.
   usuario los usa: las notificaciones reales nacen de eventos Kafka). `GET /notifications`,
   el stream y `markAsRead` fuerzan `userId == sub` para ROLE_USER (admin exento en GET).
 
+## Flujo de punta a punta: dónde se valida qué
+
+Una compra que acaba en push web cruza el sistema en dos tramos. En el **síncrono** (el usuario
+espera) cada salto valida el MISMO JWT con la clave pública cacheada (~0,1 ms de CPU, sin red:
+el JWKS se descarga una vez); la identidad sale siempre del `sub` del token validado — la
+cabecera `x-user-id` queda como traza, nunca como fuente de verdad. En el **asíncrono** (el
+usuario no espera) no viaja ningún JWT: el userId va en el payload del evento y la confianza es
+de infraestructura (broker/red), no de tokens por mensaje. La fase 6 solo toca el tramo
+síncrono, y sin añadir validaciones que no existieran ya.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Ana as 🧑 Ana (web React)
+    participant GW as Gateway :8080
+    participant OMS as order-ms :8084
+    participant K as Kafka
+    participant NMS as notification-ms :8082
+    participant R as Redis Pub/Sub
+
+    rect rgb(38, 70, 120)
+    Note over Ana,OMS: TRAMO SÍNCRONO — JWT en cada salto (starter fase 6)
+    Ana->>GW: POST /api/orders · Authorization: Bearer JWT
+    Note over GW: valida firma+exp (JWKS cacheado) ~0,1 ms<br/>token relay: reenvía el MISMO Bearer
+    GW->>OMS: POST /orders · Bearer JWT
+    Note over OMS: starter: valida JWT ~0,1 ms<br/>CurrentUser.userId = jwt.sub ✔<br/>(réplica local de productos: NO llama a product-ms)
+    OMS->>OMS: checkout + save + outbox (misma tx) ~5 ms
+    OMS-->>Ana: 201 · pedido creado (total ~20-50 ms; JWT < 1 %)
+    end
+
+    rect rgb(30, 80, 60)
+    Note over OMS,R: TRAMO ASÍNCRONO — SIN JWT (userId en el payload del evento)
+    OMS--)K: relay outbox → OrderPaid v2 {userId, ...}
+    K--)NMS: consumer (grupo notification-ms) · sin token
+    NMS->>NMS: push web: persistir en Postgres ANTES de publicar
+    NMS--)R: PUBLISH web-notifications {userId, eventId, payload}
+    R--)NMS: broadcast a TODOS los pods · entrega el que tenga la conexión
+    end
+
+    rect rgb(38, 70, 120)
+    Note over NMS,Ana: ENTREGA SSE — la conexión se abrió CON JWT
+    NMS--)Ana: SSE event:notification → 🔔 toast "Pedido confirmado"
+    Note over Ana: el stream se abrió con Bearer por el gateway;<br/>el userId del emitter = sub del token, no x-user-id
+    end
+```
+
+Lectura de eficiencia: los dos únicos puntos que validan JWT ya lo hacían antes de la fase 6
+(defensa en profundidad de las fases 2-5). El coste criptográfico (~0,1 ms/salto, CPU pura) es
+1-2 órdenes de magnitud menor que cualquier query o salto HTTP del mismo flujo, y el tramo
+Kafka→Redis→SSE no cambia ni un byte. La fase 6 cambia la FUENTE de la identidad, no el número
+de validaciones.
+
 **Estado de partida verificado (2026-07-19):**
 - El claim set real de user-ms (`JwtTokenAdapter`): `sub` = userId (UUID), `email`, `roles`
   (lista CON prefijo `ROLE_`). **No hay claim de nombre** → `CurrentUser` no lleva fullName.
