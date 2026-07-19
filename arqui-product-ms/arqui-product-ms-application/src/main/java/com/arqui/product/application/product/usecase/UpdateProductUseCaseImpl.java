@@ -11,14 +11,16 @@ import com.arqui.product.domain.model.DigitalAssetRef;
 import com.arqui.product.domain.model.MasterdataRefs;
 import com.arqui.product.domain.model.ProductStatus;
 
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Clock;
 import java.util.List;
 
 // Sin @Service/@Transactional: bean y frontera transaccional en boot (patron user-ms).
-@Slf4j
 public class UpdateProductUseCaseImpl implements UpdateProductUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(UpdateProductUseCaseImpl.class);
 
     private final ProductRepository productRepository;
     private final MasterdataReplicaRepository masterdataReplicaRepository;
