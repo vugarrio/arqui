@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <!-- Misma version que los micros Boot 4 del monorepo (notification-ms, product-ms, order-ms) -->
+        <version>4.1.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.arqui.platform</groupId>
+    <artifactId>arqui-platform</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>arqui-platform</name>
+    <description>Plataforma compartida del monorepo arqui: BOM y starters transversales</description>
+
+    <!--
+        STACK: Java 25 + Spring Boot 4.1.0 (alineado con la linea nueva de micros).
+        Estos modulos son LIBRERIAS: no se declara spring-boot-maven-plugin, asi que
+        no hay repackage y los jars quedan planos (importables como dependencia normal).
+    -->
+
+    <modules>
+        <!-- El BOM es deliberadamente independiente (sin parent): entra en el reactor
+             por estar listado aqui, pero no hereda nada de Boot. BOM puro. -->
+        <module>arqui-platform-bom</module>
+        <module>arqui-security-starter</module>
+    </modules>
+
+    <properties>
+        <java.version>25</java.version>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+</project>
