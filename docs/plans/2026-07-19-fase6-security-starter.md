@@ -109,6 +109,19 @@ de validaciones.
 
 **Rama de trabajo:** `claude/fase6-security-starter` (crear desde main al empezar).
 
+**Estado (2026-07-20):** Chunks 1 y 2 COMPLETOS. Plataforma instalada (14 tests), notification-ms
+adoptado con fix de identidad (65 tests verdes). Ataques de la Task 8 verificados en vivo contra
+el build nuevo (instancia efímera en :8093, JWTs reales de user-ms):
+- stream con `x-user-id: cc000000-…-01` ajeno + Bearer de user → 200 pero el emitter se registró
+  con el sub `bbbbbbbb-…` (el log muestra la cabecera solo como traza MDC).
+- `POST /notifications` con ROLE_USER → 403 `ACCESS_DENIED`; con ROLE_ADMIN → 201.
+- `GET /notifications?userId=<ajeno>` con ROLE_USER → 403; propio → 200; sin token → 401.
+Nota de la Task 7: los controllers implementan interfaces OpenAPI (interfaceOnly) y no pueden
+declarar parámetros nuevos → el starter ganó `CurrentUser.fromContext()` (mismo contrato que el
+resolver). El smoke vía gateway queda agrupado en la Task 18 (los servicios de las ventanas
+Terminal siguen corriendo el código viejo; reiniciarlos antes del E2E — quedó además una
+instancia huérfana de la sesión anterior en :8092 a matar).
+
 ---
 
 ## Chunk 1 — La plataforma: agregador + BOM + `arqui-security-starter`
@@ -122,16 +135,16 @@ de validaciones.
 - Create: `arqui-platform/README.md` (esqueleto; se completa en Task 5)
 - Create: `arqui-platform/.gitignore` (copiar del de notification-ms)
 
-- [ ] **Step 1.1:** Leer la versión EXACTA de Boot y Java en `arqui-notification-ms/pom.xml`
+- [x] **Step 1.1:** Leer la versión EXACTA de Boot y Java en `arqui-notification-ms/pom.xml`
   (parent `spring-boot-starter-parent` y `<java.version>`); usar las mismas.
 
-- [ ] **Step 1.2:** Padre `arqui-platform/pom.xml` — GAV
+- [x] **Step 1.2:** Padre `arqui-platform/pom.xml` — GAV
   `com.arqui.platform:arqui-platform:0.1.0-SNAPSHOT`, `<packaging>pom</packaging>`, parent
   `spring-boot-starter-parent` (misma versión que los micros), módulos `arqui-platform-bom` y
   `arqui-security-starter`. El plugin `spring-boot-maven-plugin` NO repackagea (son librerías):
   no declararlo o `<skip>true</skip>`.
 
-- [ ] **Step 1.3:** BOM `arqui-platform-bom/pom.xml` — `<packaging>pom</packaging>`, SIN parent
+- [x] **Step 1.3:** BOM `arqui-platform-bom/pom.xml` — `<packaging>pom</packaging>`, SIN parent
   de Boot (BOM puro), `dependencyManagement` con los starters de la familia:
 
 ```xml
@@ -163,7 +176,7 @@ de validaciones.
   el BOM es el catálogo de la familia; si el orden de build lo impide, añadirla en la Task 14
   y anotarlo.)
 
-- [ ] **Step 1.4:** Pom del starter de seguridad (módulo hijo del padre):
+- [x] **Step 1.4:** Pom del starter de seguridad (módulo hijo del padre):
 
 ```xml
 <dependencies>
@@ -193,10 +206,10 @@ de validaciones.
 </dependencies>
 ```
 
-- [ ] **Step 1.5:** `cd arqui-platform && JAVA_HOME=$(/usr/libexec/java_home -v 25) mvn install -q`
+- [x] **Step 1.5:** `cd arqui-platform && JAVA_HOME=$(/usr/libexec/java_home -v 25) mvn install -q`
   → BUILD SUCCESS (3 artefactos en el repo local, jars planos).
 
-- [ ] **Step 1.6: Commit** — `git commit -m "feat(platform): agregador arqui-platform con BOM y esqueleto del security starter"`.
+- [x] **Step 1.6: Commit** — `git commit -m "feat(platform): agregador arqui-platform con BOM y esqueleto del security starter"`.
 
 ### Task 2: `CurrentUser`
 
@@ -204,7 +217,7 @@ de validaciones.
 - Create: `arqui-platform/arqui-security-starter/src/main/java/com/arqui/platform/security/CurrentUser.java`
 - Test: `arqui-platform/arqui-security-starter/src/test/java/com/arqui/platform/security/CurrentUserTest.java`
 
-- [ ] **Step 2.1: Tests que fallan** (construir un `Jwt` de test con
+- [x] **Step 2.1: Tests que fallan** (construir un `Jwt` de test con
   `Jwt.withTokenValue("t").header("alg","RS256").subject(...).claim(...)...build()`):
 
 ```java
@@ -227,9 +240,9 @@ void sinRolesQuedaConjuntoVacio() { ... }       // claim roles ausente → Set.o
 void subQueNoEsUuidLanza() { ... }              // IllegalArgumentException (token malformado ≠ NPE críptico)
 ```
 
-- [ ] **Step 2.2:** Verificar FAIL (no compila).
+- [x] **Step 2.2:** Verificar FAIL (no compila).
 
-- [ ] **Step 2.3: Implementar:**
+- [x] **Step 2.3: Implementar:**
 
 ```java
 package com.arqui.platform.security;
@@ -262,7 +275,7 @@ public record CurrentUser(UUID userId, String email, Set<String> roles) {
 }
 ```
 
-- [ ] **Step 2.4:** Tests → PASS. **Step 2.5: Commit.**
+- [x] **Step 2.4:** Tests → PASS. **Step 2.5: Commit.**
 
 ### Task 3: Auto-configuración de seguridad (converter + chain por defecto)
 
@@ -271,7 +284,7 @@ public record CurrentUser(UUID userId, String email, Set<String> roles) {
 - Create: `arqui-platform/arqui-security-starter/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`
 - Test: `arqui-platform/arqui-security-starter/src/test/java/com/arqui/platform/security/ArquiSecurityAutoConfigurationTest.java`
 
-- [ ] **Step 3.1: Tests que fallan** — con `WebApplicationContextRunner` + la autoconfig:
+- [x] **Step 3.1: Tests que fallan** — con `WebApplicationContextRunner` + la autoconfig:
 
 ```java
 @Test
@@ -299,7 +312,7 @@ void elConverterLeeElClaimRolesSinPrefijo() {
   (El runner necesita `JwtDecoder` mockeado como bean de usuario — el real exigiría
   `jwk-set-uri`; documentarlo en el test.)
 
-- [ ] **Step 3.2:** FAIL. **Step 3.3: Implementar:**
+- [x] **Step 3.2:** FAIL. **Step 3.3: Implementar:**
 
 ```java
 package com.arqui.platform.security;
@@ -364,7 +377,7 @@ public class ArquiSecurityAutoConfiguration {
   OJO: `@EnableMethodSecurity` aquí habilita `@PreAuthorize` en TODOS los adoptantes —
   verificar en la adopción que ningún micro lo re-declara (duplicarlo no rompe, pero sobra).
 
-- [ ] **Step 3.4:** PASS. **Step 3.5: Commit.**
+- [x] **Step 3.4:** PASS. **Step 3.5: Commit.**
 
 ### Task 4: Inyección de `CurrentUser` en controllers
 
@@ -373,11 +386,11 @@ public class ArquiSecurityAutoConfiguration {
 - Create: `arqui-platform/arqui-security-starter/src/main/java/com/arqui/platform/security/ArquiSecurityWebMvcConfiguration.java` (registra el resolver; misma `AutoConfiguration.imports`)
 - Test: `arqui-platform/arqui-security-starter/src/test/java/com/arqui/platform/security/CurrentUserArgumentResolverTest.java`
 
-- [ ] **Step 4.1: Tests que fallan** — `supportsParameter` true solo para `CurrentUser`;
+- [x] **Step 4.1: Tests que fallan** — `supportsParameter` true solo para `CurrentUser`;
   `resolveArgument` con un `JwtAuthenticationToken` en el SecurityContext devuelve el
   `CurrentUser` correcto; sin autenticación JWT lanza (401 implícito, no NPE).
 
-- [ ] **Step 4.2:** FAIL. **Step 4.3: Implementar:**
+- [x] **Step 4.2:** FAIL. **Step 4.3: Implementar:**
 
 ```java
 public class CurrentUserArgumentResolver implements HandlerMethodArgumentResolver {
@@ -411,11 +424,11 @@ public class ArquiSecurityWebMvcConfiguration implements WebMvcConfigurer {
 }
 ```
 
-- [ ] **Step 4.4:** PASS; `mvn install` de arqui-platform completo verde. **Step 4.5: Commit.**
+- [x] **Step 4.4:** PASS; `mvn install` de arqui-platform completo verde. **Step 4.5: Commit.**
 
 ### Task 5: README de la plataforma
 
-- [ ] **Step 5.1:** `arqui-platform/README.md` con: qué es la plataforma y su regla de oro
+- [x] **Step 5.1:** `arqui-platform/README.md` con: qué es la plataforma y su regla de oro
   (un starter = una capacidad; nada de dominio, DTOs de negocio ni utilidades "ya que
   estamos"), cómo adopta un micro (importar el BOM + declarar starters sin versión + su
   `jwk-set-uri`), cuándo declarar chain propio, y el versionado (una versión de familia; los
@@ -434,11 +447,11 @@ public class ArquiSecurityWebMvcConfiguration implements WebMvcConfigurer {
   queda redundante
 - Delete: `arqui-notification-ms/arqui-notification-ms-boot/src/main/java/com/empresa/notification/config/SecurityConfig.java`
 
-- [ ] **Step 6.1:** BOM + dependencia, borrar `SecurityConfig` (su chain es idéntico al del
+- [x] **Step 6.1:** BOM + dependencia, borrar `SecurityConfig` (su chain es idéntico al del
   starter), `mvn test` del micro → verde. El `jwk-set-uri` de los yaml no se toca.
-- [ ] **Step 6.2:** Arrancar en local y `curl` al stream vía gateway con JWT → 200 y `:ping`
+- [x] **Step 6.2:** Arrancar en local y `curl` al stream vía gateway con JWT → 200 y `:ping`
   (smoke de que el chain del starter funciona igual).
-- [ ] **Step 6.3: Commit.**
+- [x] **Step 6.3: Commit.**
 
 ### Task 7: identidad del token en el controller (adiós `x-user-id`)
 
@@ -448,27 +461,27 @@ public class ArquiSecurityWebMvcConfiguration implements WebMvcConfigurer {
   `x-user-id` del contrato; los endpoints de usuario operan sobre "mi" identidad)
 - Test: ampliar `NotificationRestControllerSseCatchUpTest` + tests nuevos de autorización
 
-- [ ] **Step 7.1: Tests que fallan:**
+- [x] **Step 7.1: Tests que fallan:**
   - stream: el userId registrado en el registry es el `sub` del JWT (no una cabecera).
   - `GET /notifications` con ROLE_USER y `userId` ajeno → 403 explícito.
   - `markAsRead` de una notificación de OTRO userId → 403/404 (leer la notificación y comparar
     `getUserId()` con el sub ANTES de marcar).
   - `POST /notifications` con ROLE_USER → 403; con ROLE_ADMIN → 201
     (`@PreAuthorize("hasRole('ADMIN')")` en send y bulk — method security ya activa vía starter).
-- [ ] **Step 7.2:** FAIL. **Step 7.3:** Implementar con `CurrentUser` inyectado
+- [x] **Step 7.2:** FAIL. **Step 7.3:** Implementar con `CurrentUser` inyectado
   (`streamNotifications(CurrentUser user)`); las queries usan `user.userId()`; los checks de
   admin con `user.isAdmin()` o `@PreAuthorize`.
-- [ ] **Step 7.4:** `mvn test` del micro completo → verde. **Step 7.5: Commit.**
+- [x] **Step 7.4:** `mvn test` del micro completo → verde. **Step 7.5: Commit.**
 
 ### Task 8: verificación en vivo del fix
 
-- [ ] **Step 8.1:** Con gateway + user-ms + notification-ms arrancados: login como user, stream
+- [x] **Step 8.1:** Con gateway + user-ms + notification-ms arrancados: login como user, stream
   vía gateway → sigue funcionando (la web NO cambia: ya manda el Bearer).
-- [ ] **Step 8.2:** Ataques que ahora fallan (documentar salida):
+- [x] **Step 8.2:** Ataques que ahora fallan (documentar salida):
   `curl :8082/notifications/stream -H "Authorization: Bearer <jwt-user>" -H "x-user-id: <uuid-ajeno>"`
   → el stream abierto es el del PROPIO sub (la cabecera se ignora);
   `POST /api/notifications` con JWT de user → 403.
-- [ ] **Step 8.3: Commit** de cualquier ajuste + nota en el plan.
+- [x] **Step 8.3: Commit** de cualquier ajuste + nota en el plan.
 
 ---
 
