@@ -1,5 +1,11 @@
 # Fase 5 — Notificaciones push web en tiempo real (SSE) · Plan de implementación
 
+> **Estado: COMPLETADO y verificado E2E (2026-07-19).** Las 18 tasks ejecutadas en
+> `claude/fase5-notificaciones-push`. Verificación E2E en local: stream por el gateway con
+> heartbeat, push directo vía Redis, compra completa en navegador con toasts de
+> pagado/enviado/entregado sin refrescar, campanita con contador y markAsRead, catch-up al
+> reconectar y multi-pod real (publicado en un pod :8092, entregado por el stream del otro :8082).
+
 > **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** que un usuario logado en la web React reciba en tiempo real (toast + campanita) los hitos de su pedido — pagado, enviado, entregado — sin refrescar, y que el sistema funcione con varios pods de notification-ms.
