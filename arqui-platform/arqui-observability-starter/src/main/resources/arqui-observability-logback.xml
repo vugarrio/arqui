@@ -1,0 +1,11 @@
+<!-- Fragmento includable (fase 6): el appender OTEL estandar de la plataforma.
+     Cada micro lo incluye con UNA linea en su logback-spring.xml:
+       <include resource="arqui-observability-logback.xml"/>
+     y lo referencia en su root: <appender-ref ref="OTEL"/>.
+     El install del appender sobre el SDK lo hace ArquiObservabilityAutoConfiguration. -->
+<included>
+    <appender name="OTEL"
+              class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender">
+        <captureMdcAttributes>*</captureMdcAttributes>
+    </appender>
+</included>

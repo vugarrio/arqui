@@ -30,6 +30,7 @@
              por estar listado aqui, pero no hereda nada de Boot. BOM puro. -->
         <module>arqui-platform-bom</module>
         <module>arqui-security-starter</module>
+        <module>arqui-observability-starter</module>
     </modules>
 
     <properties>

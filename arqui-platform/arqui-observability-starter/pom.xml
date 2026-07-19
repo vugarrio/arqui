@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.platform</groupId>
+        <artifactId>arqui-platform</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-observability-starter</artifactId>
+    <name>arqui-observability-starter</name>
+    <description>Starter de observabilidad: deps OTel alineadas, instalacion del appender de logs y defaults OFF (docs/observability.md)</description>
+
+    <dependencies>
+        <!-- Las 3 señales: el starter oficial de Boot 4 incluye el bridge de tracing
+             (docs/observability.md — muere el gotcha de las dos dependencias) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-opentelemetry</artifactId>
+        </dependency>
+        <!-- Logs → Loki: Boot NO instala appenders; hace falta este + el install de la
+             autoconfiguracion. LA REGLA (docs/observability.md, gotcha 2): la version del
+             appender va pareja al SDK OTel del BOM de Boot — 2.28.x ↔ SDK 1.62 (Boot 4.1).
+             La 2.29 salta a 1.63 y reintroduce el NoSuchMethodError de SdkConfigProvider.
+             Al subir Boot: recalcular con la regla 2.N ↔ SDK 1.(N+34) y verificar con
+             mvn dependency:tree que api-incubator va a la par. -->
+        <dependency>
+            <groupId>io.opentelemetry.instrumentation</groupId>
+            <artifactId>opentelemetry-logback-appender-1.0</artifactId>
+            <version>2.28.1-alpha</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+</project>
