@@ -1,1 +1,2 @@
 com.arqui.platform.security.ArquiSecurityAutoConfiguration
+com.arqui.platform.security.ArquiSecurityWebMvcConfiguration
