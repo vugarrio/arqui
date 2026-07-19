@@ -15,6 +15,7 @@
 | Política de migraciones de BD | [liquibase.md](liquibase.md) |
 | Observabilidad: Grafana/Loki/Tempo/Prometheus, cómo instrumentar un micro, gotchas (**piloto en product-ms**) | [observability.md](observability.md) |
 | Por qué Outbox y no KafkaTemplate directo, JsonMapper vs deserializer automático | [messaging-patterns.md](messaging-patterns.md) |
+| Push web en tiempo real (SSE multi-pod, fanout Redis, catch-up — **implementado**, fase 5) | [arqui-notification-ms/docs/sse-multipod-fanout.md](../arqui-notification-ms/docs/sse-multipod-fanout.md) + [plan](plans/2026-07-16-fase5-notificaciones-push-web.md) |
 | Probar las APIs a mano | [postman/](postman/) |
 | Planes de implementación (histórico) | [plans/](plans/) |
 | Contexto interno de un micro | `arqui-<micro>/AGENTS.md` → su `docs/` |

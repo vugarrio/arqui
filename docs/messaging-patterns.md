@@ -26,7 +26,7 @@ flowchart TD
     PR -->|"ProductPublished, ProductUpdated,<br/>PriceChanged, ProductDiscontinued"| TP1
     TP1 --> OC
     OC -.->|mismo servicio, también publica| OR
-    OR -->|"OrderPaid v2, OrderExpired v1"| TP2
+    OR -->|"OrderPaid v2, OrderExpired v1,<br/>OrderShipped v1, OrderDelivered v1"| TP2
     TP2 --> NC
     TP2 --> BC
 
@@ -49,9 +49,11 @@ Dos tópicos, tres grupos de consumidores. Los tres consumidores comparten el mi
 - **`auto-offset-reset`**: order-ms y notification-ms arrancan en `earliest`; billing-ms
   arranca en `latest` (F4B-A2) — no se facturan retroactivamente pedidos pagados antes de su
   despliegue.
-- **`OrderExpired`**: notification-ms y billing-ms lo ignoran con ack (solo procesan
-  `OrderPaid`); si algún día les importa un evento nuevo de `arqui.order.events`, nada les
-  avisará — el parseo del envelope descarta en silencio lo que no reconoce.
+- **`OrderExpired`**: notification-ms y billing-ms lo ignoran con ack. Desde la fase 5,
+  notification-ms procesa `OrderPaid` **y** `OrderShipped`/`OrderDelivered` (push web SSE);
+  billing-ms sigue solo con `OrderPaid`. Si algún día les importa un evento nuevo de
+  `arqui.order.events`, nada les avisará — el parseo del envelope descarta en silencio lo
+  que no reconoce.
 
 Detalle de eventos, tablas y JSON Schema por micro: [architecture.md](architecture.md#comunicación-asíncrona-eventos--order-ms-ya-produce-y-consume).
 

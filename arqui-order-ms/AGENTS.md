@@ -12,7 +12,7 @@ repiten aquí).
 
 | Módulo | Qué contiene |
 |---|---|
-| `arqui-order-ms-domain` | Java puro: agregados `Order`, `StockItem`, `PaymentIntent`, `Cart`, read model `ProductReplica`; `OrderStatus`/`PaymentIntentStatus`/`ReservationState` sellados; VOs y eventos (`OrderPaid`, `OrderExpired`). **Sin ports** — territorio exclusivo de arch21. |
+| `arqui-order-ms-domain` | Java puro: agregados `Order`, `StockItem`, `PaymentIntent`, `Cart`, read model `ProductReplica`; `OrderStatus`/`PaymentIntentStatus`/`ReservationState` sellados; VOs y eventos (`OrderPaid`, `OrderExpired`, `OrderShipped`, `OrderDelivered`). **Sin ports** — territorio exclusivo de arch21. |
 | `arqui-order-ms-application` | ports `in`/`out` por feature (`cart`, `checkout`, `order`, `payment`, `stock`, `replica`) + 16 casos de uso, sin mediator ni CQRS |
 | `arqui-order-ms-infrastructure` | POM agregador con un submódulo por adapter: `-api` (codegen OpenAPI, DTOs compartidos por rest y payment), `-persistence` (Spring Data JDBC), `-cart` (Redis), `-payment` (ACL banco mock + HMAC + persistencia del intent), `-messaging` (outbox + relay + consumer de `arqui.product.events`), `-rest` (controllers), `-scheduling` (expiración) |
 | `arqui-order-ms-boot` | arranque, wiring transaccional, seguridad, `application*.yml` (:8084), Liquibase (11 tablas) |
