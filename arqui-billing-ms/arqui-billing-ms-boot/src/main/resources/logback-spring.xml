@@ -29,14 +29,8 @@
         </encoder>
     </appender>
 
-    <!-- Logs → Loki por OTLP: el appender OTEL viene del arqui-observability-starter
-         (fase 6, cierra el rollout LGTM en billing); el install sobre el SDK lo hace su
-         autoconfiguracion. Con el export apagado (defaults del starter) no envia nada. -->
-    <include resource="arqui-observability-logback.xml"/>
-
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>
-        <appender-ref ref="OTEL"/>
     </root>
 
 </configuration>

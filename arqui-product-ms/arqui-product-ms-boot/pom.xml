@@ -56,13 +56,21 @@
             <artifactId>arqui-security-starter</artifactId>
         </dependency>
 
-        <!-- Las 3 señales via plataforma (fase 6): deps OTel con la version del appender
-             alineada al SDK (retira el camino viejo del piloto: appender 2.21.0-alpha +
-             pin de api-incubator en el pom padre), install del appender y defaults OFF.
-             Los ON de -local siguen aqui (docs/observability.md). -->
+        <!-- OpenTelemetry: starter oficial de Boot 4 (sustituye al par
+             spring-boot-micrometer-tracing-opentelemetry + micrometer-tracing-bridge-otel).
+             Trae bridge de trazas, registry OTLP de metricas y SDK autoconfigurado; los
+             exports se activan por perfil (application-local.yml). Plan
+             docs/plans/2026-07-12-observabilidad-lgtm.md — piloto en product-ms. -->
         <dependency>
-            <groupId>com.arqui.platform</groupId>
-            <artifactId>arqui-observability-starter</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-opentelemetry</artifactId>
+        </dependency>
+        <!-- Logs → Loki via OTLP: el starter NO instala appenders; hace falta el appender
+             de logback (inestable/alpha, asumido a proposito) + install en OtelConfig -->
+        <dependency>
+            <groupId>io.opentelemetry.instrumentation</groupId>
+            <artifactId>opentelemetry-logback-appender-1.0</artifactId>
+            <version>2.21.0-alpha</version>
         </dependency>
 
         <!-- Tests: ArchUnit (fronteras + naming) y slice de seguridad del controller -->
