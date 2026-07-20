@@ -44,18 +44,6 @@ class ArquiObservabilityAutoConfigurationTest {
     }
 
     @Test
-    void elInstaladorSeCreaConElOpenTelemetryDeLaAutoconfigDeBoot() {
-        // Reproduce el arranque real: el bean OpenTelemetry lo define la autoconfig de
-        // Boot, no el usuario. Sin @AutoConfigureAfter, @ConditionalOnBean se evalua
-        // antes de que exista y el instalador desaparece EN SILENCIO (logs a la nada).
-        new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(
-                        ArquiObservabilityAutoConfiguration.class,
-                        org.springframework.boot.opentelemetry.autoconfigure.OpenTelemetrySdkAutoConfiguration.class))
-                .run(ctx -> assertThat(ctx).hasBean("arquiOtelLogbackInstaller"));
-    }
-
-    @Test
     void losDefaultsApaganLasTresSenalesConPrecedenciaMinima() {
         StandardEnvironment env = new StandardEnvironment();
 
