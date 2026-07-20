@@ -55,11 +55,11 @@
             <artifactId>swagger-annotations</artifactId>
         </dependency>
 
-        <!-- AuthenticatedUser lee el userId del JWT validado (principal Jwt): necesita los
-             tipos de resource-server en compilacion. La cadena de seguridad la ensambla boot. -->
+        <!-- CurrentUser.fromContext() lee el userId del JWT validado (fase 6): sustituye
+             al AuthenticatedUser local. La cadena de seguridad la ensambla boot. -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+            <groupId>com.arqui.platform</groupId>
+            <artifactId>arqui-security-starter</artifactId>
         </dependency>
 
         <!-- El RestExceptionHandler traduce OptimisticLockingFailureException (org.springframework.dao)

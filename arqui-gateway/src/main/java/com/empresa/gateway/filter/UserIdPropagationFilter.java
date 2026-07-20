@@ -16,11 +16,15 @@ import reactor.core.publisher.Mono;
  * validar (UUID del usuario). Los micros la vuelcan a sus logs vía Micrometer
  * Baggage (correlation fields) — sin código en ellos.
  *
+ * DESDE LA FASE 6 esta cabecera es SOLO trazabilidad/debug: los micros derivan
+ * la identidad del `sub` de su propia validación JWT (arqui-security-starter,
+ * CurrentUser) y la ignoran como fuente de verdad. El filtro NO se borra: seguir
+ * limpiando la cabecera entrante es defensa en profundidad (el cliente no puede
+ * inyectarla), y los logs conservan el userId sin código en los micros.
+ *
  * La cabecera entrante se elimina SIEMPRE, haya o no usuario autenticado: el
  * cliente no puede elegir su identidad. Solo este filtro la escribe, y solo
- * desde el token. (El tráfico directo a los micros sin pasar por el gateway
- * queda sin userId en logs — trade-off aceptado hasta el cutover de fase 1;
- * ver docs/conventions.md#logging.)
+ * desde el token.
  *
  * Corre después de la cadena de seguridad (LOWEST_PRECEDENCE): el principal
  * ya está resuelto y los 401 nunca llegan a los micros.

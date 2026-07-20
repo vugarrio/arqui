@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 403 del listado sin rol y descarga de PDF con Content-Disposition.
  */
 @WebMvcTest(controllers = InvoiceController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, com.arqui.platform.security.ArquiSecurityAutoConfiguration.class})
 class InvoiceControllerSecurityTest {
 
     private static final UUID OWNER = UUID.randomUUID();

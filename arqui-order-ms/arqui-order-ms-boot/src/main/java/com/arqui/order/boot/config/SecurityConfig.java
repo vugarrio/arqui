@@ -9,7 +9,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -20,6 +19,10 @@ import java.time.Instant;
  * Resource server JWT contra el JWKS de user-ms (defensa en profundidad: el gateway valida
  * en el edge y este micro re-valida). El decoder descarga el JWKS de forma lazy y lo cachea:
  * order-ms arranca aunque user-ms esté caído.
+ *
+ * Fase 6: el chain es PROPIO (matchers por rol + entry points JSON) y retira al del
+ * arqui-security-starter, pero el converter de roles se inyecta del starter — es la pieza
+ * que no debe divergir entre micros.
  *
  * Superficies del contrato openapi.yaml (diseño §5):
  * - /api/cart/**, /api/orders/**            → ROLE_USER
@@ -32,7 +35,8 @@ import java.time.Instant;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter)
+            throws Exception {
         return http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -47,20 +51,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/cart/**", "/api/orders/**").hasRole("USER")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
                         .authenticationEntryPoint(unauthorizedEntryPoint()))
                 .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(forbiddenHandler()))
                 .build();
-    }
-
-    /** El claim `roles` de user-ms ya trae el prefijo ROLE_; no se añade otro. */
-    private JwtAuthenticationConverter jwtAuthenticationConverter() {
-        JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
-        authoritiesConverter.setAuthoritiesClaimName("roles");
-        authoritiesConverter.setAuthorityPrefix("");
-        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
-        return converter;
     }
 
     private AuthenticationEntryPoint unauthorizedEntryPoint() {

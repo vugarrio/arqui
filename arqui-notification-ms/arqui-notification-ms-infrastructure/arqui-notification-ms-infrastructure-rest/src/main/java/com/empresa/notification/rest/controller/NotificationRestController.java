@@ -1,5 +1,7 @@
 package com.empresa.notification.rest.controller;
 
+import com.arqui.platform.security.CurrentUser;
+import com.empresa.notification.domain.exception.NotificationNotFoundException;
 import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.domain.model.NotificationId;
 import com.empresa.notification.output.SseEmitterRegistryPort;
@@ -22,6 +24,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -68,6 +72,7 @@ public class NotificationRestController implements NotificationsApi {
     private final SseEmitterRegistryPort sseEmitterRegistry;
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<NotificationResponse> sendNotification(SendNotificationRequest sendNotificationRequest) {
         log.info("POST /notifications - userId={}, channel={}",
                 sendNotificationRequest.getUserId(), sendNotificationRequest.getChannel());
@@ -77,6 +82,7 @@ public class NotificationRestController implements NotificationsApi {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BulkNotificationResponse> sendBulkNotifications(BulkNotificationRequest bulkNotificationRequest) {
         log.info("POST /notifications/bulk - cantidad={}", bulkNotificationRequest.getNotifications().size());
 
@@ -102,7 +108,10 @@ public class NotificationRestController implements NotificationsApi {
     @Override
     public ResponseEntity<NotificationResponse> getNotification(UUID id) {
         log.debug("GET /notifications/{}", id);
+        CurrentUser user = CurrentUser.fromContext();
+        // Una notificacion ajena responde 404, no 403: no se revela su existencia
         return getNotificationUseCase.findById(NotificationId.of(id))
+                .filter(n -> user.isAdmin() || n.getUserId().id().equals(user.userId()))
                 .map(mapper::toResponse)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
@@ -114,6 +123,12 @@ public class NotificationRestController implements NotificationsApi {
 
         log.debug("GET /notifications - userId={}, channel={}, status={}, page={}, size={}",
                 userId, channel, status, page, size);
+
+        // Fase 6: ROLE_USER solo consulta lo suyo; el 403 lo traduce el GlobalExceptionHandler
+        CurrentUser user = CurrentUser.fromContext();
+        if (!user.isAdmin() && !user.userId().equals(userId)) {
+            throw new AccessDeniedException("ROLE_USER solo puede consultar sus propias notificaciones");
+        }
 
         int effectivePage = page != null ? page : 0;
         int effectiveSize = size != null ? size : 20;
@@ -136,15 +151,27 @@ public class NotificationRestController implements NotificationsApi {
     @Override
     public ResponseEntity<NotificationResponse> markNotificationAsRead(UUID id) {
         log.info("PATCH /notifications/{}/read", id);
-        Notification notification = markNotificationAsReadUseCase.markAsRead(NotificationId.of(id));
+        // Fase 6: marcar como leida es una accion del dueño — se lee y compara el
+        // userId con el sub ANTES de marcar; una ajena responde como no encontrada
+        CurrentUser user = CurrentUser.fromContext();
+        NotificationId notificationId = NotificationId.of(id);
+        Notification existing = getNotificationUseCase.findById(notificationId)
+                .orElseThrow(() -> new NotificationNotFoundException(notificationId));
+        if (!existing.getUserId().id().equals(user.userId())) {
+            throw new NotificationNotFoundException(notificationId);
+        }
+        Notification notification = markNotificationAsReadUseCase.markAsRead(notificationId);
         return ResponseEntity.ok(mapper.toResponse(notification));
     }
 
     @Override
     @SuppressWarnings("unchecked")
-    public ResponseEntity<String> streamNotifications(UUID xUserId) {
-        log.info("Nueva conexion SSE registrada para userId={}", xUserId);
-        String userId = xUserId.toString();
+    public ResponseEntity<String> streamNotifications() {
+        // Fase 6: la identidad sale del sub del JWT validado; la cabecera x-user-id
+        // que reenvia el gateway queda como traza y aqui se ignora por completo
+        UUID subUserId = CurrentUser.fromContext().userId();
+        log.info("Nueva conexion SSE registrada para userId={}", subUserId);
+        String userId = subUserId.toString();
 
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
         sseEmitterRegistry.registerEmitter(userId, emitter);
@@ -186,7 +213,7 @@ public class NotificationRestController implements NotificationsApi {
         // recupera en la proxima reconexion o por el GET paginado.
         try {
             NotificationPage pending = listNotificationsUseCase.list(
-                    new ListNotificationsQuery(xUserId, "WEB", "SENT", 0, catchupSize));
+                    new ListNotificationsQuery(subUserId, "WEB", "SENT", 0, catchupSize));
             int caughtUp = sseEmitterRegistry.catchUp(userId, pending.content().reversed());
             if (caughtUp > 0) {
                 log.info("Catch-up SSE: {} notificaciones no leidas encoladas para userId={}",

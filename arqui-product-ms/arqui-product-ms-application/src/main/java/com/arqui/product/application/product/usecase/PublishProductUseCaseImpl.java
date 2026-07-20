@@ -8,13 +8,15 @@ import com.arqui.product.domain.exception.ProductNotFoundException;
 import com.arqui.product.domain.model.Product;
 import com.arqui.product.domain.model.ProductId;
 
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Clock;
 
 // Sin @Service/@Transactional: bean y frontera transaccional en boot (patron user-ms).
-@Slf4j
 public class PublishProductUseCaseImpl implements PublishProductUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(PublishProductUseCaseImpl.class);
 
     private final ProductRepository productRepository;
     private final MasterdataReplicaRepository masterdataReplicaRepository;

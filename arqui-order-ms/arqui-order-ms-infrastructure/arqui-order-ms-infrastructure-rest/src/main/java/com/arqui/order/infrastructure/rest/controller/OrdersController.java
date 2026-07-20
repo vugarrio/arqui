@@ -9,7 +9,7 @@ import com.arqui.order.domain.order.Order;
 import com.arqui.order.domain.shared.OrderId;
 import com.arqui.order.infrastructure.payment.PaymentAttemptsReader;
 import com.arqui.order.infrastructure.payment.StartPaymentHandler;
-import com.arqui.order.infrastructure.rest.AuthenticatedUser;
+import com.arqui.platform.security.CurrentUser;
 import com.arqui.order.infrastructure.rest.api.OrdersApi;
 import com.arqui.order.infrastructure.rest.mapper.OrderRestMapper;
 import com.arqui.order.infrastructure.rest.model.CheckoutRequest;
@@ -55,7 +55,7 @@ public class OrdersController implements OrdersApi {
 
     @Override
     public ResponseEntity<OrderResponse> checkout(UUID idempotencyKey, CheckoutRequest request) {
-        UUID userId = AuthenticatedUser.currentUserId();
+        UUID userId = CurrentUser.fromContext().userId();
         // I-14: si ya había pedido con esta clave, el checkout lo devolverá igual → 200 (reenvío).
         boolean existedBefore = orderRepository
                 .findByUserIdAndIdempotencyKey(userId, idempotencyKey.toString()).isPresent();
@@ -70,13 +70,13 @@ public class OrdersController implements OrdersApi {
 
     @Override
     public ResponseEntity<OrderResponse> getOrder(UUID id) {
-        var order = getOrderUseCase.execute(OrderId.of(id), AuthenticatedUser.currentUserId());
+        var order = getOrderUseCase.execute(OrderId.of(id), CurrentUser.fromContext().userId());
         return ResponseEntity.ok(orderResponse(order));
     }
 
     @Override
     public ResponseEntity<OrderPageResponse> listMyOrders(Integer page, Integer size) {
-        List<Order> orders = listMyOrdersUseCase.execute(AuthenticatedUser.currentUserId());
+        List<Order> orders = listMyOrdersUseCase.execute(CurrentUser.fromContext().userId());
         int p = page == null ? 0 : page;
         int s = size == null ? 20 : size;
         int from = Math.min(p * s, orders.size());
@@ -96,7 +96,7 @@ public class OrdersController implements OrdersApi {
 
     @Override
     public ResponseEntity<PaymentStartedResponse> startPayment(UUID id) {
-        UUID userId = AuthenticatedUser.currentUserId();
+        UUID userId = CurrentUser.fromContext().userId();
         // Delegado al handler del paquete payment: el controller no toca el modelo de pago (I-18).
         return ResponseEntity.accepted().body(startPaymentHandler.start(id, userId));
     }

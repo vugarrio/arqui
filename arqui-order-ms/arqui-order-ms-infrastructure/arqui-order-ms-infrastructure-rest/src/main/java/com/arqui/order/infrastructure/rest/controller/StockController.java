@@ -4,7 +4,7 @@ import com.arqui.order.application.port.in.stock.GetStockLevelsUseCase;
 import com.arqui.order.application.port.in.stock.ReceiveStockUseCase;
 import com.arqui.order.application.stock.command.ReceiveStockCommand;
 import com.arqui.order.domain.stock.StockItem;
-import com.arqui.order.infrastructure.rest.AuthenticatedUser;
+import com.arqui.platform.security.CurrentUser;
 import com.arqui.order.infrastructure.rest.api.StockApi;
 import com.arqui.order.infrastructure.rest.model.ReceiveStockRequest;
 import com.arqui.order.infrastructure.rest.model.StockResponse;
@@ -33,7 +33,7 @@ public class StockController implements StockApi {
 
     @Override
     public ResponseEntity<StockResponse> receiveStock(UUID productId, ReceiveStockRequest request) {
-        var actor = AuthenticatedUser.currentUserId().toString();
+        var actor = CurrentUser.fromContext().userId().toString();
         StockItem item = receiveStockUseCase.execute(new ReceiveStockCommand(
                 productId, request.getQuantity(), request.getReference(), actor));
         return ResponseEntity.ok(toStockResponse(item));

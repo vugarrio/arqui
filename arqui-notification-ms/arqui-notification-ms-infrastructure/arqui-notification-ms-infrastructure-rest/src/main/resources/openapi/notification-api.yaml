@@ -23,7 +23,7 @@ paths:
     post:
       tags: [notifications]
       operationId: sendNotification
-      summary: Envia una notificacion individual
+      summary: Envia una notificacion individual (solo ROLE_ADMIN)
       requestBody:
         required: true
         content:
@@ -43,6 +43,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Requiere ROLE_ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Error interno del servidor
           content:
@@ -53,7 +59,7 @@ paths:
     get:
       tags: [notifications]
       operationId: listNotifications
-      summary: Lista notificaciones paginadas con filtros opcionales
+      summary: Lista notificaciones paginadas con filtros opcionales (ROLE_USER solo las propias)
       parameters:
         - name: userId
           in: query
@@ -101,12 +107,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: ROLE_USER solo puede consultar sus propias notificaciones
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /notifications/bulk:
     post:
       tags: [notifications]
       operationId: sendBulkNotifications
-      summary: Envia multiples notificaciones en bloque
+      summary: Envia multiples notificaciones en bloque (solo ROLE_ADMIN)
       requestBody:
         required: true
         content:
@@ -126,6 +138,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Requiere ROLE_ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /notifications/stream:
     get:
@@ -134,16 +152,9 @@ paths:
       summary: Suscripcion a notificaciones en tiempo real via Server-Sent Events
       description: |
         Endpoint SSE que entrega notificaciones Web en tiempo real al usuario
-        identificado por el header X-User-Id. La conexion se mantiene abierta
-        hasta que el cliente la cierra o se produce un timeout.
-      parameters:
-        - name: X-User-Id
-          in: header
-          required: true
-          description: Identificador del usuario que se suscribe al stream
-          schema:
-            type: string
-            format: uuid
+        autenticado: la identidad sale del `sub` del JWT validado (fase 6), no
+        de cabeceras. La conexion se mantiene abierta hasta que el cliente la
+        cierra o se produce un timeout.
       responses:
         '200':
           description: Stream de eventos SSE

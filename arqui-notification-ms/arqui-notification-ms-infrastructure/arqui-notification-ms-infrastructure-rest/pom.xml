@@ -58,6 +58,12 @@
             <artifactId>mapstruct</artifactId>
         </dependency>
 
+        <!-- Identidad del token (fase 6): CurrentUser + @PreAuthorize; version via BOM -->
+        <dependency>
+            <groupId>com.arqui.platform</groupId>
+            <artifactId>arqui-security-starter</artifactId>
+        </dependency>
+
         <!-- Testing -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

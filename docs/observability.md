@@ -46,6 +46,12 @@ hitos de negocio del micro — la latencia del access log y la del span raíz cu
 > **Usa notification-ms, no product-ms, como plantilla nueva**: hacen lo mismo, pero
 > notification-ms resuelve la versión del appender por alineación (sin pin) y product-ms
 > arrastra el pin del piloto. Ambos verificados.
+>
+> Nota fase 6 (2026-07-20): se implementó un `arqui-observability-starter` que absorbía
+> los pasos 1-3 y 5, y se DESCARTÓ por decisión del PO — este patrón por-micro sigue
+> siendo el canónico. (De aquel trabajo queda un aviso útil si algún día vuelve: una
+> autoconfig con `@ConditionalOnBean(OpenTelemetry.class)` debe ordenarse
+> `after = OpenTelemetrySdkAutoConfiguration.class` o el install desaparece en silencio.)
 
 1. **Pom del boot**: `spring-boot-starter-opentelemetry` (sustituye al par
    `spring-boot-micrometer-tracing-opentelemetry` + `micrometer-tracing-bridge-otel`;

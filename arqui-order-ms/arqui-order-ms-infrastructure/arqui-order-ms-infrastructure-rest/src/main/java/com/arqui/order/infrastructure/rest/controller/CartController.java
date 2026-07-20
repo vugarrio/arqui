@@ -10,7 +10,7 @@ import com.arqui.order.application.port.in.cart.ClearCartUseCase;
 import com.arqui.order.application.port.in.cart.GetCartUseCase;
 import com.arqui.order.application.port.in.cart.RemoveCartCouponUseCase;
 import com.arqui.order.application.port.in.cart.RemoveCartLineUseCase;
-import com.arqui.order.infrastructure.rest.AuthenticatedUser;
+import com.arqui.platform.security.CurrentUser;
 import com.arqui.order.infrastructure.rest.api.CartApi;
 import com.arqui.order.infrastructure.rest.mapper.OrderRestMapper;
 import com.arqui.order.infrastructure.rest.model.AddItemRequest;
@@ -99,6 +99,6 @@ public class CartController implements CartApi {
     }
 
     private static String cartId() {
-        return AuthenticatedUser.currentUserId().toString();
+        return CurrentUser.fromContext().userId().toString();
     }
 }

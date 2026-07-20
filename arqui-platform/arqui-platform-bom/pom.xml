@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- BOM puro: SIN parent de Boot ni del agregador. Participa en el reactor porque
+         el pom padre lo lista como modulo, pero no hereda dependencyManagement ajeno:
+         solo fija las versiones de la familia arqui-platform. -->
+    <groupId>com.arqui.platform</groupId>
+    <artifactId>arqui-platform-bom</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>arqui-platform-bom</name>
+    <description>BOM importable con las versiones de los starters de la plataforma arqui</description>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.arqui.platform</groupId>
+                <artifactId>arqui-security-starter</artifactId>
+                <version>0.1.0-SNAPSHOT</version>
+            </dependency>
+            <!-- El arqui-observability-starter se implemento y se DESCARTO (decision PO
+                 2026-07-20): la observabilidad vuelve al patron por-micro de
+                 docs/observability.md. Si algun dia vuelve, su entrada va aqui. -->
+        </dependencies>
+    </dependencyManagement>
+
+</project>

@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 /**
  * UC-01. Datos como primitivos: los VOs (Sku, Money…) los construye el use case —
  * la validación de invariantes es del dominio, no del transporte.
- * actorId llega del gateway (cabecera x-user-id) vía el controller.
+ * actorId es el sub del JWT validado (fase 6), resuelto en el controller.
  */
 public record CreateProductCommand(
         String sku,

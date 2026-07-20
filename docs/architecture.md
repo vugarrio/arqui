@@ -121,12 +121,15 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
 - user-ms **emite** JWT firmados con **RS256** (clave privada solo en user-ms) y publica la
   clave pública en `GET /.well-known/jwks.json`. Roles en claim `roles`; detalle en
   [arqui-user-ms/docs/security_design.md](../arqui-user-ms/docs/security_design.md).
-- catalog-ms, notification-ms, product-ms y order-ms son **resource servers**: validan los
-  tokens contra ese JWKS (`spring.security.oauth2.resourceserver.jwt.jwk-set-uri`, fetch lazy
-  + caché — arrancan aunque user-ms esté caído). Todos sus endpoints exigen token salvo
-  actuator, swagger y las rutas públicas explícitas: `GET /api/products/published/**`
+- catalog-ms, notification-ms, product-ms, order-ms y billing-ms son **resource servers**:
+  validan los tokens contra ese JWKS (`spring.security.oauth2.resourceserver.jwt.jwk-set-uri`,
+  fetch lazy + caché — arrancan aunque user-ms esté caído). Todos sus endpoints exigen token
+  salvo actuator, swagger y las rutas públicas explícitas: `GET /api/products/published/**`
   (catálogo web sin login) y `POST /api/payments/bank-callback` (sistema externo, autenticado
   aparte por **HMAC-SHA256** sobre el body, no por JWT — el banco mock no tiene token).
+  **Desde la fase 6** los Boot 4 lo hacen vía `arqui-security-starter` (converter de roles
+  único + `CurrentUser`): la identidad sale SIEMPRE del `sub` del JWT validado y `x-user-id`
+  queda como traza ([conventions.md](conventions.md#plataforma-compartida-arqui-platform--bom--starters-fase-6)).
 - Ningún micro salvo user-ms puede emitir tokens: es la razón de RS256 frente a un
   secreto HMAC compartido.
 

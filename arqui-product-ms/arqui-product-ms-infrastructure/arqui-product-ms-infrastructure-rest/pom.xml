@@ -42,6 +42,13 @@
             <artifactId>swagger-annotations</artifactId>
         </dependency>
 
+        <!-- CurrentUser.fromContext() como actor de auditoria (fase 6): la identidad
+             sale del JWT validado, no de la cabecera x-user-id -->
+        <dependency>
+            <groupId>com.arqui.platform</groupId>
+            <artifactId>arqui-security-starter</artifactId>
+        </dependency>
+
         <!-- El RestExceptionHandler traduce OptimisticLockingFailureException (org.springframework.dao)
              a HTTP 409; el paquete dao vive en spring-tx -->
         <dependency>

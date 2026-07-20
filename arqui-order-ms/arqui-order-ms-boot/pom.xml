@@ -68,14 +68,12 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
-        <!-- Resource server: valida los JWT RS256 emitidos por user-ms (JWKS) -->
+        <!-- Seguridad via plataforma (fase 6): resource server JWT + converter de roles
+             unico. El chain propio de SecurityConfig se conserva (matchers por rol y
+             entry points JSON); el del starter se retira solo. -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-security</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+            <groupId>com.arqui.platform</groupId>
+            <artifactId>arqui-security-starter</artifactId>
         </dependency>
 
         <!-- Las 3 señales → contenedor lgtm del compose (docs/observability.md).

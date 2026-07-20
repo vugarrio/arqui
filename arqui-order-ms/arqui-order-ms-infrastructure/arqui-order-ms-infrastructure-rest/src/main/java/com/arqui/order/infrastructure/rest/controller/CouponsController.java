@@ -6,7 +6,7 @@ import com.arqui.order.application.port.in.promotion.ListCouponsUseCase;
 import com.arqui.order.application.promotion.command.CreateCouponCommand;
 import com.arqui.order.application.promotion.result.CouponSummary;
 import com.arqui.order.domain.shared.Money;
-import com.arqui.order.infrastructure.rest.AuthenticatedUser;
+import com.arqui.platform.security.CurrentUser;
 import com.arqui.order.infrastructure.rest.api.CouponsApi;
 import com.arqui.order.infrastructure.rest.model.CouponResponse;
 import com.arqui.order.infrastructure.rest.model.CreateCouponRequest;
@@ -53,7 +53,7 @@ public class CouponsController implements CouponsApi {
                 request.getValidFrom().toInstant(),
                 request.getValidUntil().toInstant(),
                 request.getMaxRedemptions(),
-                AuthenticatedUser.currentUserId());
+                CurrentUser.fromContext().userId());
         var created = createCouponUseCase.execute(command);
         return ResponseEntity.created(URI.create("/api/coupons/" + created.code()))
                 .body(toResponse(created));

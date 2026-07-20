@@ -7,11 +7,13 @@ import com.arqui.product.application.product.command.ProductSearchCriteria;
 import com.arqui.product.application.product.command.PublishedProductSearchCriteria;
 import com.arqui.product.domain.model.Product;
 
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 // Sin @Service/@Transactional: bean en boot (patron user-ms).
-@Slf4j
 public class SearchPublishedProductsUseCaseImpl implements SearchPublishedProductsUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(SearchPublishedProductsUseCaseImpl.class);
 
     private final ProductRepository productRepository;
 

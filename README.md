@@ -109,10 +109,12 @@ Qué hace, en orden:
 1. **Infraestructura**: levanta postgres, redis, mailpit, kafka y kafka-ui con
    Docker Compose (idempotente: si ya están, no hace nada) y espera a que
    PostgreSQL responda.
-2. **Builds**: compila gateway y los 5 micros con su JDK correcto (catalog,
-   notification, product, order y gateway con Java 25; user con Java 21) y hace
-   `npm install` si falta. Los quality gates (SpotBugs, Checkstyle...) se
-   saltan — eso es trabajo del CI. Si un build falla, muestra el error y para.
+2. **Builds**: instala primero `arqui-platform` (BOM + starters de la fase 6 —
+   los micros Boot 4 dependen de sus artefactos) y después compila gateway y
+   los micros con su JDK correcto (catalog, notification, product, order,
+   billing y gateway con Java 25; user con Java 21), más `npm install` si
+   falta. Los quality gates (SpotBugs, Checkstyle...) se saltan — eso es
+   trabajo del CI. Si un build falla, muestra el error y para.
 3. **Una ventana de Terminal por servicio**: gateway, catalog, user,
    notification, product, order, web y cms corren cada uno en su propia
    ventana con los logs en vivo. **Ctrl+C en una ventana cancela solo ese
