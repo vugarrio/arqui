@@ -1,3 +1,0 @@
-# Los EnvironmentPostProcessor se registran aqui, no en AutoConfiguration.imports
-org.springframework.boot.env.EnvironmentPostProcessor=\
-com.arqui.platform.observability.ArquiObservabilityDefaults
