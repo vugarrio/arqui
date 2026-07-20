@@ -115,10 +115,10 @@ Qué hace, en orden:
    billing y gateway con Java 25; user con Java 21), más `npm install` si
    falta. Los quality gates (SpotBugs, Checkstyle...) se saltan — eso es
    trabajo del CI. Si un build falla, muestra el error y para.
-3. **Una ventana de Terminal por servicio**: gateway, catalog, user,
-   notification, product, order, web y cms corren cada uno en su propia
-   ventana con los logs en vivo. **Ctrl+C en una ventana cancela solo ese
-   servicio.** Cada log se duplica en `.logs/`.
+3. **Una ventana de Terminal, una pestaña por servicio**: gateway, catalog, user,
+   notification, product, order, billing, web y cms corren cada uno en su propia
+   pestaña de la misma ventana, con los logs en vivo. **Ctrl+C en una pestaña
+   cancela solo ese servicio.** Cada log se duplica en `.logs/`.
 4. **Verificación de arranque**: comprueba los puertos antes de lanzar (si uno
    está ocupado, dice qué proceso lo ocupa y el `kill` exacto para liberarlo) y
    espera al health de cada servicio. Si alguno falla, extrae del log la causa
@@ -137,10 +137,13 @@ Qué hace, en orden:
 ```
 
 > Requisitos: macOS (usa Terminal.app vía AppleScript — la primera ejecución
-> pide permiso de automatización), Docker arrancado, y los JDK Temurin 21 y 25
+> pide permiso de automatización; para agrupar los servicios en pestañas de una
+> sola ventana necesita además permiso de **Accesibilidad** para Terminal, que
+> macOS pide la primera vez. Si se deniega, el script avisa y cae a una ventana
+> por servicio), Docker arrancado, y los JDK Temurin 21 y 25
 > en `/Library/Java/JavaVirtualMachines/`.
 
-Para **parar un servicio**: Ctrl+C en su ventana. Para parar la infraestructura:
+Para **parar un servicio**: Ctrl+C en su pestaña. Para parar la infraestructura:
 `cd docker && docker compose down`.
 
 ## Arranque alternativo: todo en contenedores

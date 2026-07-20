@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # ================================================================
 # Arranque de desarrollo: micros + web SIN contenedores.
-# Cada servicio se abre en SU PROPIA ventana de Terminal.app:
-#   - logs en vivo en la ventana (y copia en .logs/<servicio>.log)
-#   - Ctrl+C en esa ventana cancela SOLO ese servicio
+# Todos los servicios comparten UNA ventana de Terminal.app, cada uno en su PESTAÑA:
+#   - logs en vivo en la pestaña (y copia en .logs/<servicio>.log)
+#   - Ctrl+C en esa pestaña cancela SOLO ese servicio
+#   - abrir pestañas necesita permiso de Accesibilidad para Terminal (macOS lo pide
+#     la primera vez; si se deniega, el script avisa y cae a una ventana por servicio)
 #
 # La infraestructura (postgres, redis, mailpit, kafka, kafka-ui) y el backend
 # de observabilidad (lgtm: Grafana+Loki+Tempo+Prometheus, plan
@@ -104,7 +106,7 @@ if [ ! -d "$WORKSPACE_DIR/arqui-web/node_modules" ]; then
   (cd "$WORKSPACE_DIR/arqui-web" && npm install --silent) || { fail "npm install falló"; exit 1; }
 fi
 
-# ─── 3. Lanzar cada servicio en su propia ventana de Terminal ────────────────
+# ─── 3. Lanzar cada servicio en una pestaña de una ventana de Terminal ───────
 
 # Si el puerto está ocupado, muestra quién lo ocupa y cómo liberarlo
 port_free() {
@@ -120,18 +122,59 @@ port_free() {
   fi
 }
 
-# El servicio corre EN la ventana (tee duplica el log a .logs/ para que este
-# orquestador pueda diagnosticar errores). Ctrl+C en la ventana lo cancela.
+# Todos los servicios comparten UNA ventana; cada uno en su pestaña. La 1ª pestaña
+# crea la ventana (guardamos su id); las siguientes abren pestaña nueva con Cmd+T
+# (System Events) sobre ESA ventana y ejecutan ahí. El título de cada pestaña lo
+# pone el escape \e]1;<name>\a que emite el propio comando. El servicio corre en la
+# pestaña (tee duplica el log a .logs/ para diagnóstico); Ctrl+C ahí lo cancela.
 # Las llaves { } agrupan el comando: si el cd falla, el error también va al log.
+TERM_WINDOW_ID=""       # id de la ventana compartida (la fija la 1ª pestaña)
+TABS_UNAVAILABLE=0      # 1 si Cmd+T falló (sin Accesibilidad) → fallback a ventanas
+
 launch_terminal() {
   local name="$1" cmd="$2"
   local log="$LOGS_DIR/${name}.log"
   : > "$log"   # limpiar log anterior
-  osascript > /dev/null <<EOF
+  local run="printf '\\\\e]1;${name}\\\\a'; echo '═══ ${name} ═══  (Ctrl+C para detener)'; { ${cmd}; } 2>&1 | tee '${log}'"
+
+  # Primera pestaña (o fallback a ventanas): crea ventana y recuerda su id
+  if [ -z "$TERM_WINDOW_ID" ] || [ "$TABS_UNAVAILABLE" -eq 1 ]; then
+    TERM_WINDOW_ID=$(osascript 2>/dev/null <<EOF
 tell application "Terminal"
-  do script "printf '\\\\e]1;${name}\\\\a'; echo '═══ ${name} ═══  (Ctrl+C para detener)'; { ${cmd}; } 2>&1 | tee '${log}'"
+  activate
+  do script "${run}"
+  return id of front window
 end tell
 EOF
+)
+    return
+  fi
+
+  # Pestaña nueva en la ventana compartida: seleccionarla, Cmd+T y ejecutar ahí.
+  # Los delay dan margen a que la pestaña nueva exista antes del "do script".
+  local err
+  err=$(osascript 2>&1 >/dev/null <<EOF
+tell application "Terminal"
+  activate
+  set index of window id ${TERM_WINDOW_ID} to 1
+end tell
+delay 0.2
+tell application "System Events" to keystroke "t" using command down
+delay 0.4
+tell application "Terminal"
+  do script "${run}" in front window
+end tell
+EOF
+)
+  # Sin permiso de Accesibilidad el keystroke falla: avisar UNA vez y, a partir de
+  # aquí, seguir abriendo una ventana por servicio (mejor eso que no arrancar).
+  if [ -n "$err" ]; then
+    TABS_UNAVAILABLE=1
+    fail "No pude abrir la pestaña de ${name} (¿falta permiso de Accesibilidad para Terminal?)."
+    echo "      Actívalo en Ajustes → Privacidad y seguridad → Accesibilidad → Terminal"
+    echo "      y reejecuta; mientras, este servicio y los siguientes van en su propia ventana."
+    launch_terminal "$name" "$cmd"   # reintento: caerá por la rama de ventana nueva
+  fi
 }
 
 # launch <name> <port> <cmd> → solo lanza si el puerto está libre
@@ -148,7 +191,7 @@ launch() {
 }
 
 info ""
-info "Abriendo una ventana de Terminal por servicio..."
+info "Abriendo una ventana de Terminal con una pestaña por servicio..."
 
 launch "user-ms" 8081 \
   "cd '$WORKSPACE_DIR/arqui-user-ms/arqui-user-ms-boot' && JAVA_HOME='$JAVA21' mvn spring-boot:run"
@@ -263,9 +306,9 @@ fi
 
 info ""
 if [ "$RESULT" -eq 0 ]; then
-  ok "Todo arrancado. Cada servicio tiene su ventana de Terminal (Ctrl+C para pararlo)."
+  ok "Todo arrancado. Cada servicio tiene su pestaña de Terminal (Ctrl+C para pararlo)."
 else
-  fail "Algún servicio falló (detalle arriba). Los demás siguen corriendo en sus ventanas."
+  fail "Algún servicio falló (detalle arriba). Los demás siguen corriendo en sus pestañas."
 fi
 echo "  Logs persistentes en .logs/  ·  Mailpit UI: http://localhost:8025  ·  pgAdmin: http://localhost:5050  ·  Kafka UI: http://localhost:8090"
 
