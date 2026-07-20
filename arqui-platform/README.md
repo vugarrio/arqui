@@ -7,7 +7,10 @@ familia y los starters transversales que los micros Boot 4 consumen.
 |---|---|
 | `arqui-platform-bom` | BOM importable: fija las versiones de todos los starters de la familia |
 | `arqui-security-starter` | Resource server JWT contra el JWKS de user-ms: converter de roles único, chain por defecto retirable, `CurrentUser` inyectable |
-| `arqui-observability-starter` | Deps OTel con versión de appender alineada, instalación del appender logback, defaults OFF (llega en el chunk 4 de la fase 6) |
+
+> La observabilidad NO es un starter (decisión PO, 2026-07-20: se implementó y se
+> descartó): cada micro sigue el patrón por-micro de
+> [docs/observability.md](../docs/observability.md).
 
 ## Regla de oro
 

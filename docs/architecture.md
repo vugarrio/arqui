@@ -154,14 +154,12 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
   de cada micro (sin filtros) — convención completa en
   [conventions.md](conventions.md#logging-unificado-en-los-6-servicios).
 - **Backend LGTM en el compose**: hay collector escuchando — el contenedor
-  `grafana/otel-lgtm` (Grafana+Loki+Tempo+Prometheus, OTLP :4318). **6 de los 7 servicios
-  exportan las 3 señales** (gateway, user-ms, product-ms, order-ms, notification-ms y —
-  desde la fase 6 — billing-ms); **solo falta catalog-ms** (Boot 4.0/SDK 1.55, adoptará al
-  subir a 4.1 — [observability.md](observability.md)). Los Boot 4 lo hacen vía
-  `arqui-observability-starter` (deps alineadas + install del appender + defaults OFF) y
-  user-ms, sin starter en Boot 3.5, las piezas sueltas (exporter OTLP + registry OTLP +
-  appender). **La asimetría prevista para user-ms no existe: también manda logs a Loki** —
-  Boot 3.5 ya trae `OtlpLoggingAutoConfiguration`.
+  `grafana/otel-lgtm` (Grafana+Loki+Tempo+Prometheus, OTLP :4318). **5 de los 6 servicios
+  exportan las 3 señales** (gateway, user-ms, product-ms, order-ms, notification-ms); **solo
+  falta catalog-ms**. Los Boot 4 usan el starter oficial `spring-boot-starter-opentelemetry`
+  (incluye el bridge) y user-ms, sin starter en Boot 3.5, las piezas sueltas (exporter OTLP +
+  registry OTLP + appender). **La asimetría prevista para user-ms no existe: también manda
+  logs a Loki** — Boot 3.5 ya trae `OtlpLoggingAutoConfiguration`.
 - **Trazabilidad E2E, verificada (2026-07-16)**: una compra por el gateway produce el
   waterfall **`gateway → order-ms`** en Tempo, localizable con el `X-Trace-Id` de la
   respuesta, y desde el span se salta a los logs de Loki de ambos servicios. **La traza cruza

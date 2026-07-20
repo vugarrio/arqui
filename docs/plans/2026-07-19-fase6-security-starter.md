@@ -109,6 +109,15 @@ de validaciones.
 
 **Rama de trabajo:** `claude/fase6-security-starter` (crear desde main al empezar).
 
+**CAMBIO DE ALCANCE (PO, 2026-07-20):** el `arqui-observability-starter` (chunk 4) se
+implementó, se verificó en vivo y se DESCARTÓ: la observabilidad vuelve al patrón por-micro
+de docs/observability.md (reverts b54e9fd..c07563c). La fase 6 queda como **solo seguridad**:
+plataforma (BOM + arqui-security-starter) + adopción en los 4 micros + gateway documentado.
+Aprendizaje conservado en docs/observability.md: una autoconfig con
+`@ConditionalOnBean(OpenTelemetry.class)` debe ordenarse tras `OpenTelemetrySdkAutoConfiguration`.
+Tasks 1-12 y 17 completas; PENDIENTE Task 18 (E2E de seguridad — exige reiniciar los
+servicios de las ventanas Terminal, que corren código pre-fase-6).
+
 **Estado (2026-07-20):** Chunks 1 y 2 COMPLETOS. Plataforma instalada (14 tests), notification-ms
 adoptado con fix de identidad (65 tests verdes). Ataques de la Task 8 verificados en vivo contra
 el build nuevo (instancia efímera en :8093, JWTs reales de user-ms):
@@ -548,19 +557,19 @@ public class ArquiSecurityWebMvcConfiguration implements WebMvcConfigurer {
 - Create: `.../src/main/resources/META-INF/spring.factories` (el `EnvironmentPostProcessor` se registra aquí, no en imports)
 - Test: `.../src/test/java/com/arqui/platform/observability/ArquiObservabilityAutoConfigurationTest.java`
 
-- [x] **Step 13.1:** Pom del módulo: `spring-boot-starter-opentelemetry` +
+- [ ] **Step 13.1:** Pom del módulo: `spring-boot-starter-opentelemetry` +
   `io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0:2.28.1-alpha`
   (LA REGLA: versión del appender = la del SDK OTel del BOM de Boot — verificar con
   `mvn dependency:tree` que SDK y `api-incubator` van a la par; si el Boot de los micros no
   fuera 4.1/SDK 1.62, recalcular con la regla 2.N ↔ SDK 1.(N+34) de docs/observability.md).
 
-- [x] **Step 13.2: Tests que fallan** — contexto con la autoconfig y un `OpenTelemetry` de
+- [ ] **Step 13.2: Tests que fallan** — contexto con la autoconfig y un `OpenTelemetry` de
   test: existe el bean instalador y se invoca `OpenTelemetryAppender.install` (verificable
   instalando y comprobando que el appender estático quedó poblado, o vía spy del initializer);
   el `EnvironmentPostProcessor` aporta los defaults OFF con precedencia MÍNIMA (un property
   source del micro los sobreescribe).
 
-- [x] **Step 13.3: Implementar:**
+- [ ] **Step 13.3: Implementar:**
 
 ```java
 /**
@@ -607,7 +616,7 @@ public class ArquiObservabilityDefaults implements EnvironmentPostProcessor {
 </included>
 ```
 
-- [x] **Step 13.4:** PASS; `mvn install` de arqui-platform verde. **Step 13.5: Commit.**
+- [ ] **Step 13.4:** PASS; `mvn install` de arqui-platform verde. **Step 13.5: Commit.**
 
 ### Task 14: adopción en notification-ms (plantilla) y verificación de señales
 
@@ -620,28 +629,28 @@ public class ArquiObservabilityDefaults implements EnvironmentPostProcessor {
 - Modify: su `application.yml` — retirar los `enabled: false` comunes que ahora aporta el
   starter (los ON de `-local` y los `observation-enabled` de Kafka NO se tocan)
 
-- [x] **Step 14.1:** Aplicar, `mvn test` verde, arrancar con la infra LGTM levantada y verificar
+- [ ] **Step 14.1:** Aplicar, `mvn test` verde, arrancar con la infra LGTM levantada y verificar
   las 3 señales como manda docs/observability.md §"Cómo verificar que un micro emite"
   (trazas en Tempo, logs con traceId en Loki, métricas en Prometheus).
-- [x] **Step 14.2: Commit.**
+- [ ] **Step 14.2: Commit.**
 
 ### Task 15: adopción en order-ms, product-ms, billing-ms y gateway
 
-- [x] **Step 15.1:** Mismo patrón por micro. En **product-ms**, retirar además el pin de
+- [ ] **Step 15.1:** Mismo patrón por micro. En **product-ms**, retirar además el pin de
   `api-incubator` del pom padre y el appender `2.21.0-alpha` (el camino viejo del piloto —
   verificar con `mvn dependency:tree` que queda alineado vía starter). En el **gateway**
   (WebFlux): el starter aplica igual (no tiene nada servlet-only); sus particularidades
   (`spring.reactor.context-propagation: auto`, métricas por routeId) se quedan como están.
-- [x] **Step 15.2:** `mvn test` de cada micro; arranque + señales visibles por cada uno.
-- [x] **Step 15.3: Commit** (uno por micro o uno por lote, criterio del implementador).
+- [ ] **Step 15.2:** `mvn test` de cada micro; arranque + señales visibles por cada uno.
+- [ ] **Step 15.3: Commit** (uno por micro o uno por lote, criterio del implementador).
 
 ### Task 16: catalog-ms — cerrar el pendiente LGTM (condicional)
 
-- [x] **Step 16.1:** Leer la versión de Boot de catalog-ms. Si es Boot 4: adoptar BOM +
+- [ ] **Step 16.1:** Leer la versión de Boot de catalog-ms. Si es Boot 4: adoptar BOM +
   observability-starter + include de logback + toggles ON en su perfil local → verificar las
   3 señales (cierra el único pendiente del plan de observabilidad). Si NO es Boot 4:
   documentarlo en docs/observability.md y dejarlo fuera con nota.
-- [x] **Step 16.2: Commit.**
+- [ ] **Step 16.2: Commit.**
 
 ---
 

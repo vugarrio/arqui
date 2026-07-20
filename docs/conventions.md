@@ -78,13 +78,13 @@ La forma canónica de consumir capacidades transversales en los micros Boot 4:
   del starter cubre al micro sin reglas propias; **un chain propio solo se justifica con
   matchers por rol o entry points propios** (order-ms, product-ms, billing-ms) y aun así
   inyecta el converter del starter, nunca lo reimplementa.
-- **`arqui-observability-starter`**: deps OTel con la versión del appender alineada al SDK,
-  install del appender de logs y defaults OFF ([observability.md](observability.md)).
+- La observabilidad NO es un starter (se implementó y se descartó, decisión PO
+  2026-07-20): sigue el patrón por-micro de [observability.md](observability.md).
 - **Regla de oro: un starter = una capacidad transversal.** Nada de dominio, DTOs de
   negocio ni utilidades "ya que estamos" — eso vive en el micro que lo necesita.
 - Build: `arqui-platform` se instala (`mvn install`) ANTES que los micros
   ([arqui-platform/README.md](../arqui-platform/README.md)). user-ms (Boot 3) queda fuera
-  hasta su migración; catalog-ms (Boot 4.0) fuera del de observabilidad hasta subir a 4.1.
+  hasta su migración.
 
 ## Perfiles de configuración (los 3+ micros)
 
