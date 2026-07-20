@@ -673,12 +673,12 @@ public class ArquiObservabilityDefaults implements EnvironmentPostProcessor {
 
 ### Task 18: verificación E2E en local
 
-- [ ] **Step 18.1:** Arranque completo: login web, compra con toasts de fase 5 intactos
+- [x] **Step 18.1:** Arranque completo: login web, compra con toasts de fase 5 intactos
   (regresión), CMS crea producto (auditoría con el sub del admin).
-- [ ] **Step 18.2:** Repetir los ataques de la Task 8 contra cada micro tocado; salida documentada.
-- [ ] **Step 18.3:** Observabilidad post-migración: waterfall gateway→order-ms en Tempo, hitos
+- [x] **Step 18.2:** Repetir los ataques de la Task 8 contra cada micro tocado; salida documentada.
+- [x] **Step 18.3:** Observabilidad post-migración: waterfall gateway→order-ms en Tempo, hitos
   de negocio con traceId en Loki, métricas de los 5 (o 6, con catalog) servicios en Prometheus.
-- [ ] **Step 18.4:** Actualizar el estado de este plan y commit final
+- [x] **Step 18.4:** Actualizar el estado de este plan y commit final
   `docs(plan): fase 6 verificada E2E`.
 
 ---
