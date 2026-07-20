@@ -1,5 +1,15 @@
 # Fase 6 — Plataforma de starters: seguridad + observabilidad · Plan de implementación
 
+> **✅ CERRADA Y MERGEADA A MAIN (2026-07-20)** — merge `--no-ff` `8c0e35d`, 26 commits.
+> **La fase 6 quedó como SOLO seguridad**: el `arqui-observability-starter` (chunk 4) se
+> implementó, se verificó y se DESCARTÓ por decisión del PO (la observabilidad vuelve al
+> patrón por-micro de docs/observability.md). Lo entregado: `arqui-platform` (agregador +
+> BOM) + `arqui-security-starter` (converter de roles único, chain por defecto retirable,
+> `CurrentUser` con la identidad del `sub`), adoptado por notification-ms, order-ms,
+> product-ms y billing-ms; gateway documenta `x-user-id` como traza. Verificado E2E vía
+> gateway. El chunk 4 y los pasajes sobre observabilidad de abajo quedan como REGISTRO
+> HISTÓRICO de lo planeado, no de lo que hay en main.
+
 > **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** crear la plataforma compartida del monorepo (`arqui-platform/`: padre agregador + BOM)
@@ -111,25 +121,28 @@ de validaciones.
 
 **CAMBIO DE ALCANCE (PO, 2026-07-20):** el `arqui-observability-starter` (chunk 4) se
 implementó, se verificó en vivo y se DESCARTÓ: la observabilidad vuelve al patrón por-micro
-de docs/observability.md (reverts b54e9fd..c07563c). La fase 6 queda como **solo seguridad**:
-plataforma (BOM + arqui-security-starter) + adopción en los 4 micros + gateway documentado.
-Aprendizaje conservado en docs/observability.md: una autoconfig con
-`@ConditionalOnBean(OpenTelemetry.class)` debe ordenarse tras `OpenTelemetrySdkAutoConfiguration`.
-Tasks 1-12 y 17 completas; PENDIENTE Task 18 (E2E de seguridad — exige reiniciar los
-servicios de las ventanas Terminal, que corren código pre-fase-6).
+de docs/observability.md (reverts b54e9fd..c07563c + limpieza 40b28d7). La fase 6 queda como
+**solo seguridad**: plataforma (BOM + arqui-security-starter) + adopción en los 4 micros +
+gateway documentado. Aprendizaje conservado en docs/observability.md: una autoconfig con
+`@ConditionalOnBean(OpenTelemetry.class)` debe ordenarse tras `OpenTelemetrySdkAutoConfiguration`
+o el install del appender desaparece en silencio. Además, catalog-ms es Boot 4.0.6/SDK 1.55
+(incompatible con el appender 2.28.x): la decisión condicional de la Task 16 queda sin efecto.
 
-**Estado (2026-07-20):** Chunks 1 y 2 COMPLETOS. Plataforma instalada (14 tests), notification-ms
-adoptado con fix de identidad (65 tests verdes). Ataques de la Task 8 verificados en vivo contra
-el build nuevo (instancia efímera en :8093, JWTs reales de user-ms):
+**Estado final (2026-07-20): CERRADA y MERGEADA (`8c0e35d`).** Tasks 1-12, 17 y 18 completas;
+chunk 4 (Tasks 13-16) revertido. E2E verificado vía **gateway :8080** con JWTs reales
+(`d610094`):
 - stream con `x-user-id: cc000000-…-01` ajeno + Bearer de user → 200 pero el emitter se registró
-  con el sub `bbbbbbbb-…` (el log muestra la cabecera solo como traza MDC).
-- `POST /notifications` con ROLE_USER → 403 `ACCESS_DENIED`; con ROLE_ADMIN → 201.
-- `GET /notifications?userId=<ajeno>` con ROLE_USER → 403; propio → 200; sin token → 401.
+  con el sub `bbbbbbbb-…` (la cabecera solo queda como traza MDC).
+- `POST /api/notifications` con ROLE_USER → 403 `ACCESS_DENIED`; con ROLE_ADMIN → 201.
+- `GET /api/notifications?userId=<ajeno>` con ROLE_USER → 403; propio → 200; sin token → 401.
+- **Auditoría product-ms**: crear producto como admin con `x-user-id: cc…99` falsa → en BD
+  `cambiado_por` = `aaaaaaaa-…` (el sub del admin), la cabecera se ignoró.
+- **Regresión fase 5**: push WEB admin→user entregado por SSE al emitter registrado por sub.
+
 Nota de la Task 7: los controllers implementan interfaces OpenAPI (interfaceOnly) y no pueden
 declarar parámetros nuevos → el starter ganó `CurrentUser.fromContext()` (mismo contrato que el
-resolver). El smoke vía gateway queda agrupado en la Task 18 (los servicios de las ventanas
-Terminal siguen corriendo el código viejo; reiniciarlos antes del E2E — quedó además una
-instancia huérfana de la sesión anterior en :8092 a matar).
+resolver). Fix colado en el chunk 3: `@Slf4j` en los use cases de product-ms (de 01dc980)
+violaba su ArchitectureTest → Logger manual (mismo criterio que order-ms).
 
 ---
 

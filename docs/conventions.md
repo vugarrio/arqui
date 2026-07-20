@@ -65,9 +65,11 @@ tarea.
 2. El plugin de build genera interfaces y DTOs.
 3. El controller implementa la interfaz generada — nunca se edita lo generado.
 
-## Plataforma compartida (`arqui-platform/` — BOM + starters, fase 6)
+## Plataforma compartida (`arqui-platform/` — BOM + security-starter, fase 6)
 
-La forma canónica de consumir capacidades transversales en los micros Boot 4:
+La forma canónica de consumir capacidades transversales en los micros Boot 4. Hoy la
+familia tiene un único starter (`arqui-security-starter`); el BOM ya está pensado para
+crecer:
 
 - **Importar `arqui-platform-bom`** en el `dependencyManagement` y declarar los starters
   **SIN versión** — un micro nunca fija versiones de la familia por su cuenta; se sube de

@@ -248,18 +248,22 @@ ErrorResponse:
 
 ## Seguridad
 
-Resource server JWT ([SecurityConfig.java](arqui-notification-ms-boot/src/main/java/com/empresa/notification/config/SecurityConfig.java)):
-valida los tokens RS256 emitidos por user-ms contra su JWKS. No puede emitirlos — la clave
-privada vive solo en user-ms. El decoder descarga el JWKS de forma lazy y lo cachea, así que
-notification-ms arranca aunque user-ms esté caído.
+Resource server JWT vía **`arqui-security-starter`** (fase 6 — antes había un `SecurityConfig`
+local, borrado por idéntico al chain por defecto del starter): valida los tokens RS256 emitidos
+por user-ms contra su JWKS. No puede emitirlos — la clave privada vive solo en user-ms. El
+decoder descarga el JWKS de forma lazy y lo cachea, así que notification-ms arranca aunque
+user-ms esté caído. Ver [arqui-platform/README.md](../arqui-platform/README.md).
 
 | Ruta | Acceso |
 |---|---|
 | `/actuator/**` | público |
 | `/swagger-ui/**`, `/v3/api-docs/**` | público |
-| resto (incluidos todos los `/notifications/**`) | **JWT requerido** |
+| `POST /notifications`, `/notifications/bulk` | **ROLE_ADMIN** (`@PreAuthorize`) |
+| `GET`/`stream`/`markAsRead` | **JWT** — ROLE_USER solo sobre su propia identidad (el `sub`) |
 
 Sesiones `STATELESS`, CSRF deshabilitado. El claim `roles` de user-ms ya trae el prefijo `ROLE_`.
+**Identidad desde el `sub` del token** (`CurrentUser`, fase 6): `x-user-id` ya NO es entrada —
+el emitter del stream se registra con el `sub` validado, no con la cabecera.
 
 > Los `curl` de la sección de pruebas necesitan `-H "Authorization: Bearer <token>"`.
 > Obtén el token con el login de user-ms (`:8081`).
@@ -321,7 +325,8 @@ overhead de WebSocket (bidireccional innecesario para push de notificaciones).
 ```
 1. Usuario se autentica → obtiene JWT (arqui-user-ms)
 2. Cliente (React, fetch-event-source) abre GET /api/notifications/stream por el
-   gateway con Authorization; el gateway valida el JWT e inyecta x-user-id
+   gateway con Authorization; el micro deriva la identidad del sub del JWT
+   validado (x-user-id queda solo como traza del gateway, fase 6)
 3. El controller registra el SseEmitter en LocalSseEmitterRegistry (timeout 0;
    el heartbeat retira conexiones muertas) y empuja el catch-up: las WEB no
    leídas (SENT) más recientes, SIEMPRE por el registro local
@@ -499,18 +504,17 @@ El correo aparece en Mailpit: http://localhost:8025
 
 ### Enviar notificación web (push SSE)
 
-Terminal 1 — abrir conexión SSE:
+Terminal 1 — abrir conexión SSE (la identidad sale del `sub` del token; nada de `X-User-Id`):
 ```bash
 curl -N \
   -H "Authorization: Bearer $TOKEN" \
-  -H "X-User-Id: 550e8400-e29b-41d4-a716-446655440000" \
   http://localhost:8082/notifications/stream
 ```
 
-Terminal 2 — enviar notificación:
+Terminal 2 — enviar notificación (requiere un token con **ROLE_ADMIN**, fase 6):
 ```bash
 curl -X POST http://localhost:8082/notifications \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "userId": "550e8400-e29b-41d4-a716-446655440000",

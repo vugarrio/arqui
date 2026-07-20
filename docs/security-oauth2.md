@@ -39,10 +39,12 @@ estándar de Spring Security. Las piezas, tomando notification-ms como ejemplo
    [application-local.yml](../arqui-notification-ms/arqui-notification-ms-boot/src/main/resources/application-local.yml)
    (en cloud, sin default: `${JWT_JWKS_URI}`). El autoconfig de Boot crea con ella un
    `NimbusJwtDecoder`.
-3. **Activación**: `oauth2ResourceServer(...)` en el
-   [SecurityConfig](../arqui-notification-ms/arqui-notification-ms-boot/src/main/java/com/empresa/notification/config/SecurityConfig.java),
-   cuyo `JwtAuthenticationConverter` mapea el claim `roles` (que ya trae prefijo `ROLE_`)
-   a authorities.
+3. **Activación**: en los micros Boot 4 la aporta el **`arqui-security-starter`** (fase 6 —
+   [ArquiSecurityAutoConfiguration](../arqui-platform/arqui-security-starter/src/main/java/com/arqui/platform/security/ArquiSecurityAutoConfiguration.java)):
+   `oauth2ResourceServer(...)` con un `JwtAuthenticationConverter` único que mapea el claim
+   `roles` (que ya trae prefijo `ROLE_`) a authorities. Los micros con reglas propias por rol
+   (order-ms, product-ms, billing-ms) conservan su `SecurityConfig` pero inyectan ese converter;
+   notification-ms usa el chain por defecto del starter.
 
 Flujo de una petición: llega `Authorization: Bearer eyJ...` → el `BearerTokenAuthenticationFilter`
 (de Spring, en la filter chain) extrae el token → el decoder lee el `kid` de la cabecera JWT →
@@ -77,7 +79,9 @@ Keycloak ese filtro se sustituye por el mismo resource server estándar de los d
   Keycloak autentica y entrega access/refresh/ID token. El backend nunca ve contraseñas.
 - **Micros**: cambian `jwk-set-uri` por `issuer-uri: http://.../realms/arqui`
   (autodescubre el JWKS vía OIDC). Único cambio de código: el converter de roles — Keycloak
-  los emite en `realm_access.roles`, no en un claim `roles` plano.
+  los emite en `realm_access.roles`, no en un claim `roles` plano. Desde la fase 6 ese
+  converter vive en **un solo sitio** (`arqui-security-starter`), así que el cambio es
+  puntual para todos los micros Boot 4, no repetido en cada `SecurityConfig`.
 - **user-ms queda solo como servicio de perfil** (direcciones, datos de negocio, wishlist).
   Se retiran `/auth/login`, `/auth/refresh`, `JwtTokenAdapter`, `RsaKeyProvider` y el
   endpoint JWKS. El perfil se crea por **JIT provisioning**: primer login de un `sub`
@@ -97,7 +101,7 @@ Keycloak ese filtro se sustituye por el mismo resource server estándar de los d
 | Paso | Qué | Cambios en código |
 |---|---|---|
 | 1 | Keycloak en compose + realm `arqui` exportado a fichero (reproducible) + clients (SPA con PKCE) | ninguno |
-| 2 | Micros: `issuer-uri` → Keycloak + converter de roles (`realm_access.roles`) | 1 línea de config + converter por micro |
+| 2 | Micros: `issuer-uri` → Keycloak + converter de roles (`realm_access.roles`) | 1 línea de config + converter **en el `arqui-security-starter`, una vez** (Boot 4) |
 | 3 | SPA: login por redirect (librería OIDC), fuera el formulario propio | frontend |
 | 4 | user-ms: retirar emisión de tokens; JIT provisioning de perfil por `sub` | user-ms |
 | 5 | Google como IdP federado (brokering) | solo config de Keycloak |

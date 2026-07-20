@@ -20,7 +20,9 @@ sobre Boot 4.1 / Java 25 — la única pieza del monorepo con WebFlux (excepció
 - **Identidad hacia los micros**: propaga `x-user-id` (sub del JWT que él valida) pisando
   siempre la cabecera entrante
   ([UserIdPropagationFilter](src/main/java/com/empresa/gateway/filter/UserIdPropagationFilter.java));
-  los micros la vuelcan a sus logs vía Micrometer Baggage, sin filtros propios.
+  los micros la vuelcan a sus logs vía Micrometer Baggage, sin filtros propios. **Desde la
+  fase 6 es SOLO trazabilidad**: los micros Boot 4 derivan la identidad del `sub` de su propia
+  validación JWT (`arqui-security-starter`) y no confían en la cabecera como fuente de verdad.
 - **PROHIBIDO añadir lógica de negocio aquí.** Routing, seguridad de edge y cross-cutting.
   Nada más. Un gateway con lógica es el nuevo monolito.
 

@@ -109,7 +109,7 @@ Qué hace, en orden:
 1. **Infraestructura**: levanta postgres, redis, mailpit, kafka y kafka-ui con
    Docker Compose (idempotente: si ya están, no hace nada) y espera a que
    PostgreSQL responda.
-2. **Builds**: instala primero `arqui-platform` (BOM + starters de la fase 6 —
+2. **Builds**: instala primero `arqui-platform` (BOM + `arqui-security-starter` de la fase 6 —
    los micros Boot 4 dependen de sus artefactos) y después compila gateway y
    los micros con su JDK correcto (catalog, notification, product, order,
    billing y gateway con Java 25; user con Java 21), más `npm install` si
