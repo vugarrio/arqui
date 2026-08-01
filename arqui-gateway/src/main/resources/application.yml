@@ -23,7 +23,7 @@ spring:
             - id: user
               uri: ${services.user}
               predicates:
-                - Path=/api/auth/**,/api/users/**
+                - Path=/api/auth/**,/api/users/**,/api/roles/**
               filters:
                 - StripPrefix=1
             # catalog sirve todo bajo el context-path /api/v1
