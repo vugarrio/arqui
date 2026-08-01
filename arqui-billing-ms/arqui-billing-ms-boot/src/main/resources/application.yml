@@ -36,6 +36,14 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    # Observabilidad del consumo (docs/observability.md, gotcha 8): sin el del listener
+    # NO hay span para el consumo del evento, y como solo lo emitido dentro de un span
+    # lleva traceId, los hitos de facturación llegarían a Loki sin correlación — que es
+    # justo el trabajo de este micro. El del template cubre la publicación en la DLQ.
+    listener:
+      observation-enabled: true
+    template:
+      observation-enabled: true
 
 server:
   port: ${SERVER_PORT:8086}
@@ -60,7 +68,21 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+  # Telemetría OTLP (docs/observability.md): APAGADA en la capa común — dónde y si se
+  # exporta es cosa del entorno; application-local.yml la enciende hacia el contenedor
+  # lgtm del compose. service.name sale de spring.application.name (default de Boot),
+  # alineado con el campo `app` del patrón de logs.
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  logging:
+    export:
+      otlp:
+        enabled: false
   tracing:
+    export:
+      enabled: false
     # x-user-id la pone el gateway desde el JWT validado; x-external-request-id el
     # cliente. Baggage las vuelca al MDC (logs) y las propagaría aguas abajo.
     baggage:

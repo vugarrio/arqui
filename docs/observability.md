@@ -1,18 +1,23 @@
 # Observabilidad — LGTM (Grafana + Loki + Tempo + Prometheus)
 
-> **Estado (2026-08-01): gateway, user-ms, product-ms, order-ms y notification-ms
-> instrumentados y verificados E2E — faltan catalog-ms y billing-ms.** Las 3 señales de cada uno
+> **Estado (2026-08-01): gateway, user-ms, product-ms, order-ms, notification-ms y billing-ms
+> instrumentados y verificados E2E — solo falta catalog-ms.** Las 3 señales de cada uno
 > llegan a Grafana con correlación traza↔logs. **El criterio de hecho del plan está
 > cumplido**: una compra por el gateway produce el waterfall `gateway → order-ms` en Tempo,
 > localizable con el `X-Trace-Id` que el edge devuelve al cliente, y desde ahí se salta a
 > los logs de Loki de ambos servicios ([plan](plans/2026-07-12-observabilidad-lgtm.md)).
 > **Plantillas: gateway/order-ms/notification-ms para Boot 4; user-ms para Boot 3.5.**
 >
-> **Los dos que faltan, por motivos distintos**: **billing-ms** (Boot 4.1) nació en la fase 4
-> sin instrumentar y sigue con el par `spring-boot-micrometer-tracing-opentelemetry` +
-> `micrometer-tracing-bridge-otel`; aplicarle el patrón de abajo es trabajo mecánico.
-> **catalog-ms** es Boot **4.0.6** (SDK OTel 1.55) y el appender alineado a ese SDK no es el
-> 2.28.x de Boot 4.1 — conviene instrumentarlo al subirlo a 4.1 para no arrastrar un pin.
+> **El que falta**: **catalog-ms** es Boot **4.0.6** (SDK OTel 1.55) y el appender alineado a
+> ese SDK no es el 2.28.x de Boot 4.1 — conviene instrumentarlo al subirlo a 4.1 para no
+> arrastrar un pin como el de product-ms.
+>
+> **billing-ms instrumentado el 2026-08-01** aplicando el patrón de abajo (sustituido el par
+> micrometer-tracing por el starter). Verificado en vivo: una compra real produjo una **traza
+> distribuida que cruza 4 servicios** — `order-ms` (relay del outbox → `arqui.order.events
+> send`) → `notification-ms` y `billing-ms` (ambos `arqui.order.events process`) →
+> `user-ms` (`http get /users/{id}`) —, sus logs en Loki con `trace_id`/`span_id`, y en
+> Prometheus tanto `http_server_requests_*` como `spring_kafka_listener_*`.
 
 ## Qué hay desplegado
 
@@ -99,7 +104,7 @@ hitos de negocio del micro — la latencia del access log y la del span raíz cu
    no hay span para el consumo, y como **solo lo emitido dentro de un span lleva traceId**
    (gotcha 4), los hitos de negocio del micro llegan a Loki sin correlación y no hay traza
    del flujo real — instrumentar solo HTTP en un micro dirigido por eventos deja fuera
-   justo su trabajo. Ya lo tienen order-ms, product-ms (productor) y notification-ms.
+   justo su trabajo. Ya lo tienen order-ms, product-ms (productor), notification-ms y billing-ms.
    De regalo, da métricas `spring_kafka_listener_*`.
 
 ## Patrón de instrumentación por micro (Boot 3.5 — plantilla: user-ms)
