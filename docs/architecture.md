@@ -148,7 +148,7 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
   aparte por **HMAC-SHA256** sobre el body, no por JWT — el banco mock no tiene token).
   **Desde la fase 6** los Boot 4 lo hacen vía `arqui-security-starter` (converter de roles
   único + `CurrentUser`): la identidad sale SIEMPRE del `sub` del JWT validado y `x-user-id`
-  queda como traza ([conventions.md](conventions.md#plataforma-compartida-arqui-platform--bom--starters-fase-6)).
+  queda como traza ([conventions.md](conventions.md#plataforma-compartida-arqui-platform--bom--security-starter-fase-6)).
 - Ningún micro salvo user-ms puede emitir tokens: es la razón de RS256 frente a un
   secreto HMAC compartido.
 

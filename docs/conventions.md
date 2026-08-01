@@ -87,8 +87,29 @@ crecer:
 - **Regla de oro: un starter = una capacidad transversal.** Nada de dominio, DTOs de
   negocio ni utilidades "ya que estamos" — eso vive en el micro que lo necesita.
 - Build: `arqui-platform` se instala (`mvn install`) ANTES que los micros
-  ([arqui-platform/README.md](../arqui-platform/README.md)). user-ms (Boot 3) queda fuera
-  hasta su migración.
+  ([arqui-platform/README.md](../arqui-platform/README.md)).
+
+**Quién lo adopta hoy** (fase 6, 2026-07-20): notification-ms, order-ms, product-ms y
+billing-ms. Fuera, con motivo:
+
+| Servicio | Por qué no | Cuándo |
+|---|---|---|
+| user-ms | Boot 3.5, y además es el **emisor** del token, no un resource server | cuando migre a Boot 4 |
+| gateway | WebFlux; el starter es servlet-only (`@ConditionalOnWebApplication(SERVLET)`) | haría falta una variante reactiva, hoy para un único consumidor |
+| **catalog-ms** | **DEUDA, no decisión** | ver abajo |
+
+> **Deuda: catalog-ms mantiene el converter duplicado.** Es servlet y es Boot 4, así que
+> cumple los requisitos del starter, pero la fase 6 lo dejó fuera **por omisión** — no
+> aparecía ni en el alcance ni en el "fuera de alcance" de su plan. Sigue con su copia
+> literal del `JwtGrantedAuthoritiesConverter` (claim `roles`, prefijo `""`) en su
+> `SecurityConfig`: exactamente la divergencia que el starter existe para evitar.
+>
+> **No es un cambio de una línea**: catalog va en Boot **4.0.6** (Spring Security 7.0.5) y
+> el starter se compila contra Boot 4.1 (Security 7.1.0) — hay que comprobar la
+> compatibilidad binaria, no darla por hecha. Como catalog es también el único servicio
+> que falta en LGTM, y por el mismo motivo (Boot 4.0/SDK OTel 1.55, ver
+> [observability.md](observability.md)), lo sensato es **agrupar los tres trabajos**: subir
+> catalog-ms a Boot 4.1, adoptar el security-starter e instrumentarlo, en ese orden.
 
 ## Perfiles de configuración (los 3+ micros)
 

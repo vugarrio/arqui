@@ -10,7 +10,10 @@
 >
 > **El que falta**: **catalog-ms** es Boot **4.0.6** (SDK OTel 1.55) y el appender alineado a
 > ese SDK no es el 2.28.x de Boot 4.1 — conviene instrumentarlo al subirlo a 4.1 para no
-> arrastrar un pin como el de product-ms.
+> arrastrar un pin como el de product-ms. **Esa misma versión lo deja también fuera del
+> `arqui-security-starter`**, así que el trabajo se agrupa: subir a Boot 4.1 → adoptar el
+> starter de seguridad → instrumentar. Deuda y criterio en
+> [conventions.md](conventions.md#plataforma-compartida-arqui-platform--bom--security-starter-fase-6).
 >
 > **billing-ms instrumentado el 2026-08-01** aplicando el patrón de abajo (sustituido el par
 > micrometer-tracing por el starter). Verificado en vivo: una compra real produjo una **traza

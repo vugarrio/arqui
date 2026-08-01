@@ -698,6 +698,14 @@ public class ArquiObservabilityDefaults implements EnvironmentPostProcessor {
 
 ## Fuera de alcance (documentado, no implementado)
 
+- **catalog-ms — DEUDA detectada al cierre (2026-08-01), no decisión de este plan.** Es
+  servlet y Boot 4, o sea que cumplía los requisitos del `arqui-security-starter`, pero este
+  plan no lo nombró ni para incluirlo ni para excluirlo: se quedó fuera por omisión y sigue
+  con su copia del `JwtGrantedAuthoritiesConverter`. Adoptarlo NO es trivial (catalog va en
+  Boot 4.0.6 / Security 7.0.5 frente al 4.1 / 7.1.0 del starter) y es el mismo servicio que
+  falta en LGTM por la misma razón de versión. Criterio y plan de ataque —agrupar la subida
+  a Boot 4.1 con las dos adopciones— en
+  [conventions.md](../conventions.md#plataforma-compartida-arqui-platform--bom--security-starter-fase-6).
 - user-ms (Boot 3): adoptará ambos starters cuando migre a Boot 4; su emisión de tokens no cambia.
 - `arqui-security-starter-reactive` para el gateway: hoy sería un módulo para un único
   consumidor — el gateway conserva su validación propia.
