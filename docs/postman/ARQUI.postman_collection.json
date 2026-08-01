@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "e5f6a7b8-c9d0-1234-ef01-345678901234",
     "name": "ARQUI",
-    "description": "Colección unificada del proyecto ARQUI. Contiene las pruebas de todos los microservicios.\n\n## Environment\nImporta y selecciona **ARQUI - Local** (`arqui-local.postman_environment.json`).\n\n## Microservicios\n- **Users** (puerto 8081): autenticación y gestión de usuarios.\n- **Notifications** (puerto 8082): envío y consulta de notificaciones multicanal.",
+    "description": "Colección unificada del proyecto ARQUI. Cubre los **6 microservicios** del monorepo.\n\n## Environment\nImporta y selecciona **ARQUI - Local** (`arqui-local.postman_environment.json`).\n\n## Todo pasa por el gateway\nLas peticiones de negocio salen de `{{gateway_url}}` (`:8080`), no de los puertos de cada\nmicro. Es lo que hablan la web y el CMS, así que probar por aquí valida también el\nenrutado, los rewrites y la validación del JWT en el edge — capas que apuntando directo\nal micro quedan sin probar.\n\nSolo van directas al micro las peticiones de **actuator y Swagger**: el gateway no las\nexpone (por diseño, son superficie operativa). Para eso están las variables\n`*_direct_url`, que además sirven para bisecar un fallo: si por el gateway da 404 y en\ndirecto 200, el problema es de enrutado.\n\n## El token se propaga solo\nNo hace falta ejecutar el login a mano. La colección lleva auth `Bearer {{jwt_token}}`\nheredada, y un pre-request que hace login como admin seed en cuanto detecta que el token\nfalta o está expirado. Las pruebas de 401 llevan `noauth` explícito para no heredarlo.\n\n## Orden de ejecución\nCon el Collection Runner, de arriba abajo: el producto que crea la carpeta *Products* es\nel que compra *Orders*, y el pedido que paga *Orders* es el que factura *Invoices*. La\núltima carpeta agrupa las operaciones irreversibles.\n\n## Microservicios\n| Carpeta | Micro | Puerto directo |\n|---|---|---|\n| Gateway | arqui-gateway | 8080 |\n| Users | user-ms | 8081 |\n| Notifications | notification-ms | 8082 |\n| Catalog | catalog-ms | 8083 |\n| Orders / Coupons / Backoffice | order-ms | 8084 |\n| Products | product-ms | 8085 |\n| Invoices | billing-ms | 8086 |",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -30,7 +30,93 @@
           "  pm.expect(payload.roles).to.be.an('array');",
           "  pm.expect(payload.roles).to.include(expectedRole);",
           "  return payload;",
-          "}"
+          "}",
+          "",
+          "// ── Auto-login ────────────────────────────────────────────────────────────────",
+          "// Propaga el JWT sin obligarte a ejecutar el login a mano: si no hay token (o el",
+          "// que hay ya expiró), se loguea como admin seed y lo guarda. Combinado con la auth",
+          "// bearer de la colección, cualquier petición suelta funciona sin preparativos.",
+          "function jwtExpirado(token) {",
+          "  try {",
+          "    const payload = decodeJwtPayload(token);",
+          "    return !payload.exp || payload.exp <= Math.floor(Date.now() / 1000) + 10;",
+          "  } catch (e) {",
+          "    return true; // ilegible = inservible",
+          "  }",
+          "}",
+          "",
+          "(function autoLoginAdmin() {",
+          "  const url = String(pm.request.url);",
+          "  if (url.indexOf('/auth/') !== -1) return;        // el login no se auto-loguea a sí mismo",
+          "  if (pm.request.auth && pm.request.auth.type === 'noauth') return;  // pruebas de 401",
+          "  const token = pm.variables.get('jwt_token');",
+          "  if (token && !jwtExpirado(token)) return;",
+          "",
+          "  pm.sendRequest({",
+          "    url: pm.variables.replaceIn('{{base_url}}/auth/login'),",
+          "    method: 'POST',",
+          "    header: { 'Content-Type': 'application/json' },",
+          "    body: {",
+          "      mode: 'raw',",
+          "      raw: JSON.stringify({",
+          "        email: pm.variables.replaceIn('{{admin_email}}'),",
+          "        password: pm.variables.replaceIn('{{admin_password}}')",
+          "      })",
+          "    }",
+          "  }, function (err, res) {",
+          "    if (err || res.code !== 200) {",
+          "      console.error('Auto-login falló. ¿Están levantados el gateway (8080) y user-ms (8081)?',",
+          "                    err || res.code);",
+          "      return;",
+          "    }",
+          "    const body = res.json();",
+          "    pm.collectionVariables.set('jwt_token', body.token);",
+          "    pm.environment.set('jwt_token', body.token);",
+          "    pm.collectionVariables.set('refresh_token', body.refreshToken);",
+          "    pm.environment.set('refresh_token', body.refreshToken);",
+          "    console.log('Auto-login OK: jwt_token renovado');",
+          "  });",
+          "})();",
+          "",
+          "// ── Comprador (ROLE_USER) ────────────────────────────────────────────────────",
+          "// El carrito y los pedidos exigen ROLE_USER: el admin recibe 403 en /api/cart/** y",
+          "// /api/orders/** (SecurityConfig de order-ms). Comprar es cosa de clientes, no de",
+          "// gestores. Para que esas peticiones funcionen sueltas, registramos un comprador al",
+          "// vuelo cuando no hay uno vivo: POST /auth/register hace auto-login y devuelve token.",
+          "(function asegurarComprador() {",
+          "  const url = String(pm.request.url);",
+          "  const necesita = /\\/api\\/(cart|orders)(\\/|$|\\?)/.test(url) && url.indexOf('/admin/') === -1;",
+          "  if (!necesita) return;",
+          "  const token = pm.variables.get('created_user_token');",
+          "  if (token && !jwtExpirado(token)) return;",
+          "",
+          "  const email = 'postman-' + Date.now() + '@arqui.es';",
+          "  const password = pm.variables.replaceIn('{{created_user_password}}');",
+          "  pm.sendRequest({",
+          "    url: pm.variables.replaceIn('{{base_url}}/auth/register'),",
+          "    method: 'POST',",
+          "    header: { 'Content-Type': 'application/json' },",
+          "    body: {",
+          "      mode: 'raw',",
+          "      raw: JSON.stringify({ firstName: 'Ada', lastName: 'Lovelace', email: email, password: password })",
+          "    }",
+          "  }, function (err, res) {",
+          "    if (err || (res.code !== 200 && res.code !== 201)) {",
+          "      console.error('No se pudo registrar el comprador', err || res.code);",
+          "      return;",
+          "    }",
+          "    const body = res.json();",
+          "    pm.collectionVariables.set('created_user_token', body.token);",
+          "    pm.environment.set('created_user_token', body.token);",
+          "    pm.collectionVariables.set('created_user_email', email);",
+          "    pm.environment.set('created_user_email', email);",
+          "    if (body.user && body.user.id) {",
+          "      pm.collectionVariables.set('created_user_id', body.user.id);",
+          "      pm.environment.set('created_user_id', body.user.id);",
+          "    }",
+          "    console.log('Comprador registrado: ' + email);",
+          "  });",
+          "})();"
         ]
       }
     },
@@ -66,7 +152,7 @@
   "variable": [
     {
       "key": "base_url",
-      "value": "http://localhost:8081",
+      "value": "{{api_url}}",
       "type": "string"
     },
     {
@@ -126,7 +212,7 @@
     },
     {
       "key": "notification_base_url",
-      "value": "http://localhost:8082",
+      "value": "{{api_url}}",
       "type": "string"
     },
     {
@@ -141,14 +227,186 @@
     },
     {
       "key": "catalog_base_url",
-      "value": "http://localhost:8080/api/v1"
+      "value": "{{api_url}}/catalog"
     },
     {
       "key": "catalog_localidad_id",
       "value": ""
+    },
+    {
+      "key": "gateway_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "api_url",
+      "value": "{{gateway_url}}/api"
+    },
+    {
+      "key": "user_direct_url",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "notification_direct_url",
+      "value": "http://localhost:8082"
+    },
+    {
+      "key": "catalog_direct_url",
+      "value": "http://localhost:8083"
+    },
+    {
+      "key": "order_direct_url",
+      "value": "http://localhost:8084"
+    },
+    {
+      "key": "product_direct_url",
+      "value": "http://localhost:8085"
+    },
+    {
+      "key": "billing_direct_url",
+      "value": "http://localhost:8086"
+    },
+    {
+      "key": "product_id",
+      "value": ""
+    },
+    {
+      "key": "product_sku",
+      "value": ""
+    },
+    {
+      "key": "order_id",
+      "value": ""
+    },
+    {
+      "key": "charge_reference",
+      "value": ""
+    },
+    {
+      "key": "coupon_code",
+      "value": ""
+    },
+    {
+      "key": "invoice_id",
+      "value": ""
+    },
+    {
+      "key": "throwaway_coupon_code",
+      "value": ""
+    },
+    {
+      "key": "payment_intent_id",
+      "value": ""
+    },
+    {
+      "key": "bank_hmac_secret",
+      "value": "local-dev-bank-secret"
     }
   ],
   "item": [
+    {
+      "name": "🌐 Gateway",
+      "description": "Salud del punto de entrada y **verificación del enrutado**. La petición de rutas es la que caza los 404 de routing: si un `/api/...` no aparece aquí, el gateway responderá 404 aunque el micro tenga el endpoint.",
+      "item": [
+        {
+          "name": "Health del gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/actuator/health",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "Estado del gateway. Público (permitAll en SecurityConfig).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Estado UP', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Smoke de enrutado (todas las rutas)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/actuator/health",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "Comprueba de una tacada que **todas** las rutas de negocio están enrutadas en el gateway.\n\n**Por qué existe**: un 404 en `/api/...` casi nunca significa que al micro le falte el endpoint — significa que ningún predicado del gateway hace match y la petición muere antes de proxyarse. Eso pasó de verdad con `/api/roles`: el endpoint respondía 200 en directo contra user-ms y 404 por el gateway.\n\nEl test recorre una ruta representativa de cada micro y falla si alguna devuelve 404. Un 401/403 se considera correcto: significa que el gateway *sí* enrutó y fue el micro quien decidió sobre el permiso.\n\nSi el actuator del gateway expone el endpoint `gateway` (`management.endpoints.web.exposure.include`), `GET /actuator/gateway/routes` da el listado completo con sus predicados. Hoy no está expuesto: por eso esta petición lo comprueba probando.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El gateway responde', function () { pm.response.to.have.status(200); });",
+                  "",
+                  "const rutas = [",
+                  "    ['user',         '/api/users/me'],",
+                  "    ['user (roles)', '/api/roles'],",
+                  "    ['user (auth)',  '/api/auth/login'],",
+                  "    ['catalog',      '/api/catalog/paises'],",
+                  "    ['notification', '/api/notifications'],",
+                  "    ['product',      '/api/products/published'],",
+                  "    ['order',        '/api/orders'],",
+                  "    ['order (cart)', '/api/cart'],",
+                  "    ['order (admin)','/api/admin/orders'],",
+                  "    ['billing',      '/api/invoices']",
+                  "];",
+                  "const gw = pm.variables.get('gateway_url');",
+                  "const token = pm.variables.get('jwt_token');",
+                  "",
+                  "rutas.forEach(function (par) {",
+                  "    const nombre = par[0], ruta = par[1];",
+                  "    pm.sendRequest({",
+                  "        url: gw + ruta,",
+                  "        method: 'GET',",
+                  "        header: { 'Authorization': 'Bearer ' + token }",
+                  "    }, function (err, res) {",
+                  "        pm.test('Enrutado: ' + nombre + ' (' + ruta + ')', function () {",
+                  "            pm.expect(err).to.be.null;",
+                  "            // 404 = el gateway no tiene ruta para ese path.",
+                  "            // 401/403/405 = enrutó bien y decidió el micro: correcto aquí.",
+                  "            pm.expect(res.code, 'sin ruta en el gateway').to.not.eql(404);",
+                  "        });",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
     {
       "name": "Users",
       "item": [
@@ -406,7 +664,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"firstName\": \"Test\",\n  \"lastName\": \"Usuario\",\n  \"email\": \"{{reg_email}}\",\n  \"password\": \"{{reg_password}}\"\n}",
+                  "raw": "{\n  \"firstName\": \"Test\",\n  \"lastName\": \"Usuario\",\n  \"email\": \"postman-reg-{{$timestamp}}@arqui.es\",\n  \"password\": \"{{created_user_password}}\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -423,7 +681,7 @@
                     "register"
                   ]
                 },
-                "description": "POST /auth/register — crea usuario con ROLE_USER asignado automáticamente y devuelve { token, refreshToken } para auto-login. El email se genera dinámicamente en el pre-request script para evitar conflictos 409 entre ejecuciones."
+                "description": "POST /auth/register — crea usuario con ROLE_USER asignado automáticamente y devuelve { token, refreshToken } para auto-login. El email se genera dinámicamente en el pre-request script para evitar conflictos 409 entre ejecuciones.\n\n**Corregido**: el cuerpo usaba `{{reg_email}}` y `{{reg_password}}`, que no existían en ningún scope — se enviaban tal cual y el alta devolvía 400."
               }
             },
             {
@@ -639,7 +897,7 @@
               }
             },
             {
-              "name": "Crear usuario público",
+              "name": "Crear usuario (requiere ADMIN)",
               "event": [
                 {
                   "listen": "test",
@@ -667,9 +925,6 @@
                 }
               ],
               "request": {
-                "auth": {
-                  "type": "noauth"
-                },
                 "method": "POST",
                 "header": [
                   {
@@ -695,7 +950,7 @@
                     "users"
                   ]
                 },
-                "description": "Crea un usuario nuevo sin autenticación. Guarda `{{created_user_id}}` y `{{created_user_email}}`."
+                "description": "Alta de usuario desde el CMS. **Requiere `ROLE_ADMIN`**: pese al nombre antiguo, `POST /users` nunca fue público — el alta pública es `POST /auth/register`. Antes iba con `noauth` y su test esperaba un 201 que no podía llegar: siempre respondía 401."
               }
             },
             {
@@ -902,6 +1157,181 @@
                 },
                 "description": "Actualiza el usuario creado y comprueba que los roles persisten."
               }
+            },
+            {
+              "name": "Listar usuarios (paginado)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/users?page=0&size=10&sort=email&direction=ASC",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "sort",
+                      "value": "email"
+                    },
+                    {
+                      "key": "direction",
+                      "value": "ASC"
+                    }
+                  ]
+                },
+                "description": "Listado paginado con filtros opcionales: `search`, `status`, `role`, `sort`, `direction`. Requiere `ROLE_ADMIN`."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('Devuelve una página', function () {",
+                      "    pm.expect(pm.response.json()).to.have.property('content');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar roles",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/roles",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "roles"
+                  ]
+                },
+                "description": "Catálogo de roles del sistema.\n\nEsta ruta es la que el CMS usa para el selector de roles. Estuvo devolviendo 404 a través del gateway porque la ruta `user` no declaraba el predicado `/api/roles/**` — el endpoint existía y respondía 200 en directo contra el micro. De ahí que la colección apunte al gateway: en directo ese fallo era invisible."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                      "const roles = pm.response.json();",
+                      "pm.test('Están ROLE_ADMIN y ROLE_USER', function () {",
+                      "    const nombres = roles.map(r => r.name);",
+                      "    pm.expect(nombres).to.include.members(['ROLE_ADMIN', 'ROLE_USER']);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Actualizar usuario",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users/{{created_user_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{created_user_id}}"
+                  ]
+                },
+                "description": "Actualiza nombre, apellidos y dirección del usuario creado por la colección. Ni email ni password se tocan aquí.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"firstName\": \"Ada\",\n  \"lastName\": \"Lovelace (editada)\",\n  \"address\": {\n    \"street\": \"Calle Mayor 1\",\n    \"city\": \"Madrid\",\n    \"zipCode\": \"28013\",\n    \"country\": \"ES\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('Apellido actualizado', function () {",
+                      "    pm.expect(pm.response.json().lastName).to.include('editada');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Cambiar estado del usuario",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/users/{{created_user_id}}/status",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{created_user_id}}",
+                    "status"
+                  ]
+                },
+                "description": "Estados: `ACTIVE`, `INACTIVE`, `SUSPENDED`. Suspender es la vía para cortar el acceso sin borrar la cuenta ni perder su histórico.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"SUSPENDED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('Usuario suspendido', function () {",
+                      "    pm.expect(pm.response.json().status).to.eql('SUSPENDED');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
             },
             {
               "name": "Eliminar usuario creado",
@@ -1230,16 +1660,16 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/actuator/health",
+                  "raw": "{{user_direct_url}}/actuator/health",
                   "host": [
-                    "{{base_url}}"
+                    "{{user_direct_url}}"
                   ],
                   "path": [
                     "actuator",
                     "health"
                   ]
                 },
-                "description": "Comprueba que Actuator está accesible sin JWT."
+                "description": "Comprueba que Actuator está accesible sin JWT.\n\n**Va directo al micro, no por el gateway**: el gateway solo enruta `/api/**` de negocio. El actuator y el Swagger de cada micro son superficie operativa y no están expuestos en el edge (por diseño)."
               }
             },
             {
@@ -1248,15 +1678,18 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/swagger-ui.html",
+                  "raw": "{{user_direct_url}}/swagger-ui.html",
                   "host": [
-                    "{{base_url}}"
+                    "{{user_direct_url}}"
                   ],
                   "path": [
                     "swagger-ui.html"
                   ]
                 },
-                "description": "Abre Swagger UI."
+                "description": "Abre Swagger UI.\n\n**Va directo al micro, no por el gateway**: el gateway solo enruta `/api/**` de negocio. El actuator y el Swagger de cada micro son superficie operativa y no están expuestos en el edge (por diseño).",
+                "auth": {
+                  "type": "noauth"
+                }
               }
             },
             {
@@ -1278,16 +1711,2341 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/v3/api-docs",
+                  "raw": "{{user_direct_url}}/v3/api-docs",
                   "host": [
-                    "{{base_url}}"
+                    "{{user_direct_url}}"
                   ],
                   "path": [
                     "v3",
                     "api-docs"
                   ]
                 },
-                "description": "Devuelve la especificación OpenAPI publicada por SpringDoc."
+                "description": "Devuelve la especificación OpenAPI publicada por SpringDoc.\n\n**Va directo al micro, no por el gateway**: el gateway solo enruta `/api/**` de negocio. El actuator y el Swagger de cada micro son superficie operativa y no están expuestos en el edge (por diseño).",
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Catalog",
+      "description": "Catálogo de datos de referencia (países, comunidades, provincias, localidades, tipos de vía).\n\nSin autenticación. Todo bajo el context-path /api/v1.\nParámetro opcional `lang` en todos los endpoints (deshabilitado por defecto en los ejemplos).",
+      "item": [
+        {
+          "name": "🌍 Países",
+          "item": [
+            {
+              "name": "Listar países",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Devuelve un array no vacío', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.be.an('array').that.is.not.empty;",
+                      "});",
+                      "",
+                      "pm.test('Cada país tiene id y nombre', function () {",
+                      "    const p = pm.response.json()[0];",
+                      "    pm.expect(p).to.have.property('id');",
+                      "    pm.expect(p).to.have.property('nombre');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/paises?",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "paises"
+                  ],
+                  "query": [
+                    {
+                      "key": "lang",
+                      "value": "es",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "País por ID (724 — España)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Es España con códigos ISO', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('id', '724');",
+                      "    pm.expect(body).to.have.property('nombre', 'España');",
+                      "    pm.expect(body).to.have.property('isoAlfa2', 'ES');",
+                      "    pm.expect(body).to.have.property('isoAlfa3', 'ESP');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/paises/724",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "paises",
+                    "724"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "🏛️ Comunidades Autónomas",
+          "item": [
+            {
+              "name": "Listar comunidades autónomas",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Devuelve las 17 CCAA + 2 ciudades autónomas', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.be.an('array');",
+                      "    pm.expect(body.length).to.be.at.least(17);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/comunidades?",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "comunidades"
+                  ],
+                  "query": [
+                    {
+                      "key": "lang",
+                      "value": "es",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Comunidad por ID (13 — Comunidad de Madrid)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Es la Comunidad de Madrid', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('id', '13');",
+                      "    pm.expect(body.nombre).to.include('Madrid');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/comunidades/13",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "comunidades",
+                    "13"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "🗺️ Provincias",
+          "item": [
+            {
+              "name": "Listar provincias",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Devuelve las 50 provincias (o más con ciudades autónomas)', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.be.an('array');",
+                      "    pm.expect(body.length).to.be.at.least(50);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/provincias?",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "provincias"
+                  ],
+                  "query": [
+                    {
+                      "key": "lang",
+                      "value": "es",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Provincia por ID (28 — Madrid)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Es Madrid con su comunidad embebida', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('id', '28');",
+                      "    pm.expect(body).to.have.property('nombre', 'Madrid');",
+                      "    pm.expect(body.comunidad).to.have.property('id', '13');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/provincias/28",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "provincias",
+                    "28"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "🏘️ Localidades (paginado)",
+          "item": [
+            {
+              "name": "Listar localidades — primera página",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Respuesta paginada con items, page, size y totalItems', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('items');",
+                      "    pm.expect(body).to.have.property('page', 0);",
+                      "    pm.expect(body).to.have.property('size', 10);",
+                      "    pm.expect(body).to.have.property('totalItems');",
+                      "    pm.expect(body.items).to.have.lengthOf(10);",
+                      "});",
+                      "",
+                      "// Guarda la primera localidad para la petición de detalle.",
+                      "// La respuesta pagina con 'items', no con 'content'.",
+                      "const lista = pm.response.json().items || pm.response.json().content || [];",
+                      "if (lista.length) {",
+                      "    pm.collectionVariables.set('catalog_localidad_id', lista[0].id);",
+                      "    pm.environment.set('catalog_localidad_id', lista[0].id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/localidades?page=0&size=10",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "localidades"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    },
+                    {
+                      "key": "lang",
+                      "value": "es",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Buscar localidades (q=madrid)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('La búsqueda devuelve resultados', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.items).to.be.an('array').that.is.not.empty;",
+                      "});",
+                      "",
+                      "// Guarda el id de la primera localidad para la petición de detalle",
+                      "const body = pm.response.json();",
+                      "if (body.items && body.items.length > 0) {",
+                      "    pm.environment.set('catalog_localidad_id', body.items[0].id);",
+                      "    pm.collectionVariables.set('catalog_localidad_id', body.items[0].id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/localidades?q=madrid&page=0&size=5",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "localidades"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "madrid"
+                    },
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "5"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Localidad por ID (de la búsqueda anterior)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Devuelve la localidad con id y nombre', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('id');",
+                      "    pm.expect(body).to.have.property('nombre');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/localidades/{{catalog_localidad_id}}",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "localidades",
+                    "{{catalog_localidad_id}}"
+                  ]
+                },
+                "description": "Ejecutar antes 'Buscar localidades' para rellenar {{catalog_localidad_id}}."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "🛣️ Tipos de Vía",
+          "item": [
+            {
+              "name": "Listar tipos de vía",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Devuelve un array no vacío', function () {",
+                      "    pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/tipos-via?",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "tipos-via"
+                  ],
+                  "query": [
+                    {
+                      "key": "lang",
+                      "value": "es",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Tipo de vía por ID (41 — Bulevar)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Es Bulevar', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('id', '41');",
+                      "    pm.expect(body).to.have.property('nombre', 'Bulevar');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/tipos-via/41",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "tipos-via",
+                    "41"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "⚠️ Errores",
+          "item": [
+            {
+              "name": "404 — País inexistente",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});",
+                      "",
+                      "pm.test('Cuerpo con formato Problem Detail (RFC 9457)', function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body).to.have.property('status', 404);",
+                      "    pm.expect(body).to.have.property('title');",
+                      "    pm.expect(body).to.have.property('detail');",
+                      "    pm.expect(body).to.have.property('instance');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_base_url}}/paises/999",
+                  "host": [
+                    "{{catalog_base_url}}"
+                  ],
+                  "path": [
+                    "paises",
+                    "999"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "❤️ Health & Info",
+          "item": [
+            {
+              "name": "Actuator - Health",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Estado global UP', function () {",
+                      "    pm.expect(pm.response.json()).to.have.property('status', 'UP');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_direct_url}}/api/v1/actuator/health",
+                  "host": [
+                    "{{catalog_direct_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "actuator",
+                    "health"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "\n\n**Va directo al micro, no por el gateway**: el gateway solo enruta `/api/**` de negocio. El actuator y el Swagger de cada micro son superficie operativa y no están expuestos en el edge (por diseño)."
+              },
+              "response": []
+            },
+            {
+              "name": "Swagger UI",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      ""
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{catalog_direct_url}}/api/v1/openapi/ui.html",
+                  "host": [
+                    "{{catalog_direct_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "openapi",
+                    "ui.html"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "\n\n**Va directo al micro, no por el gateway**: el gateway solo enruta `/api/**` de negocio. El actuator y el Swagger de cada micro son superficie operativa y no están expuestos en el edge (por diseño)."
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "📦 Products (product-ms)",
+      "description": "Catálogo. Dos superficies: gestión CMS (`ROLE_ADMIN`) y web pública (`/published/**`, sin token).\n\nCiclo de vida `DRAFT → PUBLISHED → DISCONTINUED`. Las peticiones van en ese orden: al terminar la carpeta queda un producto **publicado y con stock**, que es lo que consume la carpeta de pedidos.",
+      "item": [
+        {
+          "name": "Crear producto (borrador)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api_url}}/products",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "products"
+              ]
+            },
+            "description": "UC-01. Alta en `DRAFT`. El SKU se genera único por ejecución: es identidad comercial inmutable y repetirlo da 409.\n\nLa masterdata se valida de forma **blanda** aquí (avisos en `masterdataWarnings`); la validación estricta llega al publicar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"{{$randomAlphaNumeric}}{{$timestamp}}\",\n  \"name\": \"Teclado mecánico 75% (Postman)\",\n  \"type\": \"PHYSICAL\",\n  \"description\": \"Producto de prueba creado por la colección de Postman.\",\n  \"categoryId\": \"cat-001\",\n  \"brandId\": \"brand-042\",\n  \"taxRateId\": \"iva-general\",\n  \"mainImageUrl\": \"https://cdn.arqui.local/products/postman.jpg\",\n  \"initialPriceAmount\": 89.99,\n  \"initialPriceCurrency\": \"EUR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', function () { pm.response.to.have.status(201); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve producto + avisos de masterdata', function () {",
+                  "    pm.expect(body).to.have.property('product');",
+                  "    pm.expect(body).to.have.property('masterdataWarnings');",
+                  "});",
+                  "pm.test('Nace en estado DRAFT', function () {",
+                  "    pm.expect(body.product.status).to.eql('DRAFT');",
+                  "});",
+                  "pm.collectionVariables.set('product_id', body.product.id);",
+                  "pm.environment.set('product_id', body.product.id);",
+                  "pm.collectionVariables.set('product_sku', body.product.sku);",
+                  "pm.environment.set('product_sku', body.product.sku);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar productos del CMS",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/products?page=0&size=20",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "UC-06. Productos en **cualquier estado**, paginado, con filtros opcionales (`status`, `categoryId`, `text`). Requiere `ROLE_ADMIN`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Página con la forma de PageResult', function () {",
+                  "    ['content', 'page', 'size', 'totalElements', 'totalPages'].forEach(function (k) {",
+                  "        pm.expect(body).to.have.property(k);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar ficha",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api_url}}/products/{{product_id}}",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "products",
+                "{{product_id}}"
+              ]
+            },
+            "description": "UC-02. Edita la ficha comercial. **Nunca** el precio (eso es `/price-changes`), ni el tipo, ni el SKU: inmutables tras el alta.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Teclado mecánico 75% (edición Postman)\",\n  \"description\": \"Descripción actualizada desde la colección.\",\n  \"mainImageUrl\": \"https://cdn.arqui.local/products/postman-v2.jpg\",\n  \"categoryId\": \"cat-001\",\n  \"brandId\": \"brand-042\",\n  \"taxRateId\": \"iva-general\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Nombre actualizado', function () {",
+                  "    pm.expect(pm.response.json().product.name).to.include('edición Postman');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cambiar precio",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api_url}}/products/{{product_id}}/price-changes",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "products",
+                "{{product_id}}",
+                "price-changes"
+              ]
+            },
+            "description": "UC-04. Nuevo precio vigente con motivo obligatorio. El historial no admite huecos ni solapes: la vigencia anterior se cierra en el mismo instante en que se abre la nueva (I-7).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 79.99,\n  \"currency\": \"EUR\",\n  \"reason\": \"Rebajas de verano\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('El precio vigente es el nuevo', function () {",
+                  "    pm.expect(pm.response.json().currentPrice.amount).to.eql(79.99);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Historial de precios",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/products/{{product_id}}/price-changes",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "products",
+                "{{product_id}}",
+                "price-changes"
+              ]
+            },
+            "description": "Auditoría de UC-04: quién cambió el precio, cuándo y por qué. Ordenado de más reciente a más antiguo; la vigencia actual tiene `validTo: null`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "const h = pm.response.json();",
+                  "pm.test('Hay dos vigencias: precio inicial + cambio', function () {",
+                  "    pm.expect(h).to.be.an('array').with.length.of.at.least(2);",
+                  "});",
+                  "pm.test('Exactamente una vigencia abierta (validTo null)', function () {",
+                  "    pm.expect(h.filter(p => p.validTo === null)).to.have.lengthOf(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publicar producto",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/products/{{product_id}}/publish",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "products",
+                "{{product_id}}",
+                "publish"
+              ]
+            },
+            "description": "UC-03. `DRAFT → PUBLISHED`. Aquí la validación de completitud comercial es **estricta**: si falta descripción, imagen, masterdata válida o el artefacto digital de un producto DIGITAL, responde 422 con la lista `missing`.\n\nEmite el evento `ProductPublished`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Estado PUBLISHED', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('PUBLISHED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Catálogo público",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/products/published?page=0&size=20",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "products",
+                "published"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "UC-07. Lo que ve la tienda: **solo** productos publicados, por construcción (el caso de uso público no sabe listar borradores).\n\n**Sin token**: es la única superficie pública de negocio del sistema.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Todos los devueltos están publicados', function () {",
+                  "    pm.expect(pm.response.json().content.every(p => p.publishedAt)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ficha pública por SKU",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/products/published/{{product_sku}}",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "products",
+                "published",
+                "{{product_sku}}"
+              ]
+            },
+            "description": "UC-07 (ficha). Acepta id técnico (UUID) **o** SKU. Un borrador o un descatalogado responden 404: para el público son indistinguibles de \"no existe\". Sin token.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Es el producto que creamos', function () {",
+                  "    pm.expect(pm.response.json().sku).to.eql(pm.variables.get('product_sku'));",
+                  "});",
+                  "pm.test('La ficha pública no filtra el artefacto digital', function () {",
+                  "    pm.expect(pm.response.json()).to.not.have.property('digitalAssetRef');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reponer stock del producto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api_url}}/stock/{{product_id}}/receipts",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "stock",
+                "{{product_id}}",
+                "receipts"
+              ]
+            },
+            "description": "Entrada de mercancía. **Ojo, este endpoint es de order-ms**, no de product-ms: el stock es del contexto de pedidos (quien reserva y descuenta), no del catálogo. Está en esta carpeta porque sin stock el checkout falla.\n\n**Reintenta ante un 404** (`STOCK_ITEM_NOT_FOUND`): el registro de stock no lo crea esta llamada, lo crea order-ms al consumir el evento `ProductPublished` que acaba de emitir la publicación. Entre publicar y poder reponer hay un salto por Kafka — corto, pero no cero.\n\nRequiere `ROLE_ADMIN`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 100,\n  \"reference\": \"ALB-POSTMAN-0001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// El StockItem nace del evento ProductPublished, no de esta petición.",
+                  "const intentos = Number(pm.collectionVariables.get('_stock_retries') || 0);",
+                  "if (pm.response.code === 404 && intentos < 10) {",
+                  "    pm.collectionVariables.set('_stock_retries', intentos + 1);",
+                  "    const hasta = Date.now() + 700;",
+                  "    while (Date.now() < hasta) { /* el sandbox de Postman no tiene sleep */ }",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('_stock_retries', 0);",
+                  "    pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "    pm.test('Las existencias suben a 100 o más', function () {",
+                  "        const b = pm.response.json();",
+                  "        const disponible = b.available !== undefined ? b.available : b.quantity;",
+                  "        pm.expect(disponible).to.be.at.least(100);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "🎟️ Coupons (order-ms)",
+      "description": "Cupones de descuento (UC-13/UC-14). Todo `ROLE_ADMIN`.\n\nEl cupón principal queda **activo** para que lo use el carrito; la prueba del kill switch usa un cupón desechable propio para no invalidarlo.",
+      "item": [
+        {
+          "name": "Crear cupón",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api_url}}/coupons",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "coupons"
+              ]
+            },
+            "description": "UC-13. Cupón de porcentaje con ventana de validez y límite de usos. El código se genera único por ejecución.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"POSTMAN{{$timestamp}}\",\n  \"type\": \"PERCENT\",\n  \"value\": 10,\n  \"validFrom\": \"2026-01-01T00:00:00Z\",\n  \"validUntil\": \"2027-12-31T23:59:59Z\",\n  \"maxRedemptions\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', function () { pm.response.to.have.status(201); });",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('coupon_code', b.code);",
+                  "pm.environment.set('coupon_code', b.code);",
+                  "pm.test('Cupón del 10%', function () {",
+                  "    pm.expect(b.type).to.eql('PERCENT');",
+                  "    pm.expect(Number(b.value)).to.eql(10);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar cupones",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/coupons",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "coupons"
+              ]
+            },
+            "description": "Cupones con sus usos consumidos y restantes."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aparece el cupón recién creado', function () {",
+                  "    const body = pm.response.json();",
+                  "    const lista = Array.isArray(body) ? body : body.content;",
+                  "    pm.expect(lista.map(c => c.code)).to.include(pm.variables.get('coupon_code'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear cupón desechable (importe fijo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api_url}}/coupons",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "coupons"
+              ]
+            },
+            "description": "Cupón que solo existe para probar la desactivación de la siguiente petición: así el kill switch no invalida el que usa el carrito.\n\nDe paso cubre la otra variante del tipo: `FIXED_AMOUNT`. Exige `minOrderAmount` **mayor que** `value` (I-21) — sin ese mínimo, un cupón de 5 € aplicado a un pedido de 3 € daría un total negativo. Quitar el `minOrderAmount` de este cuerpo devuelve 422, no 400.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"KILL{{$timestamp}}\",\n  \"type\": \"FIXED_AMOUNT\",\n  \"value\": 5,\n  \"minOrderAmount\": {\n    \"amount\": 20,\n    \"currency\": \"EUR\"\n  },\n  \"validFrom\": \"2026-01-01T00:00:00Z\",\n  \"validUntil\": \"2027-12-31T23:59:59Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', function () { pm.response.to.have.status(201); });",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('throwaway_coupon_code', b.code);",
+                  "pm.environment.set('throwaway_coupon_code', b.code);",
+                  "pm.test('Cupón de importe fijo con mínimo de compra', function () {",
+                  "    pm.expect(b.type).to.eql('FIXED_AMOUNT');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Desactivar cupón (kill switch)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/coupons/{{throwaway_coupon_code}}/deactivate",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "coupons",
+                "{{throwaway_coupon_code}}",
+                "deactivate"
+              ]
+            },
+            "description": "UC-14. Corta el uso de un cupón sin borrarlo: los pedidos que ya lo aplicaron conservan su descuento (el importe viajó como snapshot al pedido)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "🛒 Orders (order-ms)",
+      "description": "Carrito, checkout y pago. El carrito es del usuario autenticado: no viaja id de usuario en la URL, sale del `sub` del JWT.\n\n**Estas peticiones van con token de comprador, no de admin.** `/api/cart/**` y `/api/orders/**` exigen `ROLE_USER`, así que el admin seed recibe 403: comprar es cosa de clientes, no de gestores. El pre-request de la colección registra un comprador al vuelo si no hay uno vivo, así que funcionan sin preparativos.\n\n**Depende de la carpeta Products** (producto publicado con stock) y de **Coupons** (cupón activo).",
+      "item": [
+        {
+          "name": "Ver carrito",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/cart",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "cart"
+              ]
+            },
+            "description": "Carrito del usuario autenticado. Si no existe, responde uno vacío.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{created_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Añadir línea",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api_url}}/cart/items",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "cart",
+                "items"
+              ]
+            },
+            "description": "Añade el producto publicado al carrito. El precio se toma del catálogo en este momento, no lo dicta el cliente.\n\nUn 409 aquí suele significar que el producto no tiene stock: ejecuta antes 'Reponer stock' en la carpeta Products.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{product_id}}\",\n  \"quantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{created_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('El carrito tiene la línea', function () {",
+                  "    const items = pm.response.json().items;",
+                  "    pm.expect(items.some(i => i.productId === pm.variables.get('product_id'))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cambiar cantidad",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api_url}}/cart/items/{{product_id}}",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "cart",
+                "items",
+                "{{product_id}}"
+              ]
+            },
+            "description": "Fija la cantidad de la línea (no suma: la sustituye).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{created_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aplicar cupón",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api_url}}/cart/coupon",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "cart",
+                "coupon"
+              ]
+            },
+            "description": "Aplica (o reemplaza) el cupón del carrito. Un carrito tiene como mucho un cupón: aplicar otro sustituye al anterior.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{coupon_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{created_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('El carrito refleja el descuento', function () {",
+                  "    pm.expect(JSON.stringify(pm.response.json())).to.include(pm.variables.get('coupon_code'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quitar cupón",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/cart/coupon",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "cart",
+                "coupon"
+              ]
+            },
+            "description": "Retira el cupón del carrito. El total vuelve al importe sin descuento.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{created_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quitar línea",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/cart/items/{{product_id}}",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "cart",
+                "items",
+                "{{product_id}}"
+              ]
+            },
+            "description": "Elimina la línea del carrito.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{created_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vaciar carrito",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/cart",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "cart"
+              ]
+            },
+            "description": "Vacía el carrito entero.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{created_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparar checkout (volver a añadir)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api_url}}/cart/items",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "cart",
+                "items"
+              ]
+            },
+            "description": "Repone la línea después de las pruebas destructivas de arriba, para que el checkout de la siguiente petición tenga algo que comprar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{product_id}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{created_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Checkout (crear pedido)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api_url}}/orders",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
+            "description": "Convierte el carrito en pedido: reserva stock, congela precios y deja el pedido en `PENDING_PAYMENT`. La dirección viaja aquí y se copia al pedido como snapshot inmutable (obligatoria salvo pedido 100% digital).\n\n**`Idempotency-Key` es obligatoria** (I-14): un doble clic en «comprar» con la misma clave devuelve el MISMO pedido en vez de crear dos. Postman genera un UUID nuevo por ejecución con `{{$guid}}`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shippingAddress\": {\n    \"recipient\": \"Ada Lovelace\",\n    \"street\": \"Calle Mayor 1\",\n    \"line2\": \"3º B\",\n    \"postalCode\": \"28013\",\n    \"city\": \"Madrid\",\n    \"province\": \"Madrid\",\n    \"countryCode\": \"ES\",\n    \"phone\": \"+34600123456\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{created_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', function () { pm.response.to.have.status(201); });",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('order_id', b.id);",
+                  "pm.environment.set('order_id', b.id);",
+                  "pm.test('Nace pendiente de pago', function () {",
+                  "    pm.expect(b.status).to.eql('PENDING_PAYMENT');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar mis pedidos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/orders?page=0&size=10",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Pedidos del usuario autenticado, paginados. Solo los suyos: el filtro no es un parámetro, sale del JWT.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{created_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle del pedido",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/orders/{{order_id}}",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "orders",
+                "{{order_id}}"
+              ]
+            },
+            "description": "Detalle del pedido propio. Un pedido ajeno responde 404, no 403: un 403 confirmaría que existe.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{created_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Es el pedido del checkout', function () {",
+                  "    pm.expect(pm.response.json().id).to.eql(pm.variables.get('order_id'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Iniciar pago",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/orders/{{order_id}}/payments",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "orders",
+                "{{order_id}}",
+                "payments"
+              ]
+            },
+            "description": "Abre el intento de cobro contra el banco. Responde **202 Accepted**, no 201: el cobro es asíncrono y esta llamada solo lo lanza.\n\nEn local el banco es un mock que resuelve al instante y llama él mismo al callback, así que la respuesta suele traer ya `orderStatus: PAID`. Contra un banco real llegaría `PENDING_PAYMENT` y el desenlace vendría después.\n\n`attemptsUsed`/`attemptsMax` son los reintentos de pago consumidos: un rechazo recuperable deja reintentar, uno definitivo no.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{created_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 202', function () { pm.response.to.have.status(202); });",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('payment_intent_id', b.paymentIntentId);",
+                  "pm.environment.set('payment_intent_id', b.paymentIntentId);",
+                  "pm.test('Devuelve el intento de pago', function () {",
+                  "    pm.expect(b).to.have.property('paymentIntentId');",
+                  "    pm.expect(b).to.have.property('paymentStatus');",
+                  "});",
+                  "pm.test('Consume un intento de los disponibles', function () {",
+                  "    pm.expect(b.attemptsUsed).to.be.at.least(1);",
+                  "    pm.expect(b.attemptsUsed).to.be.at.most(b.attemptsMax);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle tras el pago (PAID)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/orders/{{order_id}}",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "orders",
+                "{{order_id}}"
+              ]
+            },
+            "description": "Confirma que el pedido llegó a `PAID`.\n\n**Reintenta** mientras siga en `PENDING_PAYMENT`: el desenlace del cobro entra por el callback del banco, que es otra conexión HTTP distinta de la que lanzó el pago.\n\nAl pasar a PAID, order-ms publica `OrderPaid` por Outbox → lo consumen notification-ms (email de confirmación) y billing-ms (factura).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{created_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// El callback del banco llega por otra conexión: puede tardar unos ms.",
+                  "const intentos = Number(pm.collectionVariables.get('_paid_retries') || 0);",
+                  "if (pm.response.code === 200 && pm.response.json().status === 'PENDING_PAYMENT' && intentos < 10) {",
+                  "    pm.collectionVariables.set('_paid_retries', intentos + 1);",
+                  "    const hasta = Date.now() + 700;",
+                  "    while (Date.now() < hasta) { /* el sandbox de Postman no tiene sleep */ }",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('_paid_retries', 0);",
+                  "    pm.test('El pedido está pagado', function () {",
+                  "        pm.expect(pm.response.json().status).to.eql('PAID');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Callback del banco (simulación manual)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api_url}}/payments/bank-callback",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "payments",
+                "bank-callback"
+              ]
+            },
+            "description": "Desenlace del cobro que envía el banco. **Única ruta pública de order-ms**: el banco no tiene JWT, se autentica firmando el cuerpo con HMAC-SHA256 y el secreto compartido (cabecera `X-Signature`, en hex). El pre-request calcula esa firma con el body ya resuelto — si cambias el cuerpo, la firma se recalcula sola.\n\n**No forma parte del flujo feliz y por eso va al final**: en local el banco mock invoca este endpoint él solo al iniciar el pago, así que el pedido ya está pagado antes de que llegues aquí.\n\nSirve para **simular desenlaces a mano** — sobre todo `REJECTED` con `recoverable: true|false`, que no hay forma de provocar de otro modo. Requiere poner `charge_reference` a mano: la referencia de cobro es el `idempotencyKey` del intento y no se expone por API (es interna del ACL del banco); sale del log de order-ms.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chargeReference\": \"{{charge_reference}}\",\n  \"outcome\": \"AUTHORIZED\",\n  \"bankReference\": \"BANK-POSTMAN-0001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// El banco firma el cuerpo con HMAC-SHA256 y el secreto compartido.",
+                  "// Firmamos el body YA RESUELTO y lo fijamos: si firmáramos la plantilla",
+                  "// con {{charge_reference}} sin expandir, la firma no cuadraría con lo",
+                  "// que Postman acaba enviando.",
+                  "const cuerpo = pm.variables.replaceIn(pm.request.body.raw);",
+                  "pm.request.body.update({ mode: 'raw', raw: cuerpo });",
+                  "const secreto = pm.variables.get('bank_hmac_secret');",
+                  "const firma = CryptoJS.HmacSHA256(cuerpo, secreto).toString(CryptoJS.enc.Hex);",
+                  "pm.request.headers.upsert({ key: 'X-Signature', value: firma });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Firma aceptada (no 401/403 por HMAC)', function () {",
+                  "    pm.expect(pm.response.code).to.not.be.oneOf([401, 403]);",
+                  "});",
+                  "// 400 'chargeReference no debe ser nulo' = falta rellenar charge_reference.",
+                  "if (pm.response.code === 400) {",
+                  "    console.log('Rellena charge_reference con el idempotencyKey del intento '",
+                  "                + '(sale del log de order-ms). Ver la descripción.');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "🏭 Backoffice pedidos y stock (order-ms)",
+      "description": "Gestión de la tienda: `ROLE_ADMIN` en todas.\n\nEl ciclo logístico es `PAID → SHIPPED → DELIVERED`, y las transiciones son sub-recursos de acción, no un PATCH de estado.",
+      "item": [
+        {
+          "name": "Listar pedidos de la tienda",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/admin/orders?status=PAID&page=0&size=10",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "admin",
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "PAID"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Todos los pedidos, de cualquier usuario, con filtro opcional por estado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle (backoffice)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/admin/orders/{{order_id}}",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "admin",
+                "orders",
+                "{{order_id}}"
+              ]
+            },
+            "description": "Detalle de cualquier pedido. A diferencia de `/api/orders/{id}`, aquí no hay filtro por dueño: el gestor ve todo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Marcar enviado",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/admin/orders/{{order_id}}/ship",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "admin",
+                "orders",
+                "{{order_id}}",
+                "ship"
+              ]
+            },
+            "description": "`PAID → SHIPPED`. Falla con 409 si el pedido no está pagado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Pedido enviado', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('SHIPPED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Marcar entregado",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/admin/orders/{{order_id}}/deliver",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "admin",
+                "orders",
+                "{{order_id}}",
+                "deliver"
+              ]
+            },
+            "description": "`SHIPPED → DELIVERED`, estado terminal del ciclo logístico."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Pedido entregado', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('DELIVERED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar existencias",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/stock?productIds={{product_id}}",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "stock"
+              ],
+              "query": [
+                {
+                  "key": "productIds",
+                  "value": "{{product_id}}"
+                }
+              ]
+            },
+            "description": "Existencias de un lote de productos en una sola llamada (el CMS pinta el stock de la tabla entera sin hacer N peticiones)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "🧾 Invoices (billing-ms)",
+      "description": "Facturación. billing-ms **no participa en el cobro**: consume `OrderPaid` de Kafka y emite la factura de forma asíncrona.\n\nPor eso la primera petición reintenta: entre el pago y la factura pasan milisegundos, pero no son cero.\n\nVisibilidad: *dueño* (el `sub` del JWT coincide con el `user_id` de la factura) o *gestor* (`ROLE_ADMIN`). Una factura ajena responde 404, no 403.",
+      "item": [
+        {
+          "name": "Factura del pedido",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/invoices/by-order/{{order_id}}",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "invoices",
+                "by-order",
+                "{{order_id}}"
+              ]
+            },
+            "description": "Factura emitida para el pedido pagado.\n\n**Reintenta hasta 5 veces** ante un 404: la emisión viaja por Kafka y puede no haber llegado todavía. Si agota los reintentos, mira el consumer de billing-ms o la DLQ."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const intentos = Number(pm.collectionVariables.get('_invoice_retries') || 0);",
+                  "if (pm.response.code === 404 && intentos < 5) {",
+                  "    // La factura llega por Kafka: esperamos un poco y reintentamos.",
+                  "    pm.collectionVariables.set('_invoice_retries', intentos + 1);",
+                  "    const hasta = Date.now() + 1000;",
+                  "    while (Date.now() < hasta) { /* espera activa: el sandbox no tiene sleep */ }",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('_invoice_retries', 0);",
+                  "    pm.test('Status 200 (factura emitida)', function () {",
+                  "        pm.response.to.have.status(200);",
+                  "    });",
+                  "    const b = pm.response.json();",
+                  "    pm.collectionVariables.set('invoice_id', b.id);",
+                  "    pm.environment.set('invoice_id', b.id);",
+                  "    pm.test('Numerada con la serie del año', function () {",
+                  "        pm.expect(b.number).to.match(/^F\\d{4}-\\d+$/);",
+                  "    });",
+                  "    pm.test('Corresponde al pedido pagado', function () {",
+                  "        pm.expect(b.orderId).to.eql(pm.variables.get('order_id'));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle de la factura",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/invoices/{{invoice_id}}",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "invoices",
+                "{{invoice_id}}"
+              ]
+            },
+            "description": "Detalle por id. Los datos son un snapshot congelado en la emisión: aunque cambien el precio del producto o los datos fiscales de la empresa, la factura ya emitida no se entera."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Lleva desglose de impuestos', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('taxBreakdown');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Descargar PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/invoices/{{invoice_id}}/pdf",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "invoices",
+                "{{invoice_id}}",
+                "pdf"
+              ]
+            },
+            "description": "PDF de la factura. Se **renderiza bajo demanda**: no hay fichero almacenado ni caché que invalidar, porque los datos ya están congelados en BD."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Content-Type application/pdf', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf');",
+                  "});",
+                  "pm.test('Se descarga con el número de factura como nombre', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Disposition')).to.include('.pdf');",
+                  "});",
+                  "pm.test('El cuerpo es un PDF de verdad (cabecera %PDF)', function () {",
+                  "    pm.expect(pm.response.text().substring(0, 4)).to.eql('%PDF');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listado del CMS",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/invoices?page=0&size=10",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "invoices"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Listado paginado, orden por emisión descendente. **Solo gestor**: este 403 lo corta la SecurityFilterChain del micro, no el use case, porque es una decisión que solo depende del rol."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Página de facturas', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('content');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listado del CMS con ROLE_USER (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/invoices?page=0&size=10",
+              "host": [
+                "{{api_url}}"
+              ],
+              "path": [
+                "invoices"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Mismo endpoint con el token del usuario creado (`ROLE_USER`): debe responder 403.\n\n**Requiere haber ejecutado antes 'Login usuario creado'** en la carpeta Users; sin `created_user_token` la petición sale sin credencial y da 401.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{created_user_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Un no-gestor no lista facturas', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+                  "});"
+                ]
               }
             }
           ]
@@ -1781,6 +4539,55 @@
                 },
                 "description": "Abre una conexión SSE para recibir notificaciones WEB en tiempo real.\n\n⚠️ Postman cierra la conexión inmediatamente. Para probar SSE de forma interactiva, usa `curl`:\n```\ncurl -N -H 'X-User-Id: aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' http://localhost:8082/notifications/stream\n```"
               }
+            },
+            {
+              "name": "Listar notificaciones (filtros)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{notification_base_url}}/notifications?userId={{notification_user_id}}&channel=EMAIL&page=0&size=10",
+                  "host": [
+                    "{{notification_base_url}}"
+                  ],
+                  "path": [
+                    "notifications"
+                  ],
+                  "query": [
+                    {
+                      "key": "userId",
+                      "value": "{{notification_user_id}}"
+                    },
+                    {
+                      "key": "channel",
+                      "value": "EMAIL"
+                    },
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Listado paginado con filtros por `userId`, `channel` y `status`.\n\nUn `ROLE_USER` solo puede consultar las suyas: si pide las de otro, el micro acota el resultado a su propio `sub`."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('Devuelve una página de notificaciones', function () {",
+                      "    pm.expect(pm.response.json()).to.have.property('content');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
             }
           ]
         },
@@ -1901,625 +4708,100 @@
       ]
     },
     {
-      "name": "Catalog",
-      "description": "Catálogo de datos de referencia (países, comunidades, provincias, localidades, tipos de vía).\n\nSin autenticación. Todo bajo el context-path /api/v1.\nParámetro opcional `lang` en todos los endpoints (deshabilitado por defecto en los ejemplos).",
+      "name": "⚠️ Estados terminales (ejecutar al final)",
+      "description": "Operaciones **irreversibles** separadas a propósito del resto: descatalogar un producto y borrar un usuario dejan inservibles las variables que usan las carpetas anteriores.\n\nCon el Collection Runner van las últimas y no rompen nada; sueltas, ejecútalas sabiendo lo que hacen.",
       "item": [
         {
-          "name": "🌍 Países",
-          "item": [
-            {
-              "name": "Listar países",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200 OK', function () {",
-                      "    pm.response.to.have.status(200);",
-                      "});",
-                      "",
-                      "pm.test('Devuelve un array no vacío', function () {",
-                      "    const body = pm.response.json();",
-                      "    pm.expect(body).to.be.an('array').that.is.not.empty;",
-                      "});",
-                      "",
-                      "pm.test('Cada país tiene id y nombre', function () {",
-                      "    const p = pm.response.json()[0];",
-                      "    pm.expect(p).to.have.property('id');",
-                      "    pm.expect(p).to.have.property('nombre');",
-                      "});"
-                    ]
-                  }
-                }
+          "name": "Descatalogar producto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api_url}}/products/{{product_id}}/discontinue",
+              "host": [
+                "{{api_url}}"
               ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{catalog_base_url}}/paises?",
-                  "host": [
-                    "{{catalog_base_url}}"
-                  ],
-                  "path": [
-                    "paises"
-                  ],
-                  "query": [
-                    {
-                      "key": "lang",
-                      "value": "es",
-                      "disabled": true
-                    }
-                  ]
-                }
-              },
-              "response": []
+              "path": [
+                "products",
+                "{{product_id}}",
+                "discontinue"
+              ]
             },
+            "description": "UC-05. `PUBLISHED → DISCONTINUED`, **estado terminal**: no se reedita ni se vuelve a publicar. Desaparece del catálogo público. Emite `ProductDiscontinued`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Fin de vida del proveedor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
             {
-              "name": "País por ID (724 — España)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200 OK', function () {",
-                      "    pm.response.to.have.status(200);",
-                      "});",
-                      "",
-                      "pm.test('Es España con códigos ISO', function () {",
-                      "    const body = pm.response.json();",
-                      "    pm.expect(body).to.have.property('id', '724');",
-                      "    pm.expect(body).to.have.property('nombre', 'España');",
-                      "    pm.expect(body).to.have.property('isoAlfa2', 'ES');",
-                      "    pm.expect(body).to.have.property('isoAlfa3', 'ESP');",
-                      "});"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{catalog_base_url}}/paises/724",
-                  "host": [
-                    "{{catalog_base_url}}"
-                  ],
-                  "path": [
-                    "paises",
-                    "724"
-                  ]
-                }
-              },
-              "response": []
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Producto descatalogado', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('DISCONTINUED');",
+                  "});"
+                ]
+              }
             }
           ]
         },
         {
-          "name": "🏛️ Comunidades Autónomas",
-          "item": [
-            {
-              "name": "Listar comunidades autónomas",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200 OK', function () {",
-                      "    pm.response.to.have.status(200);",
-                      "});",
-                      "",
-                      "pm.test('Devuelve las 17 CCAA + 2 ciudades autónomas', function () {",
-                      "    const body = pm.response.json();",
-                      "    pm.expect(body).to.be.an('array');",
-                      "    pm.expect(body.length).to.be.at.least(17);",
-                      "});"
-                    ]
-                  }
-                }
+          "name": "Ficha pública tras descatalogar (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api_url}}/products/published/{{product_sku}}",
+              "host": [
+                "{{api_url}}"
               ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{catalog_base_url}}/comunidades?",
-                  "host": [
-                    "{{catalog_base_url}}"
-                  ],
-                  "path": [
-                    "comunidades"
-                  ],
-                  "query": [
-                    {
-                      "key": "lang",
-                      "value": "es",
-                      "disabled": true
-                    }
-                  ]
-                }
-              },
-              "response": []
+              "path": [
+                "products",
+                "published",
+                "{{product_sku}}"
+              ]
             },
-            {
-              "name": "Comunidad por ID (13 — Comunidad de Madrid)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200 OK', function () {",
-                      "    pm.response.to.have.status(200);",
-                      "});",
-                      "",
-                      "pm.test('Es la Comunidad de Madrid', function () {",
-                      "    const body = pm.response.json();",
-                      "    pm.expect(body).to.have.property('id', '13');",
-                      "    pm.expect(body.nombre).to.include('Madrid');",
-                      "});"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{catalog_base_url}}/comunidades/13",
-                  "host": [
-                    "{{catalog_base_url}}"
-                  ],
-                  "path": [
-                    "comunidades",
-                    "13"
-                  ]
-                }
-              },
-              "response": []
+            "description": "El producto descatalogado ya no existe para el público: 404, igual que un borrador o un SKU inventado.",
+            "auth": {
+              "type": "noauth"
             }
-          ]
-        },
-        {
-          "name": "🗺️ Provincias",
-          "item": [
+          },
+          "event": [
             {
-              "name": "Listar provincias",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200 OK', function () {",
-                      "    pm.response.to.have.status(200);",
-                      "});",
-                      "",
-                      "pm.test('Devuelve las 50 provincias (o más con ciudades autónomas)', function () {",
-                      "    const body = pm.response.json();",
-                      "    pm.expect(body).to.be.an('array');",
-                      "    pm.expect(body.length).to.be.at.least(50);",
-                      "});"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{catalog_base_url}}/provincias?",
-                  "host": [
-                    "{{catalog_base_url}}"
-                  ],
-                  "path": [
-                    "provincias"
-                  ],
-                  "query": [
-                    {
-                      "key": "lang",
-                      "value": "es",
-                      "disabled": true
-                    }
-                  ]
-                }
-              },
-              "response": []
-            },
-            {
-              "name": "Provincia por ID (28 — Madrid)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200 OK', function () {",
-                      "    pm.response.to.have.status(200);",
-                      "});",
-                      "",
-                      "pm.test('Es Madrid con su comunidad embebida', function () {",
-                      "    const body = pm.response.json();",
-                      "    pm.expect(body).to.have.property('id', '28');",
-                      "    pm.expect(body).to.have.property('nombre', 'Madrid');",
-                      "    pm.expect(body.comunidad).to.have.property('id', '13');",
-                      "});"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{catalog_base_url}}/provincias/28",
-                  "host": [
-                    "{{catalog_base_url}}"
-                  ],
-                  "path": [
-                    "provincias",
-                    "28"
-                  ]
-                }
-              },
-              "response": []
-            }
-          ]
-        },
-        {
-          "name": "🏘️ Localidades (paginado)",
-          "item": [
-            {
-              "name": "Listar localidades — primera página",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200 OK', function () {",
-                      "    pm.response.to.have.status(200);",
-                      "});",
-                      "",
-                      "pm.test('Respuesta paginada con items, page, size y totalItems', function () {",
-                      "    const body = pm.response.json();",
-                      "    pm.expect(body).to.have.property('items');",
-                      "    pm.expect(body).to.have.property('page', 0);",
-                      "    pm.expect(body).to.have.property('size', 10);",
-                      "    pm.expect(body).to.have.property('totalItems');",
-                      "    pm.expect(body.items).to.have.lengthOf(10);",
-                      "});"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{catalog_base_url}}/localidades?page=0&size=10",
-                  "host": [
-                    "{{catalog_base_url}}"
-                  ],
-                  "path": [
-                    "localidades"
-                  ],
-                  "query": [
-                    {
-                      "key": "page",
-                      "value": "0"
-                    },
-                    {
-                      "key": "size",
-                      "value": "10"
-                    },
-                    {
-                      "key": "lang",
-                      "value": "es",
-                      "disabled": true
-                    }
-                  ]
-                }
-              },
-              "response": []
-            },
-            {
-              "name": "Buscar localidades (q=madrid)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200 OK', function () {",
-                      "    pm.response.to.have.status(200);",
-                      "});",
-                      "",
-                      "pm.test('La búsqueda devuelve resultados', function () {",
-                      "    const body = pm.response.json();",
-                      "    pm.expect(body.items).to.be.an('array').that.is.not.empty;",
-                      "});",
-                      "",
-                      "// Guarda el id de la primera localidad para la petición de detalle",
-                      "const body = pm.response.json();",
-                      "if (body.items && body.items.length > 0) {",
-                      "    pm.environment.set('catalog_localidad_id', body.items[0].id);",
-                      "    pm.collectionVariables.set('catalog_localidad_id', body.items[0].id);",
-                      "}"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{catalog_base_url}}/localidades?q=madrid&page=0&size=5",
-                  "host": [
-                    "{{catalog_base_url}}"
-                  ],
-                  "path": [
-                    "localidades"
-                  ],
-                  "query": [
-                    {
-                      "key": "q",
-                      "value": "madrid"
-                    },
-                    {
-                      "key": "page",
-                      "value": "0"
-                    },
-                    {
-                      "key": "size",
-                      "value": "5"
-                    }
-                  ]
-                }
-              },
-              "response": []
-            },
-            {
-              "name": "Localidad por ID (de la búsqueda anterior)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200 OK', function () {",
-                      "    pm.response.to.have.status(200);",
-                      "});",
-                      "",
-                      "pm.test('Devuelve la localidad con id y nombre', function () {",
-                      "    const body = pm.response.json();",
-                      "    pm.expect(body).to.have.property('id');",
-                      "    pm.expect(body).to.have.property('nombre');",
-                      "});"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{catalog_base_url}}/localidades/{{catalog_localidad_id}}",
-                  "host": [
-                    "{{catalog_base_url}}"
-                  ],
-                  "path": [
-                    "localidades",
-                    "{{catalog_localidad_id}}"
-                  ]
-                },
-                "description": "Ejecutar antes 'Buscar localidades' para rellenar {{catalog_localidad_id}}."
-              },
-              "response": []
-            }
-          ]
-        },
-        {
-          "name": "🛣️ Tipos de Vía",
-          "item": [
-            {
-              "name": "Listar tipos de vía",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200 OK', function () {",
-                      "    pm.response.to.have.status(200);",
-                      "});",
-                      "",
-                      "pm.test('Devuelve un array no vacío', function () {",
-                      "    pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty;",
-                      "});"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{catalog_base_url}}/tipos-via?",
-                  "host": [
-                    "{{catalog_base_url}}"
-                  ],
-                  "path": [
-                    "tipos-via"
-                  ],
-                  "query": [
-                    {
-                      "key": "lang",
-                      "value": "es",
-                      "disabled": true
-                    }
-                  ]
-                }
-              },
-              "response": []
-            },
-            {
-              "name": "Tipo de vía por ID (41 — Bulevar)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200 OK', function () {",
-                      "    pm.response.to.have.status(200);",
-                      "});",
-                      "",
-                      "pm.test('Es Bulevar', function () {",
-                      "    const body = pm.response.json();",
-                      "    pm.expect(body).to.have.property('id', '41');",
-                      "    pm.expect(body).to.have.property('nombre', 'Bulevar');",
-                      "});"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{catalog_base_url}}/tipos-via/41",
-                  "host": [
-                    "{{catalog_base_url}}"
-                  ],
-                  "path": [
-                    "tipos-via",
-                    "41"
-                  ]
-                }
-              },
-              "response": []
-            }
-          ]
-        },
-        {
-          "name": "⚠️ Errores",
-          "item": [
-            {
-              "name": "404 — País inexistente",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 404 Not Found', function () {",
-                      "    pm.response.to.have.status(404);",
-                      "});",
-                      "",
-                      "pm.test('Cuerpo con formato Problem Detail (RFC 9457)', function () {",
-                      "    const body = pm.response.json();",
-                      "    pm.expect(body).to.have.property('status', 404);",
-                      "    pm.expect(body).to.have.property('title');",
-                      "    pm.expect(body).to.have.property('detail');",
-                      "    pm.expect(body).to.have.property('instance');",
-                      "});"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{catalog_base_url}}/paises/999",
-                  "host": [
-                    "{{catalog_base_url}}"
-                  ],
-                  "path": [
-                    "paises",
-                    "999"
-                  ]
-                }
-              },
-              "response": []
-            }
-          ]
-        },
-        {
-          "name": "❤️ Health & Info",
-          "item": [
-            {
-              "name": "Actuator - Health",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200 OK', function () {",
-                      "    pm.response.to.have.status(200);",
-                      "});",
-                      "",
-                      "pm.test('Estado global UP', function () {",
-                      "    pm.expect(pm.response.json()).to.have.property('status', 'UP');",
-                      "});"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{catalog_base_url}}/actuator/health",
-                  "host": [
-                    "{{catalog_base_url}}"
-                  ],
-                  "path": [
-                    "actuator",
-                    "health"
-                  ]
-                }
-              },
-              "response": []
-            },
-            {
-              "name": "Swagger UI",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200 OK', function () {",
-                      "    pm.response.to.have.status(200);",
-                      "});",
-                      ""
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{catalog_base_url}}/openapi/ui.html",
-                  "host": [
-                    "{{catalog_base_url}}"
-                  ],
-                  "path": [
-                    "openapi",
-                    "ui.html"
-                  ]
-                }
-              },
-              "response": []
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', function () { pm.response.to.have.status(404); });"
+                ]
+              }
             }
           ]
         }
       ]
     }
-  ]
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{jwt_token}}",
+        "type": "string"
+      }
+    ]
+  }
 }
