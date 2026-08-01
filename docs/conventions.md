@@ -12,12 +12,13 @@ no copian. Si un micro se desvía, su `docs/decisions.md` debe decir por qué.
 | arqui-notification-ms | 25 | 4.0.x | ídem catalog |
 | arqui-product-ms | 25 | 4.1.x | primer micro nuevo de la tienda: valida Boot 4.1 en convivencia con el 4.0.x de catalog/notification |
 | arqui-order-ms | 25 | 4.1.x | segundo micro nuevo: mismo Boot 4.1 que product-ms, dominio más rico del monorepo |
+| arqui-billing-ms | 25 | 4.1.x | tercer micro nuevo (fase 4): consumidor puro de `OrderPaid`, agregado insert-only |
 
 Esto es un monorepo de referencia: la convivencia de versiones es **intencional** (probar
 migraciones y coexistencia), no deuda. `start-all.sh` gestiona los dos JAVA_HOME (los micros
 Boot 4.x comparten JDK 25 aunque difieran en versión de Boot).
 
-## Arquitectura hexagonal multi-módulo (los 5 micros)
+## Arquitectura hexagonal multi-módulo (los 6 micros)
 
 ```
 arqui-<micro>/
@@ -28,10 +29,10 @@ arqui-<micro>/
 └── *-boot(strap)/     ← único JAR ejecutable
 ```
 
-- **Infrastructure en submódulos (decisión PO 2026-07-11, los 5 micros)**: un submódulo por
+- **Infrastructure en submódulos (decisión PO 2026-07-11, los 6 micros)**: un submódulo por
   adapter/capacidad (`-persistence`, `-rest`, `-messaging`, y los propios de cada micro:
   `-security` en user-ms, `-channels` en notification-ms, `-api`/`-cart`/`-payment`/`-scheduling`
-  en order-ms…). El POM `-infrastructure` es solo agregador. Los paquetes Java no cambian por
+  en order-ms, `-pdf` en billing-ms…). El POM `-infrastructure` es solo agregador. Los paquetes Java no cambian por
   trocear. Codegen OpenAPI en `-rest`, o extraído a `-api` si varios submódulos consumen los
   DTOs (order-ms). Dependencias entre submódulos: unidireccionales, sin ciclos.
 - El compilador es la policía: las dependencias entre módulos van en una sola dirección.
@@ -52,6 +53,7 @@ arqui-<micro>/
 | notification-ms | `com.empresa.notification` |
 | product-ms | `com.arqui.product` |
 | order-ms | `com.arqui.order` |
+| billing-ms | `com.arqui.billing` |
 
 Cuatro raíces distintas por origen histórico (las tres primeras) o por ser la convención
 **objetivo** elegida para los micros nuevos (`com.arqui.<contexto>`, ver `product-ms` y
@@ -103,9 +105,9 @@ Cada micro estructura su configuración en tres capas de Spring profiles:
 - Si un valor está duplicado entre `local` y `cloud`, pertenece a `application.yml`.
 - Ver el porqué (aplazamiento consciente de K8s/entornos) en [design-drivers.md](design-drivers.md#aplazado-no-ahora--sí-más-adelante-cuando-el-sistema-lo-pida).
 
-## Logging (unificado en los 6 servicios)
+## Logging (unificado en los 7 servicios)
 
-- **Logback en los 6** (el default de Boot: sin exclusiones ni starters extra) con un
+- **Logback en los 7** (el default de Boot: sin exclusiones ni starters extra) con un
   `logback-spring.xml` **idéntico** en cada `src/main/resources` (el nombre de app sale
   de `springProperty`; niveles por paquete en `application.yml`, nunca en el xml).
   Se descartó unificar sobre Log4j2 (lo usaba solo catalog): exigía cirugía de exclusiones
@@ -170,11 +172,11 @@ order-ms :8084, product-ms :8085.
 
 ## Otras convenciones transversales
 
-- **Virtual Threads activados en los 5 micros** (`spring.threads.virtual.enabled: true`):
+- **Virtual Threads activados en los 6 micros** (`spring.threads.virtual.enabled: true`):
   servicios I/O-bound con modelo imperativo, sin WebFlux. **Excepción documentada**: el
   gateway (operativo desde fase 1) usa Spring Cloud Gateway clásico (reactivo) — decisión y
   porqué en [architecture.md](architecture.md#reparto-de-responsabilidades).
-- **Liquibase** en los 5 micros para migraciones → política y comandos en [liquibase.md](liquibase.md).
+- **Liquibase** en los 6 micros para migraciones → política y comandos en [liquibase.md](liquibase.md).
 - **Kafka**: Outbox + relay (nunca `KafkaTemplate` directo) para eventos que reconcilian
   estado de BD; serialización manual con `JsonMapper` (Jackson 3) contra JSON Schema, no
   deserializer automático → criterio completo en [messaging-patterns.md](messaging-patterns.md).

@@ -5,39 +5,56 @@ explícitamente como tal: un agente no debe asumir infraestructura que no existe
 
 ## Topología
 
-```
-        ┌─────────────────────────────┐      ┌──────────────────────┐
-        │          arqui-web          │      │    arqui-web-vue     │
-        │  web :5174    ·  cms :5175  │      │  (Vue, LEGADO :5173, │
-        │        (React 19)           │      │    en retirada)      │
-        └──────────────┬──────────────┘      └──────────┬───────────┘
-                       │ REST + JWT (directo HOY;       │ REST + JWT
-                       │ cutover al gateway pendiente)  │
-                       └───────────────┬────────────────┘
-              ┌────────────────────────┼──────────────────────────────────────────────────────┐
-              │  gateway :8080  /api/**│(SCG reactivo)                                         │
-              │  CORS · JWT edge · X-Trace-Id · traza W3C                                      │
-              └───────┬────────────────┬───────────────┬───────────────┬───────────────┬────────┘
-                      ▼                ▼               ▼               ▼               ▼
-               ┌─────────────┐  ┌─────────────┐ ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
-               │  user-ms    │  │ catalog-ms  │ │ notification-ms  │ │  product-ms       │ │  order-ms         │
-               │  REST :8081 │  │ REST :8083  │ │ REST + SSE :8082 │ │  REST :8085       │ │  REST :8084       │──► SMTP mailpit
-               │  JWT + JWKS │  │ gRPC :9090  │ │                  │ │  JWT + JWKS       │ │  JWT + JWKS       │    :1025 (local)
-               └─────────────┘  └──┬──────────┘ └──────────────────┘ └────┬──────────────┘ └──┬───────────┬────┘
-                                   └──► Redis (caché)                    └──► Kafka (outbox)   │           └──► Kafka (outbox + consumer)
-                                                                                                └──► Redis (carrito)
+```mermaid
+flowchart TB
+    subgraph FRONT["Frontends"]
+        WEB["arqui-web · React 19<br/>web :5174 · cms :5175"]
+        VUE["arqui-web-vue<br/>LEGADO :5173, en retirada"]
+    end
+
+    GW["gateway :8080 · /api/** (SCG reactivo)<br/>CORS · JWT edge · X-Trace-Id · traza W3C"]
+
+    subgraph MICROS["Microservicios"]
+        USER["user-ms · REST :8081<br/>emite JWT RS256 · publica JWKS"]
+        CAT["catalog-ms · REST :8083 · gRPC :9090<br/>masterdata"]
+        NOTIF["notification-ms · REST + SSE :8082<br/>email · SMS · push web"]
+        PROD["product-ms · REST :8085<br/>fichas y precios"]
+        ORDER["order-ms · REST :8084<br/>carrito · pedidos · stock · payment"]
+        BILL["billing-ms · REST :8086<br/>facturas · PDF"]
+    end
+
+    subgraph INFRA["Infraestructura"]
+        KAFKA{{"Kafka :9092"}}
+        REDIS{{"Redis :6379"}}
+        SMTP{{"SMTP mailpit :1025"}}
+    end
+
+    WEB -->|"REST + JWT (directo HOY;<br/>cutover al gateway pendiente)"| USER
+    VUE -->|REST + JWT| USER
+    WEB --> GW
+    GW --> USER & CAT & NOTIF & PROD & ORDER & BILL
+
+    CAT -->|caché| REDIS
+    ORDER -->|carrito| REDIS
+    NOTIF -->|Pub/Sub push web| REDIS
+    PROD -->|outbox| KAFKA
+    ORDER -->|outbox + consumer| KAFKA
+    KAFKA -->|OrderPaid| NOTIF
+    KAFKA -->|OrderPaid| BILL
+    NOTIF --> SMTP
 ```
 
 El gateway rutea `/api/auth|users → user-ms`, `/api/catalog → catalog-ms (/api/v1)`,
-`/api/notifications → notification-ms`, `/api/products → product-ms`, `/api/cart|orders|stock|payments|admin → order-ms`
-(sin rewrite: cada micro expone la misma ruta que el gateway; `/api/products/published/**` y
+`/api/notifications → notification-ms`, `/api/products → product-ms`,
+`/api/cart|orders|stock|coupons|payments|admin → order-ms` y `/api/invoices → billing-ms`
+(sin rewrite salvo catalog y notification; `/api/products/published/**` y
 `/api/payments/bank-callback` son públicas también en el edge). Los frontends todavía llaman a
 user-ms en directo; el cutover a `:8080` llega con el cierre de la fase 1 (por eso el CORS
 por-micro sigue vivo).
 
-BDs (database-per-service lógico, 5 BDs en un Postgres local):
+BDs (database-per-service lógico, 6 BDs en un Postgres local):
 `user-ms → userdb` · `catalog-ms → catalogdb` · `notification-ms → notificationdb` ·
-`product-ms → productdb` · `order-ms → orderdb`.
+`product-ms → productdb` · `order-ms → orderdb` · `billing-ms → billingdb`.
 
 ## Comunicación síncrona (REST / gRPC)
 
@@ -46,9 +63,11 @@ BDs (database-per-service lógico, 5 BDs en un Postgres local):
 | arqui-web (web y cms) | user-ms :8081 | REST + JWT | login, gestión de usuarios (`VITE_API_BASE_URL`) |
 | arqui-web (web) | order-ms :8084 (vía gateway) | REST + JWT | carrito, checkout, pago, consulta de pedidos |
 | arqui-web (cms) | order-ms :8084 (vía gateway) | REST + JWT (ROLE_ADMIN) | backoffice: listado/detalle de pedidos, ship/deliver (`/api/admin/orders/**`) y consulta/entrada de stock (`/api/stock/**`) — fase 4 |
+| arqui-web (web) | billing-ms :8086 (vía gateway) | REST + JWT | factura del pedido y descarga del PDF (dueño) — fase 4 |
+| arqui-web (cms) | billing-ms :8086 (vía gateway) | REST + JWT (ROLE_ADMIN) | listado paginado de facturas (`GET /api/invoices`) — fase 4 |
+| arqui-web (cms) | product-ms :8085 (vía gateway) | REST + JWT (ROLE_ADMIN) | alta y gestión de fichas de producto y precios — fase 1 |
+| arqui-web (web) | notification-ms :8082 (vía gateway) | SSE + JWT | stream de notificaciones en tiempo real (toasts) — fase 5 |
 | — | catalog-ms :8083 / :9090 | REST / gRPC | **expuesto sin consumidor interno hoy**; clientes externos o futuros |
-| — | notification-ms :8082 | REST / SSE | **expuesto sin llamante cableado hoy** |
-| — | product-ms :8085 | REST | **expuesto sin llamante cableado hoy**; el CMS lo consumirá en fase 3 |
 | banco mock (ACL de order-ms) | order-ms :8084 (`/api/payments/bank-callback`) | REST, sin JWT (HMAC) | callback asíncrono del cobro |
 
 gRPC solo lo expone catalog-ms (:9090). Ningún módulo del monorepo lo consume todavía.
@@ -101,7 +120,7 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
 ## Persistencia
 
 - **Database-per-service, sagrado**: `userdb`, `catalogdb`, `notificationdb`, `productdb`,
-  `orderdb`. En local son 5 BDs lógicas en un único Postgres
+  `orderdb`, `billingdb`. En local son 6 BDs lógicas en un único Postgres
   ([docker/postgres/init](../docker/postgres/init)); en despliegue real serían instancias
   separadas. Ningún micro toca la BD de otro.
 - Migraciones de BD → convención común en [conventions.md](conventions.md).
@@ -135,7 +154,7 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
 
 ## Trazabilidad (estado real)
 
-- **Trazas W3C activas en los 6 servicios** (Micrometer Tracing + bridge OTel). El gateway
+- **Trazas W3C activas en los 7 servicios** (Micrometer Tracing + bridge OTel). El gateway
   continúa el `traceparent` entrante o inicia traza nueva, y la propaga a los micros — la
   inyección de la cabecera la hace el propio tracer (Spring Cloud Gateway), no código manual.
   El mismo traceId aparece en los logs de todos los saltos y vuelve al cliente en `X-Trace-Id`
@@ -148,13 +167,13 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
   (gateway, product, order, notification) no lo sufren: el starter incluye el bridge. En Boot 3
   (user-ms) basta el bridge. En el gateway (WebFlux) hace falta además
   `spring.reactor.context-propagation: auto` para que traceId/spanId lleguen al MDC.
-- **Logs unificados**: los 6 servicios comparten `logback-spring.xml` y patrón
+- **Logs unificados**: los 7 servicios comparten `logback-spring.xml` y patrón
   `[app,traceId,spanId,x-external-request-id,userId:...]`; el userId lo extrae el gateway
   del JWT validado y viaja como cabecera `x-user-id` que Micrometer Baggage vuelca al MDC
   de cada micro (sin filtros) — convención completa en
-  [conventions.md](conventions.md#logging-unificado-en-los-6-servicios).
+  [conventions.md](conventions.md#logging-unificado-en-los-7-servicios).
 - **Backend LGTM en el compose**: hay collector escuchando — el contenedor
-  `grafana/otel-lgtm` (Grafana+Loki+Tempo+Prometheus, OTLP :4318). **5 de los 6 servicios
+  `grafana/otel-lgtm` (Grafana+Loki+Tempo+Prometheus, OTLP :4318). **5 de los 7 servicios
   exportan las 3 señales** (gateway, user-ms, product-ms, order-ms, notification-ms); **solo
   falta catalog-ms**. Los Boot 4 usan el starter oficial `spring-boot-starter-opentelemetry`
   (incluye el bridge) y user-ms, sin starter en Boot 3.5, las piezas sueltas (exporter OTLP +

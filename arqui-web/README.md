@@ -68,9 +68,18 @@ Cada app tiene su `.env` (plantilla en `.env.example`):
 | cms | `VITE_API_BASE_URL` | `http://localhost:8080/api` |
 | cms | `VITE_WEB_URL` | `http://localhost:5174` |
 
-Todas las llamadas pasan por el **gateway** (`:8080`), nunca directas a los micros. El gateway
-enruta `/api/auth/**` y `/api/users/**` a user-ms (con `StripPrefix=1`) y `/api/products/**` a
-product-ms (sin rewrite, misma ruta). Ver [arqui-gateway/src/main/resources/application.yml](../arqui-gateway/src/main/resources/application.yml).
+Todas las llamadas pasan por el **gateway** (`:8080`), nunca directas a los micros:
+
+| Prefijo | Micro | Reescritura |
+|---|---|---|
+| `/api/auth/**`, `/api/users/**` | user-ms | `StripPrefix=1` |
+| `/api/catalog/**` | catalog-ms | → `/api/v1/…` |
+| `/api/notifications/**` (incluido el stream SSE) | notification-ms | → `/notifications/…` |
+| `/api/products/**` | product-ms | sin rewrite |
+| `/api/cart|orders|stock|coupons|payments|admin/**` | order-ms | sin rewrite |
+| `/api/invoices/**` | billing-ms | sin rewrite |
+
+Fuente de verdad: [arqui-gateway/src/main/resources/application.yml](../arqui-gateway/src/main/resources/application.yml).
 
 ## Stack
 

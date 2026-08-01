@@ -12,6 +12,8 @@ Workspace de referencia con arquitectura hexagonal multi-módulo (Java 21/25 + S
 | `arqui-notification-ms/` | Notificaciones por email, SMS y web (SSE) | Java 25 · Boot 4 |
 | `arqui-product-ms/` | Ficha de producto y precio — fuente de verdad de la tienda | Java 25 · Boot 4.1 |
 | `arqui-order-ms/` | Carrito, checkout, pedidos, stock/reservas, pago con banco mock | Java 25 · Boot 4.1 |
+| `arqui-billing-ms/` | Facturación: factura simplificada inmutable desde `OrderPaid`, PDF bajo demanda | Java 25 · Boot 4.1 |
+| `arqui-platform/` | Plataforma compartida (librería, no se despliega): BOM + `arqui-security-starter` | Java 25 · Boot 4.1 |
 | `arqui-web/` | Frontend (React 19 + Vite + TanStack Router + shadcn/ui) | Node |
 | `arqui-web-vue/` | Frontend legado (Vue 3 + PrimeVue) — reemplazado por `arqui-web/` | Node |
 | `docker/` | Entorno local unificado (compose con profiles) | — |
@@ -21,10 +23,12 @@ Cada micro sigue el patrón multi-módulo Maven: `domain` (Java puro) → `appli
 
 ## Arquitectura
 
-Estado tras **fase 2** (product-ms + order-ms operativos; trazo continuo = operativo,
-punteado = diseñado pero sin cablear — masterdata de catalog-ms y consumo de notification-ms
-llegan en fase 3). El detalle vive en [docs/architecture.md](docs/architecture.md) y las
-premisas que justifican el diseño en [docs/design-drivers.md](docs/design-drivers.md).
+Estado tras **fase 6** (trazo continuo = operativo, punteado = diseñado pero sin cablear).
+La compra completa funciona punta a punta: checkout en order-ms → `OrderPaid` por Kafka →
+notification-ms (email + push web SSE) y billing-ms (factura + PDF). Lo único que sigue
+punteado es la masterdata de catalog-ms, que aún no publica eventos. El detalle vive en
+[docs/architecture.md](docs/architecture.md) y las premisas que justifican el diseño en
+[docs/design-drivers.md](docs/design-drivers.md).
 
 ```mermaid
 flowchart TB
@@ -47,11 +51,15 @@ flowchart TB
         PROD["product-ms :8085
         fichas y precios · productdb · outbox"]
         ORDER["order-ms :8084
-        carrito (Redis) · pedidos · stock · módulo payment · orderdb"]
+        carrito (Redis) · pedidos · stock · cupones · módulo payment · orderdb"]
+        BILL["billing-ms :8086
+        factura inmutable desde OrderPaid · PDF · billingdb"]
         PAY(["banco (mock) — adapter del módulo payment,
         callback asíncrono HMAC"])
         KAFKA(["Kafka :9092 — bus de eventos
-        product-ms publica · order-ms publica y CONSUME (1er consumer real)"])
+        product-ms y order-ms publican · order-ms, notification-ms y billing-ms consumen"])
+        REDIS(["Redis :6379 — carrito y
+        Pub/Sub del push web (SSE multi-pod)"])
     end
 
     WEB -->|REST + JWT directo (cutover pendiente)| USER
@@ -59,15 +67,19 @@ flowchart TB
     WEB & CMS -.-> GW
     GW -->|/api/auth · /api/users| USER
     GW -->|/api/catalog| CAT
-    GW -->|/api/notifications| NOTIF
+    GW -->|/api/notifications · SSE| NOTIF
     GW -->|/api/products| PROD
-    GW -->|/api/cart · /api/orders · /api/stock · /api/payments| ORDER
+    GW -->|/api/cart · /api/orders · /api/stock · /api/coupons · /api/payments| ORDER
+    GW -->|/api/invoices| BILL
     CAT -.->|eventos masterdata — no implementado| KAFKA
     PROD -->|ProductPublished · PriceChanged · outbox| KAFKA
     ORDER -->|OrderPaid · OrderExpired · outbox| KAFKA
-    KAFKA -.->|OrderPaid — sin consumidor todavía| NOTIF
+    KAFKA -->|OrderPaid · OrderShipped · OrderDelivered| NOTIF
+    KAFKA -->|OrderPaid → factura| BILL
     KAFKA -->|"Product* (idempotente + DLQ)"| ORDER
     ORDER --> PAY
+    ORDER --> REDIS
+    NOTIF -->|push SSE a la web| REDIS
 
     class CAT disenado
 ```
@@ -132,6 +144,7 @@ Qué hace, en orden:
   ✓ catalog-ms listo        http://localhost:8083/api/v1/openapi/ui.html
   ✓ product-ms listo        http://localhost:8085/swagger-ui/index.html
   ✓ order-ms listo          http://localhost:8084/swagger-ui/index.html
+  ✓ billing-ms listo        http://localhost:8086/swagger-ui/index.html
   ✓ web listo               http://localhost:5174
   ✓ cms listo               http://localhost:5175
 ```
@@ -178,12 +191,12 @@ por micro (`userdb`, `notificationdb`, `catalogdb`, `productdb`, `orderdb`) —
 
 ### Credenciales (entorno local)
 
-Usuario único de BD para las cinco bases lógicas — credenciales de desarrollo,
+Usuario único de BD para las seis bases lógicas — credenciales de desarrollo,
 no usar en cloud/producción:
 
 | Recurso | Usuario | Password |
 |---|---|---|
-| PostgreSQL (`userdb`, `catalogdb`, `notificationdb`, `productdb`, `orderdb`) | `arqui_owner` | `arqui_password` |
+| PostgreSQL (`userdb`, `catalogdb`, `notificationdb`, `productdb`, `orderdb`, `billingdb`) | `arqui_owner` | `arqui_password` |
 | pgAdmin (http://localhost:5050) | `admin@admin.com` | `admin` |
 
 Para conectar pgAdmin a PostgreSQL: nuevo servidor → Host `postgres` (o
@@ -224,6 +237,7 @@ Más detalle en [arqui-user-ms/docs/security_design.md](arqui-user-ms/docs/secur
 | notification | 8082 | http://localhost:8082/swagger-ui/index.html |
 | product | 8085 | http://localhost:8085/swagger-ui/index.html |
 | order | 8084 | http://localhost:8084/swagger-ui/index.html |
+| billing | 8086 | http://localhost:8086/swagger-ui/index.html |
 | web (Vite) | 5174 | http://localhost:5174 |
 | cms (Vite) | 5175 | http://localhost:5175 |
 

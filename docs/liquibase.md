@@ -9,7 +9,7 @@ Liquibase es la herramienta de **migración versionada de esquemas de base de da
 
 ## 1. Dónde está inyectado y configurado
 
-Los cinco micros usan Liquibase, cada uno ilustrando una variante (todas válidas, ver §6):
+Los seis micros con BD propia usan Liquibase, cada uno ilustrando una variante (todas válidas, ver §6):
 
 ### arqui-catalog-ms — changelogs en el módulo de persistencia
 
@@ -84,6 +84,23 @@ Convención de user-ms: igual que catalog (XML estructurado, `ddl/` numerado 001
 > desde el changelog inicial — no fue necesario un changeset de migración porque el bug de
 > optimistic locking (ver [architecture.md](architecture.md#persistencia)) estaba en el
 > código de los adapters, no en el esquema.
+
+---
+
+### arqui-billing-ms — 5 tablas, DDL en `<sql>` crudo (fase 4)
+
+| Pieza | Fichero | Qué hace |
+|---|---|---|
+| Dependencia runtime | `arqui-billing-ms-boot/pom.xml` → `liquibase-core` **+ `spring-boot-liquibase`** | Mismo gotcha de Boot 4 que product/order: sin el segundo, `spring.liquibase.*` se ignora en silencio |
+| Changelogs | `arqui-billing-ms-boot/src/main/resources/db/changelogs/` | `changelog-0001-schema.xml`: las 5 tablas de `billingdb` (invoice, invoice_line, invoice_tax_line, invoice_series, processed_events) |
+| Estilo del DDL | mismo changelog | `<sql dbms="postgresql">` crudo en lugar de `<createTable>` — el esquema usa tipos y restricciones propios de Postgres y el SQL literal se lee mejor que su equivalente en XML |
+| Config runtime | `application.yml` → `spring.liquibase.change-log: classpath:db/changelog.xml` | Agregador único, mismo patrón que product/order. **Sin `contexts`**: billing no siembra datos de demo |
+| Tests | los IT de `boot` arrancan el contexto Spring completo con Liquibase real (patrón de order-ms) | El DDL de producción se ejercita en cada test |
+
+> **Sin `@Version` a propósito**: `Invoice` es un agregado *insert-only* (una factura emitida
+> no se modifica, I-3), así que no hay escrituras concurrentes que proteger y ninguna tabla
+> lleva columna `version`. `order_id`/`user_id` son referencias **lógicas sin FK real**: viven
+> en `orderdb`/`userdb` y database-per-service prohíbe la FK física.
 
 ---
 

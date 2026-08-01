@@ -1,12 +1,18 @@
 # Observabilidad — LGTM (Grafana + Loki + Tempo + Prometheus)
 
-> **Estado (2026-07-16): gateway, user-ms, product-ms, order-ms y notification-ms
-> instrumentados y verificados E2E — solo falta catalog-ms.** Las 3 señales de cada uno
+> **Estado (2026-08-01): gateway, user-ms, product-ms, order-ms y notification-ms
+> instrumentados y verificados E2E — faltan catalog-ms y billing-ms.** Las 3 señales de cada uno
 > llegan a Grafana con correlación traza↔logs. **El criterio de hecho del plan está
 > cumplido**: una compra por el gateway produce el waterfall `gateway → order-ms` en Tempo,
 > localizable con el `X-Trace-Id` que el edge devuelve al cliente, y desde ahí se salta a
 > los logs de Loki de ambos servicios ([plan](plans/2026-07-12-observabilidad-lgtm.md)).
 > **Plantillas: gateway/order-ms/notification-ms para Boot 4; user-ms para Boot 3.5.**
+>
+> **Los dos que faltan, por motivos distintos**: **billing-ms** (Boot 4.1) nació en la fase 4
+> sin instrumentar y sigue con el par `spring-boot-micrometer-tracing-opentelemetry` +
+> `micrometer-tracing-bridge-otel`; aplicarle el patrón de abajo es trabajo mecánico.
+> **catalog-ms** es Boot **4.0.6** (SDK OTel 1.55) y el appender alineado a ese SDK no es el
+> 2.28.x de Boot 4.1 — conviene instrumentarlo al subirlo a 4.1 para no arrastrar un pin.
 
 ## Qué hay desplegado
 
@@ -187,5 +193,5 @@ open "http://localhost:3000/a/grafana-exploretraces-app"
 
 Métricas tardan hasta 1 min (ciclo del registry OTLP); trazas ~5 s; logs ~1 s. Para ver
 logs con traceId sin tocar código: subir un logger a DEBUG en caliente por el endpoint
-`loggers` del actuator ([conventions.md](conventions.md#logging-unificado-en-los-6-servicios))
+`loggers` del actuator ([conventions.md](conventions.md#logging-unificado-en-los-7-servicios))
 y lanzar una petición.
