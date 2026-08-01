@@ -96,6 +96,7 @@ auto-carga para Claude Code.
 - `docs/plans/` — planes de implementación que afectan a varios proyectos o al workspace.
 - `docs/postman/` — colección Postman del sistema (`ARQUI`) + environment local. Importar ambos en Postman para probar las APIs.
 - La documentación **específica de un micro vive con el micro** (`<micro>/AGENTS.md` + `<micro>/docs/`), para que viaje con él si algún día se extrae a su propio repo. Ejemplo: [arqui-user-ms/docs/](arqui-user-ms/docs/) (diseño de seguridad, guidelines hexagonales, planes propios).
+- `scripts/check-mermaid.py` — valida los diagramas Mermaid de todos los `.md` antes de commitear (un diagrama roto no falla el build: se descubre al abrir el fichero). Convención y reglas en [docs/conventions.md](docs/conventions.md#otras-convenciones-transversales).
 
 ## Arranque rápido para desarrollo: `start-all.sh` (recomendado)
 

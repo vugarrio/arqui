@@ -195,3 +195,13 @@ order-ms :8084, product-ms :8085.
   sin Lombok; no lo introduzcas ahí sin la misma revisión.
 - Frontend oficial: `arqui-web/` (npm workspaces, React 19); su stack y estructura interna
   viven en su propio [AGENTS.md](../arqui-web/AGENTS.md), no aquí.
+- **Diagramas en Mermaid, no ASCII** (bloques ` ```mermaid `): se renderizan en GitHub, VS
+  Code e IDEs, y se revisan en diff como texto. Dos reglas que evitan el `Parse error` que
+  solo se ve al abrir el fichero: **entrecomilla las etiquetas de flecha** que lleven
+  paréntesis o corchetes (`A -->|"REST + JWT (pendiente)"| B`, porque `(` suelto arranca una
+  forma de nodo) y **parte el texto de los nodos con `<br/>`**, nunca con un salto de línea
+  literal. Antes de commitear un `.md` con diagramas:
+
+  ```bash
+  python3 scripts/check-mermaid.py        # 0 = correcto · 1 = hay algo que corregir
+  ```
