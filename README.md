@@ -40,46 +40,36 @@ flowchart TB
     end
 
     subgraph HOY["Operativo hoy"]
-        GW["gateway :8080 — punto único /api/**
-        SCG reactivo · JWT edge · X-Trace-Id"]
-        USER["user-ms :8081
-        emite JWT RS256 · publica JWKS"]
-        CAT["catalog-ms :8083
-        masterdata · resource server"]
-        NOTIF["notification-ms :8082
-        emails · resource server"]
-        PROD["product-ms :8085
-        fichas y precios · productdb · outbox"]
-        ORDER["order-ms :8084
-        carrito (Redis) · pedidos · stock · cupones · módulo payment · orderdb"]
-        BILL["billing-ms :8086
-        factura inmutable desde OrderPaid · PDF · billingdb"]
-        PAY(["banco (mock) — adapter del módulo payment,
-        callback asíncrono HMAC"])
-        KAFKA(["Kafka :9092 — bus de eventos
-        product-ms y order-ms publican · order-ms, notification-ms y billing-ms consumen"])
-        REDIS(["Redis :6379 — carrito y
-        Pub/Sub del push web (SSE multi-pod)"])
+        GW["gateway :8080 — punto único /api/**<br/>SCG reactivo · JWT edge · X-Trace-Id"]
+        USER["user-ms :8081<br/>emite JWT RS256 · publica JWKS"]
+        CAT["catalog-ms :8083<br/>masterdata · resource server"]
+        NOTIF["notification-ms :8082<br/>emails · push web SSE · resource server"]
+        PROD["product-ms :8085<br/>fichas y precios · productdb · outbox"]
+        ORDER["order-ms :8084<br/>carrito · pedidos · stock · cupones · módulo payment · orderdb"]
+        BILL["billing-ms :8086<br/>factura inmutable desde OrderPaid · PDF · billingdb"]
+        PAY(["banco (mock) — adapter del módulo payment,<br/>callback asíncrono HMAC"])
+        KAFKA(["Kafka :9092 — bus de eventos<br/>product-ms y order-ms publican · order-ms, notification-ms y billing-ms consumen"])
+        REDIS(["Redis :6379 — carrito y<br/>Pub/Sub del push web (SSE multi-pod)"])
     end
 
-    WEB -->|REST + JWT directo (cutover pendiente)| USER
-    CMS -->|REST + JWT directo (cutover pendiente)| USER
+    WEB -->|"REST + JWT directo (cutover pendiente)"| USER
+    CMS -->|"REST + JWT directo (cutover pendiente)"| USER
     WEB & CMS -.-> GW
-    GW -->|/api/auth · /api/users| USER
-    GW -->|/api/catalog| CAT
-    GW -->|/api/notifications · SSE| NOTIF
-    GW -->|/api/products| PROD
-    GW -->|/api/cart · /api/orders · /api/stock · /api/coupons · /api/payments| ORDER
-    GW -->|/api/invoices| BILL
-    CAT -.->|eventos masterdata — no implementado| KAFKA
-    PROD -->|ProductPublished · PriceChanged · outbox| KAFKA
-    ORDER -->|OrderPaid · OrderExpired · outbox| KAFKA
-    KAFKA -->|OrderPaid · OrderShipped · OrderDelivered| NOTIF
-    KAFKA -->|OrderPaid → factura| BILL
+    GW -->|"/api/auth · /api/users"| USER
+    GW -->|"/api/catalog"| CAT
+    GW -->|"/api/notifications · SSE"| NOTIF
+    GW -->|"/api/products"| PROD
+    GW -->|"/api/cart · /api/orders · /api/stock · /api/coupons · /api/payments"| ORDER
+    GW -->|"/api/invoices"| BILL
+    CAT -.->|"eventos masterdata — no implementado"| KAFKA
+    PROD -->|"ProductPublished · PriceChanged · outbox"| KAFKA
+    ORDER -->|"OrderPaid · OrderExpired · outbox"| KAFKA
+    KAFKA -->|"OrderPaid · OrderShipped · OrderDelivered"| NOTIF
+    KAFKA -->|"OrderPaid → factura"| BILL
     KAFKA -->|"Product* (idempotente + DLQ)"| ORDER
     ORDER --> PAY
     ORDER --> REDIS
-    NOTIF -->|push SSE a la web| REDIS
+    NOTIF -->|"push SSE a la web"| REDIS
 
     class CAT disenado
 ```
