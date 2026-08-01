@@ -21,9 +21,6 @@
                 <artifactId>arqui-security-starter</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
-            <!-- El arqui-observability-starter se implemento y se DESCARTO (decision PO
-                 2026-07-20): la observabilidad vuelve al patron por-micro de
-                 docs/observability.md. Si algun dia vuelve, su entrada va aqui. -->
         </dependencies>
     </dependencyManagement>
 
