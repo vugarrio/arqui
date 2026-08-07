@@ -2,7 +2,7 @@
 
 Este documento explica el **porqué** de las decisiones de mensajería del monorepo. El **qué**
 implementa cada micro (topics, eventos, tablas) vive en
-[architecture.md](architecture.md#comunicación-asíncrona-eventos--order-ms-ya-produce-y-consume);
+[architecture.md](architecture.md#comunicación-asíncrona-eventos--2-productores-3-consumidores);
 aquí no se repite, solo se enlaza.
 
 ---
@@ -55,7 +55,7 @@ Dos tópicos, tres grupos de consumidores. Los tres consumidores comparten el mi
   `arqui.order.events`, nada les avisará — el parseo del envelope descarta en silencio lo
   que no reconoce.
 
-Detalle de eventos, tablas y JSON Schema por micro: [architecture.md](architecture.md#comunicación-asíncrona-eventos--order-ms-ya-produce-y-consume).
+Detalle de eventos, tablas y JSON Schema por micro: [architecture.md](architecture.md#comunicación-asíncrona-eventos--2-productores-3-consumidores).
 
 ---
 

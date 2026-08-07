@@ -9,9 +9,9 @@ Workspace de referencia con arquitectura hexagonal multi-módulo (Java 21/25 + S
 | `arqui-gateway/` | Punto único de entrada `/api/**` — Spring Cloud Gateway (reactivo), CORS, JWT en el edge, tracing | Java 25 · Boot 4.1 |
 | `arqui-catalog-ms/` | Catálogo de datos de referencia (países, provincias, localidades...) — REST + gRPC | Java 25 · Boot 4 |
 | `arqui-user-ms/` | Gestión de usuarios, roles y autenticación JWT | Java 21 · Boot 3.5 |
-| `arqui-notification-ms/` | Notificaciones por email, SMS y web (SSE) | Java 25 · Boot 4 |
+| `arqui-notification-ms/` | Notificaciones por email, SMS y **push web en tiempo real (SSE multi-pod)** | Java 25 · Boot 4 |
 | `arqui-product-ms/` | Ficha de producto y precio — fuente de verdad de la tienda | Java 25 · Boot 4.1 |
-| `arqui-order-ms/` | Carrito, checkout, pedidos, stock/reservas, pago con banco mock | Java 25 · Boot 4.1 |
+| `arqui-order-ms/` | Carrito, checkout, pedidos, stock/reservas, cupones, backoffice admin, pago con banco mock | Java 25 · Boot 4.1 |
 | `arqui-billing-ms/` | Facturación: factura simplificada inmutable desde `OrderPaid`, PDF bajo demanda | Java 25 · Boot 4.1 |
 | `arqui-platform/` | Plataforma compartida (librería, no se despliega): BOM + `arqui-security-starter` | Java 25 · Boot 4.1 |
 | `arqui-web/` | Frontend (React 19 + Vite + TanStack Router + shadcn/ui) | Node |
@@ -25,8 +25,11 @@ Cada micro sigue el patrón multi-módulo Maven: `domain` (Java puro) → `appli
 
 Estado tras **fase 6** (trazo continuo = operativo, punteado = diseñado pero sin cablear).
 La compra completa funciona punta a punta: checkout en order-ms → `OrderPaid` por Kafka →
-notification-ms (email + push web SSE) y billing-ms (factura + PDF). Lo único que sigue
-punteado es la masterdata de catalog-ms, que aún no publica eventos. El detalle vive en
+notification-ms (email + push web SSE) y billing-ms (factura + PDF); el envío desde el CMS
+publica `OrderShipped`/`OrderDelivered` y llega como toast a la web sin recargar. **Todo el
+tráfico de arqui-web pasa por el gateway** (cutover cerrado en fase 1); solo el legado
+`arqui-web-vue` sigue atacando a user-ms en directo. Lo único que sigue punteado es la
+masterdata de catalog-ms, que aún no publica eventos. El detalle vive en
 [docs/architecture.md](docs/architecture.md) y las premisas que justifican el diseño en
 [docs/design-drivers.md](docs/design-drivers.md).
 
@@ -52,18 +55,16 @@ flowchart TB
         REDIS(["Redis :6379 — carrito y<br/>Pub/Sub del push web (SSE multi-pod)"])
     end
 
-    WEB -->|"REST + JWT directo (cutover pendiente)"| USER
-    CMS -->|"REST + JWT directo (cutover pendiente)"| USER
-    WEB & CMS -.-> GW
-    GW -->|"/api/auth · /api/users"| USER
+    WEB & CMS -->|"REST + JWT · todo por el gateway"| GW
+    GW -->|"/api/auth · /api/users · /api/roles"| USER
     GW -->|"/api/catalog"| CAT
     GW -->|"/api/notifications · SSE"| NOTIF
     GW -->|"/api/products"| PROD
-    GW -->|"/api/cart · /api/orders · /api/stock · /api/coupons · /api/payments"| ORDER
+    GW -->|"/api/cart · /api/orders · /api/stock · /api/coupons · /api/payments · /api/admin"| ORDER
     GW -->|"/api/invoices"| BILL
     CAT -.->|"eventos masterdata — no implementado"| KAFKA
     PROD -->|"ProductPublished · PriceChanged · outbox"| KAFKA
-    ORDER -->|"OrderPaid · OrderExpired · outbox"| KAFKA
+    ORDER -->|"OrderPaid v2 · OrderExpired · OrderShipped · OrderDelivered · outbox"| KAFKA
     KAFKA -->|"OrderPaid · OrderShipped · OrderDelivered"| NOTIF
     KAFKA -->|"OrderPaid → factura"| BILL
     KAFKA -->|"Product* (idempotente + DLQ)"| ORDER
@@ -92,6 +93,8 @@ auto-carga para Claude Code.
 - [docs/index.md](docs/index.md) — router: "¿qué buscas? → dónde está".
 - [docs/architecture.md](docs/architecture.md) — topología real (puertos, REST/gRPC, estado de Kafka).
 - [docs/conventions.md](docs/conventions.md) — convenciones comunes a todos los proyectos.
+- [docs/observability.md](docs/observability.md) — las 3 señales a Grafana/Loki/Tempo/Prometheus: cómo instrumentar un micro, toggles por perfil y gotchas.
+- [arqui-platform/README.md](arqui-platform/README.md) — BOM + `arqui-security-starter`: cómo lo adopta un micro (fase 6).
 - `docs/liquibase.md` — cómo funcionan las migraciones de BD: configuración por micro, ejecución y recetario de cambios.
 - `docs/plans/` — planes de implementación que afectan a varios proyectos o al workspace.
 - `docs/postman/` — colección Postman del sistema (`ARQUI`) + environment local. Importar ambos en Postman para probar las APIs.
@@ -165,7 +168,7 @@ docker compose --profile catalog up -d
 docker compose --profile user up -d
 docker compose --profile notification up -d
 
-# Sistema completo (demos, pruebas e2e)
+# Todos los micros que tienen imagen (catalog, user y notification)
 docker compose --profile all up -d
 
 # Reset total (borra volúmenes; las BDs se re-inicializan)
@@ -175,10 +178,14 @@ docker compose down -v
 > **Requisito para los profiles de backends:** los Dockerfiles copian el JAR
 > desde `target/`, así que antes compila el micro correspondiente:
 > `mvn clean package -DskipTests`
+>
+> **Solo catalog-ms, user-ms y notification-ms tienen imagen en el compose.** Gateway,
+> product-ms, order-ms y billing-ms se arrancan en nativo (`start-all.sh` o el IDE): para una
+> demo punta a punta usa `./start-all.sh`, no `--profile all`.
 
 La infraestructura levanta **un solo PostgreSQL** con una base de datos lógica
-por micro (`userdb`, `notificationdb`, `catalogdb`, `productdb`, `orderdb`) —
-*database per service* se mantiene a nivel lógico en local.
+por micro (`userdb`, `notificationdb`, `catalogdb`, `productdb`, `orderdb`,
+`billingdb`) — *database per service* se mantiene a nivel lógico en local.
 
 ### Credenciales (entorno local)
 
@@ -194,11 +201,11 @@ Para conectar pgAdmin a PostgreSQL: nuevo servidor → Host `postgres` (o
 `localhost` si pgAdmin corre fuera de Docker), Port `5432`, Database `userdb`,
 Username/Password como arriba.
 
-> **Si ya tenías el volumen de Postgres creado antes de `productdb`/`orderdb`**
+> **Si ya tenías el volumen de Postgres creado antes de `productdb`/`orderdb`/`billingdb`**
 > (init solo corre en el primer arranque del volumen): créalas a mano con
 > `docker exec arqui_postgres psql -U arqui_owner -d postgres -c "CREATE DATABASE productdb WITH OWNER = arqui_owner ENCODING = 'UTF8';"`
-> y lo mismo con `orderdb` — o `docker compose down -v` para un reset total
-> (borra todos los datos).
+> y lo mismo con `orderdb` y `billingdb` — o `docker compose down -v` para un
+> reset total (borra todos los datos).
 
 ### Usuarios de la aplicación (seed)
 
@@ -218,10 +225,11 @@ Más detalle en [arqui-user-ms/docs/security_design.md](arqui-user-ms/docs/secur
 |---|---|---|
 | PostgreSQL 16 | 5432 | `arqui_owner` / `arqui_password` |
 | pgAdmin | 5050 | http://localhost:5050 — `admin@admin.com` / `admin` |
-| Redis (caché catalog) | 6379 | — |
+| Redis (caché de catalog, carrito de order, Pub/Sub del push web) | 6379 | — |
 | Mailpit (SMTP dev) | 1025 / 8025 | UI: http://localhost:8025 |
 | Kafka (KRaft) | 9092 | interno entre contenedores: `kafka:29092` |
 | kafka-ui | 8090 | http://localhost:8090 |
+| otel-lgtm (Grafana + Loki + Tempo + Prometheus) | 3000 · 4317/4318 (OTLP) | http://localhost:3000 — ver [docs/observability.md](docs/observability.md) |
 | gateway (`/api/**`) | 8080 | http://localhost:8080/actuator/health |
 | catalog REST / gRPC | 8083 / 9090¹ | http://localhost:8083/api/v1/openapi/ui.html |
 | user | 8081 | http://localhost:8081/swagger-ui/index.html |

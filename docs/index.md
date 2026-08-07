@@ -7,7 +7,7 @@
 | Arrancar todo en local | [README.md](../README.md) + `start-all.sh` |
 | Cómo interactúan los 7 servicios (puertos, REST/gRPC, eventos) | [architecture.md](architecture.md) |
 | Premisas del proyecto tienda (escala, requisitos reales, qué se aplaza) | [design-drivers.md](design-drivers.md) |
-| Arquitectura objetivo de la tienda (product-ms, order-ms, notification-ms y billing-ms **implementados**, fases 1-6; solo la masterdata de catalog-ms sigue diseñada) | [architecture.md](architecture.md#ampliación-tienda--arquitectura-objetivo-fases-1-2-implementadas-resto-diseñado) |
+| Arquitectura objetivo de la tienda (product-ms, order-ms, notification-ms y billing-ms **implementados**, fases 1-6; solo la masterdata de catalog-ms sigue diseñada) | [architecture.md](architecture.md#ampliación-tienda--estado-real-por-fases-0-6-implementadas) |
 | Análisis y diseño de product-ms (dominio, eventos, outbox, API) | [arqui-product-ms/docs/analysis.md](../arqui-product-ms/docs/analysis.md) + [design.md](../arqui-product-ms/docs/design.md) |
 | Análisis y diseño de order-ms (carrito, checkout, pago, stock, frontera de `payment`) | [arqui-order-ms/docs/analysis.md](../arqui-order-ms/docs/analysis.md) + [design.md](../arqui-order-ms/docs/design.md) |
 | Análisis y diseño de billing-ms (facturación — **implementado**, fase 4; pendiente E2E con frontends) | [arqui-billing-ms/docs/analysis.md](../arqui-billing-ms/docs/analysis.md) + [design.md](../arqui-billing-ms/docs/design.md) |

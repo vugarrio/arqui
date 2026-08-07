@@ -3,15 +3,19 @@
 #
 # ── QUÉ PASA AL EJECUTARLO ──────────────────────────────────────
 # `docker compose up -d` SIN profiles arranca SOLO la infraestructura:
-#   - postgres  → PostgreSQL 16 con 3 BDs lógicas: userdb, notificationdb,
-#                 catalogdb (las dos últimas las crea el script de
-#                 ./postgres/init SOLO en el primer arranque del volumen)
+#   - postgres  → PostgreSQL 16 con 6 BDs lógicas (database-per-service):
+#                 userdb (la crea POSTGRES_DB) + notificationdb, catalogdb,
+#                 productdb, orderdb y billingdb, que crea el script de
+#                 ./postgres/init SOLO en el primer arranque del volumen
 #   - pgadmin   → http://localhost:5050  (admin@admin.com / admin)
-#   - redis     → localhost:6379 (caché de catalog)
+#   - redis     → localhost:6379 (caché de catalog, carrito de order y
+#                 Pub/Sub del push web SSE de notification)
 #   - mailpit   → SMTP localhost:1025 · UI http://localhost:8025
 #                 (captura los emails que envía notification)
 #   - kafka     → localhost:9092 (KRaft, un broker; interno kafka:29092)
 #   - kafka-ui  → http://localhost:8090
+#   - lgtm      → Grafana http://localhost:3000 · OTLP :4318/:4317
+#                 (Grafana+Loki+Tempo+Prometheus, docs/observability.md)
 # Los backends NO arrancan: en el día a día se lanzan desde el IDE/Maven
 # contra esta infra (todas las configs 'local' ya apuntan a localhost).
 #
@@ -20,7 +24,7 @@
 #   docker compose --profile catalog up -d        → infra + catalog (8083, gRPC 9091)
 #   docker compose --profile user up -d           → infra + user (8081)
 #   docker compose --profile notification up -d   → infra + notification (8082)
-#   docker compose --profile all up -d            → sistema completo
+#   docker compose --profile all up -d            → infra + los TRES micros de arriba
 #   docker compose --profile all up -d --build    → ídem, reconstruyendo imágenes
 #   docker compose --profile all down             → para TODO (con profiles activos)
 #   docker compose down -v                        → además borra volúmenes
@@ -33,9 +37,15 @@
 #   mvn -f ../arqui-user-ms/pom.xml clean package -DskipTests
 #   mvn -f ../arqui-notification-ms/pom.xml clean package -DskipTests
 #
+# ── QUÉ NO ESTÁ AQUÍ ────────────────────────────────────────────
+# Solo catalog, user y notification tienen imagen en este compose.
+# gateway, product-ms, order-ms y billing-ms se arrancan en NATIVO
+# (../start-all.sh o el IDE): para una demo punta a punta de la tienda
+# usa ../start-all.sh, no `--profile all`.
+#
 # ── PUERTOS PUBLICADOS ──────────────────────────────────────────
 #   5432 postgres · 5050 pgadmin · 6379 redis · 1025/8025 mailpit
-#   9092 kafka · 8090 kafka-ui
+#   9092 kafka · 8090 kafka-ui · 3000 grafana · 4317/4318 OTLP
 #   8083 catalog REST · 9091 catalog gRPC · 8081 user · 8082 notification
 #
 # Usuario único de BD: arqui_owner (local dev). La separación por
@@ -84,7 +94,7 @@ services:
     networks:
       - arqui-network
 
-  # ── CACHÉ ─────────────────────────────────────────────────────
+  # ── REDIS (caché · carrito · Pub/Sub del push web) ────────────
   redis:
     image: redis:8.0-alpine
     container_name: arqui_redis

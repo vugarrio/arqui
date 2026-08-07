@@ -49,4 +49,4 @@ que las necesite; montarlas antes sería coste sin retorno. El diseño no debe i
 ## Dónde está el diseño que aplica estos drivers
 
 La topología objetivo de la tienda (product-ms, order-ms, catalog-ms como masterdata, flujos de
-eventos y fases) vive en [architecture.md](architecture.md#ampliación-tienda--arquitectura-objetivo-diseñada-no-implementada).
+eventos y fases) vive en [architecture.md](architecture.md#ampliación-tienda--estado-real-por-fases-0-6-implementadas).
