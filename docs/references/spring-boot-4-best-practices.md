@@ -189,8 +189,21 @@ librería entera.
 - Para no reportar todo: propiedades `management.observations.enable`, o beans
   **`ObservationPredicate`** para control fino (la observación se reporta solo si todos devuelven
   `true`).
-- 4.1 propaga el contexto de observación a métodos **`@Async`** y auto-configura convenciones de
+- 4.1 mejora la propagación de contexto a métodos **`@Async`** y auto-configura convenciones de
   observación para **Kafka y RabbitMQ**.
+
+> ⚠️ **`@Async` NO propaga el contexto solo — hay que activarlo.** Las release notes se leen como
+> si fuera automático; la documentación de referencia es explícita en que no lo es:
+> *"If you're working with `@Async` methods and the `AsyncTaskExecutor` is auto-configured, you
+> have to opt-in for context propagation using the `spring.task.execution.propagate-context`
+> property"*. Y si eres tú quien configura el `AsyncTaskExecutor`, entonces tienes que registrar
+> un bean **`ContextPropagatingTaskDecorator`** a mano. Sin una de las dos cosas, **todo trabajo
+> que salte a otro hilo pierde traceId y spanId**: los logs de ese tramo salen sin correlación y
+> el span no se enlaza con la traza padre. Es un fallo silencioso — nada peta, simplemente la
+> traza aparece cortada.
+>
+> Coste a tener en cuenta: el decorador añade sobrecarga por tarea y la propia doc desaconseja
+> usarlo en aplicaciones que ejecutan muchísimas tareas muy pequeñas.
 
 **Buena práctica transversal:** en producción, muestrear (no trazar el 100 %) y no exponer el
 actuator entero. Exponer solo lo necesario:
