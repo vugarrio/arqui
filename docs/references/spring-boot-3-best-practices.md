@@ -1,10 +1,16 @@
 ---
-description: Reglas y configuraciones base para microservicios con Spring Boot 3 distribuidos.
+description: Reglas base de Spring Boot 3.x — en este monorepo aplica SOLO a user-ms (ARCH-21).
 ---
 
 # Spring Boot 3.x - Reglas Base (ARCH-21)
 
-Esta skill define cómo debe configurarse y utilizarse Spring Boot 3.x en los módulos `infrastructure` y `boot`.
+Cómo debe configurarse y utilizarse Spring Boot 3.x en los módulos `infrastructure` y `boot`.
+
+> **Ámbito (2026-08): solo `arqui-user-ms`** (Boot 3.5 · Java 21), el único servicio del
+> monorepo que sigue en la línea 3.x. **No apliques este documento a un micro Boot 4**: Boot 4
+> cambia Jackson al paquete `tools.jackson`, modulariza los starters y añade clientes HTTP
+> declarativos. Para lo que dicen las fuentes externas sobre la línea 4.x, ver
+> [spring-boot-4-best-practices.md](spring-boot-4-best-practices.md).
 
 ## 1. Módulo `boot` vs `infrastructure`
 - `@SpringBootApplication` y el `application.yml` viven **exclusivamente** en el módulo `boot`.
@@ -61,7 +67,7 @@ public class RestClientConfig {
     }
 }
 
-@Adapter
+@Component
 @RequiredArgsConstructor
 public class ExternalApiAdapter implements FetchExternalDataPort {
     private final RestClient restClient;
