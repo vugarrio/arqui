@@ -80,7 +80,12 @@ build() {
   info "[${name}] Compilando..."
   # Quality gates (spotbugs, checkstyle, pmd, jacoco) desactivados: este script
   # es para arrancar en desarrollo, no para validar — eso es trabajo del CI
-  if JAVA_HOME="$java_home" mvn -f "$dir/pom.xml" install -DskipTests -q \
+  #
+  # maven.test.skip y NO -DskipTests: desde Boot 4.1 el plugin de Spring Boot solo
+  # reacciona a maven.test.skip para saltarse el procesado AOT de los tests. Con
+  # -DskipTests los tests no se ejecutan, pero el AOT de tests sí corre — build más
+  # lento sin ningún beneficio. maven.test.skip además ni siquiera los compila.
+  if JAVA_HOME="$java_home" mvn -f "$dir/pom.xml" install -Dmaven.test.skip=true -q \
       -Dspotbugs.skip=true -Dcheckstyle.skip=true -Dpmd.skip=true -Djacoco.skip=true \
       > "$log" 2>&1; then
     ok "Build OK"
