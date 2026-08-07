@@ -9,6 +9,16 @@ spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
 
+  # Timeouts de TODOS los clientes HTTP auto-configurados (RestClient.Builder). Crítico aquí:
+  # UserDirectoryOutAdapter llama a user-ms DESDE EL HILO DEL CONSUMER de Kafka. Sin timeout,
+  # un user-ms que acepta la conexión y no responde bloquea ese hilo para siempre y el consumer
+  # deja de procesar en silencio. Con timeout, la llamada falla → reintento con backoff → DLQ,
+  # que es la semántica de fallos que ya documenta el adapter.
+  http:
+    clients:
+      connect-timeout: ${HTTP_CONNECT_TIMEOUT:2s}
+      read-timeout: ${HTTP_READ_TIMEOUT:3s}
+
   # URLs y credenciales de infraestructura (BD, SMTP) viven en los perfiles
   # local/cloud, no aquí — ver docs/conventions.md#perfiles-de-configuración
   datasource:

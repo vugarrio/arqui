@@ -12,6 +12,22 @@ spring:
     virtual:
       enabled: true  # Virtual Threads: I/O-bound imperativo, sin WebFlux
 
+  task:
+    execution:
+      # El callback del banco (MockBankAdapter.scheduleCallback) es @Async: salta de hilo.
+      # Boot NO propaga el contexto de observación por su cuenta — hay que pedirlo aquí, o
+      # ese tramo pierde traceId/spanId y el span nace huérfano (fallo silencioso: nada
+      # falla, la traza sale cortada en Tempo). Ver docs/references/spring-boot-4-best-practices.md §8.
+      propagate-context: true
+
+  # Timeouts de TODOS los clientes HTTP auto-configurados (RestClient.Builder): sin esto,
+  # una llamada que no responde bloquea el hilo indefinidamente. Aquí el cliente es el
+  # adapter del banco mock, que postea el callback contra este mismo servicio.
+  http:
+    clients:
+      connect-timeout: ${HTTP_CONNECT_TIMEOUT:2s}
+      read-timeout: ${HTTP_READ_TIMEOUT:5s}
+
   datasource:
     driver-class-name: org.postgresql.Driver
     hikari:
