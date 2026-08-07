@@ -171,6 +171,27 @@ métricas, bulkheads, rate limiting, *fallbacks* elaborados), pero **sí elimina
 extra para el 80 % de los casos**: "reintenta esta llamada 3 veces" ya no justifica meter una
 librería entera.
 
+Atención a los nombres de los atributos, que no son los de `spring-retry`: es **`maxRetries`**
+(por defecto `3`, y el total de intentos es `1 + maxRetries`), más `delay` / `jitter` /
+`multiplier` / `maxDelay` en **milisegundos**, con variantes `...String` que aceptan formato de
+duración (`"5s"`, `"PT5S"`), *placeholders* y SpEL. Filtrado por `includes` / `excludes` /
+`predicate`.
+
+> ⚠️ **Gotcha de proxy: `@Retryable` en una implementación + proxy JDK = anotación muerta.** Es
+> AOP por proxy. Si el bean implementa una interfaz, el proxy por defecto es JDK dinámico
+> **basado en la interfaz**, y una `@Retryable` declarada en el método de la *implementación*
+> **no se aplica**: no reintenta, no avisa, no falla. El bean sigue siendo un proxy, así que
+> comprobar "¿es proxy?" no detecta el problema.
+>
+> Salidas, en orden de preferencia según la documentación: anotar la clase afectada con
+> **`@Proxyable(ProxyType.TARGET_CLASS)`** (`org.springframework.context.annotation`) para pedir
+> CGLIB solo en ese bean; o `@EnableResilientMethods(proxyTargetClass = true)` para forzarlo en
+> global, que la propia doc desaconseja frente a lo anterior. Poner la anotación en la interfaz
+> también funciona, pero mete el framework en el contrato.
+>
+> **Corolario:** cualquier anotación de este tipo merece un test que cuente los intentos reales.
+> Sin él no hay forma de distinguir "reintenta" de "parece que reintenta".
+
 ## 8. Observabilidad
 
 - Métricas y trazas van por **Micrometer Observation**; los tres pilares son logs, métricas y

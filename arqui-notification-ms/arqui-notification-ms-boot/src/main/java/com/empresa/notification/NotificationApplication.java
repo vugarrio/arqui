@@ -2,6 +2,7 @@ package com.empresa.notification;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.resilience.annotation.EnableResilientMethods;
 
 /**
  * Punto de entrada del microservicio de notificaciones.
@@ -16,6 +17,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  *   boot -> infra-output-channels -> application -> domain
  */
 @SpringBootApplication
+@EnableResilientMethods   // activa @Retryable del core (Framework 7): lo usa EmailOutAdapter
 public class NotificationApplication {
 
     public static void main(String[] args) {

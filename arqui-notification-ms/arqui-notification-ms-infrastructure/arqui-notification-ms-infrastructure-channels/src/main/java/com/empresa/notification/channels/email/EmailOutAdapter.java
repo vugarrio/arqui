@@ -5,8 +5,13 @@ import com.empresa.notification.domain.model.NotificationChannel;
 import com.empresa.notification.output.EmailSenderOutPort;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Proxyable;
+import org.springframework.context.annotation.ProxyType;
+import org.springframework.mail.MailAuthenticationException;
+import org.springframework.mail.MailParseException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -19,10 +24,14 @@ import org.springframework.stereotype.Component;
  * Para produccion se recomienda:
  * - Configurar autenticacion TLS/STARTTLS
  * - Anadir pool de conexiones SMTP si el volumen lo requiere
- * - Implementar retry con Resilience4j para fallos transitorios
  */
 @Slf4j
 @Component
+// CGLIB para ESTE bean, no en global. Con el proxy JDK por defecto (basado en la interfaz
+// EmailSenderOutPort) el @Retryable de abajo se ignora en silencio: la anotacion vive en la
+// implementacion, no en el port — y el port no puede llevarla, es del modulo application, que
+// ArchUnit mantiene libre de framework. Verificado por EmailOutAdapterRetryTest.
+@Proxyable(ProxyType.TARGET_CLASS)
 public class EmailOutAdapter implements EmailSenderOutPort {
 
     private final JavaMailSender mailSender;
@@ -34,7 +43,21 @@ public class EmailOutAdapter implements EmailSenderOutPort {
         this.fromAddress = fromAddress;
     }
 
+    /**
+     * Reintento de fallos transitorios del SMTP (Framework 7, sin Resilience4j: 3 intentos
+     * como mucho, 500 ms y 1 s de espera). Se excluye lo que reintentar NO arregla: mensaje
+     * mal formado y credenciales rechazadas.
+     *
+     * Ojo al encadenamiento: en el camino de Kafka (OrderPaid) esto queda DENTRO del
+     * reintento del consumer (DefaultErrorHandler, 5 x 2 s + DLQ), asi que los intentos se
+     * multiplican y cada uno retiene el hilo del listener — por eso los parametros son
+     * cortos y no los de un backoff largo. Donde de verdad aporta es en el camino REST
+     * (POST /notifications), que no tiene ninguna otra red: alli SendNotificationUseCaseImpl
+     * se traga el fallo y deja la Notification FAILED sin que nadie reintente.
+     */
     @Override
+    @Retryable(maxRetries = 2, delay = 500, multiplier = 2.0,
+            excludes = {MailParseException.class, MailAuthenticationException.class})
     public void send(Notification notification) {
         NotificationChannel.Email emailChannel = (NotificationChannel.Email) notification.getChannel();
 
