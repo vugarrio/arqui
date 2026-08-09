@@ -44,6 +44,69 @@ arqui-<micro>/
   ver [../.claude/agents/dev-backend-boot4.md](../.claude/agents/dev-backend-boot4.md) y
   [../arqui-product-ms/docs/design.md](../arqui-product-ms/docs/design.md).
 
+### Composition root: los casos de uso no llevan anotaciones Spring
+
+En product-ms, order-ms y billing-ms los `XxxUseCaseImpl` **no llevan `@Service` ni
+`@Transactional`**: son clases planas con constructor. Es `BeanConfiguration` en `boot` quien
+los declara como `@Bean` y quien pone la **frontera transaccional**, materializándola con un
+`ProxyFactory` + `TransactionInterceptor` (`PROPAGATION_REQUIRED`) — equivale a `@Transactional`
+en cada método del port, sin que `application` dependa de Spring. Referencia:
+[BeanConfiguration de product-ms](../arqui-product-ms/arqui-product-ms-boot/src/main/java/com/arqui/product/boot/config/BeanConfiguration.java).
+
+Por qué el proxy y no solo el `@Bean`: la transacción debe cubrir el `save` del agregado **y**
+la escritura de la outbox en el mismo commit (garantía del patrón Outbox). Sin el interceptor,
+la atomicidad sería una frase en el diseño.
+
+Consecuencias que hay que respetar al añadir un caso de uso:
+
+- Un use case que **no** muta estado se declara sin proxy (consulta simple).
+- Un use case que se invoca **dentro** de otro (p. ej. canje de cupón dentro del checkout) va
+  sin proxy propio: hereda la transacción del llamante.
+- Un `SELECT … FOR UPDATE` **exige** transacción activa; sin ella el lock se suelta al acabar
+  la sentencia y no serializa nada. Si tu adapter toma locks, el use case que lo llama tiene
+  que estar envuelto.
+
+notification-ms **no** sigue este patrón todavía (usa `@Service` en `application`) →
+[deuda D-1](technical-debt.md#d-1--notification-ms-no-cumple-la-convención-de-capa-de-aplicación).
+
+### Identidad: la genera el dominio, con UUID v7
+
+La identidad de un agregado **la crea el dominio antes de persistir**, nunca la BD ni el
+adapter. Un record como Value Object con factoría estática, validación en el compact
+constructor y `UuidCreator.getTimeOrderedEpoch()` de la librería aprobada
+(`com.github.f4b6a3:uuid-creator`, la única dependencia externa que el ArchUnit permite en
+`domain` junto a `java..`):
+
+```java
+public record ProductId(UUID value) {
+    public ProductId {
+        if (value == null) throw new InvalidProductDataException("El identificador es obligatorio");
+    }
+    public static ProductId newId() {
+        return new ProductId(UuidCreator.getTimeOrderedEpoch());   // UUID v7
+    }
+    public static ProductId of(String raw) { /* … */ }
+}
+```
+
+- **v7 y no v4**: los 48 bits de timestamp iniciales hacen que las inserciones caigan al final
+  del índice B-tree en vez de dispersarse. `UUID.randomUUID()` (v4) fragmenta el índice — no
+  se usa en ningún punto del monorepo, y no debe empezar a usarse.
+- **Prohibido**: secuencias, claves autoincrementales (`@GeneratedValue`, `SERIAL`) o ids
+  asignados por el adapter como identidad de un agregado. Hoy no hay ni una sola ocurrencia.
+- **Efecto de segundo orden**: como el `@Id` lo asigna el dominio, Spring Data JDBC no puede
+  deducir INSERT vs UPDATE por "id nulo" — lo decide por `@Version`. Por eso en los agregados
+  mutables el `@Version` no es opcional.
+- **Excepción legítima — masterdata de clave natural**: catalog-ms identifica sus catálogos
+  (tipos de vía, provincias, países) con el **código oficial** `String` de la normativa. El id
+  viene del dato, no del sistema; generar un UUID ahí destruiría la clave útil. Sigue sin
+  haber secuencia ni autoincremental.
+- Tablas que **no** son agregados (outbox, `processed_events`, auditoría) pueden generar su PK
+  en el adapter: no tienen identidad de dominio.
+
+Nombre de la factoría: `newId()` en los micros más recientes, `generate()` en user-ms,
+notification-ms y billing-ms. Para código nuevo, **`newId()`**.
+
 ## Raíces de paquete (estado real, aún sin unificar)
 
 | Micro | Raíz |

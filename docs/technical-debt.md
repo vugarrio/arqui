@@ -6,7 +6,8 @@ tiene un coste real o lo tendrá bajo carga.
 
 - **Última revisión:** 2026-08-09 (verificada contra el código, no contra la documentación).
 - **Regla:** una deuda que se cierra **se borra de aquí**, no se marca como hecha. El
-  histórico lo da git.
+  histórico lo da git. Los identificadores **no se reutilizan ni se renumeran**: un hueco en
+  la serie (hoy falta D-8) significa que esa deuda se cerró.
 - Lo que ya está decidido y documentado **no** es deuda: el criterio vive en
   [conventions.md](conventions.md) y [architecture.md](architecture.md).
 
@@ -21,8 +22,8 @@ tiene un coste real o lo tendrá bajo carga.
 | [D-5](#d-5--el-save-del-agregado-stockitem-reescribe-todas-las-reservas) | `save()` de `StockItem` reescribe todas las reservas | order-ms | Media |
 | [D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) | Sin BOM, sin security-starter, sin observabilidad | catalog-ms | Media |
 | [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico) | Sin `ArchitectureTest` (ArchUnit) | user-ms, notification-ms | Media |
-| [D-8](#d-8--criterio-de-persistencia-y-composition-root-sin-documentar) | Criterio no escrito en `conventions.md` | transversal | Baja |
 | [D-9](#d-9--dos-apis-distintas-para-el-mismo-sql-a-mano) | `JdbcClient` vs `NamedParameterJdbcTemplate` | billing-ms | Baja |
+| [D-10](#d-10--la-identidad-de-stockmovement-la-asigna-el-adapter) | Identidad de `StockMovement` asignada en infraestructura | order-ms | Baja |
 
 ---
 
@@ -203,27 +204,6 @@ es el orden correcto: primero el test que documenta la regla, luego el arreglo.
 
 ---
 
-## D-8 — Criterio de persistencia y composition root sin documentar
-
-**Severidad: baja** · transversal
-
-Dos criterios estructurales que se aplican en 4 micros y no estaban escritos en ningún `.md`:
-
-- **Cuándo bajar a SQL a mano** en vez de Spring Data. Ya recogido en
-  [architecture.md § Persistencia](architecture.md#persistencia) (2026-08-09).
-- **El composition root**: que los use cases no lleven `@Service` ni `@Transactional` y que la
-  frontera transaccional se ponga con `ProxyFactory` + `TransactionInterceptor` en `boot`.
-  Sigue viviendo **solo** en el javadoc de `BeanConfiguration`. Falta en
-  [conventions.md](conventions.md).
-
-**Por qué importa.** El micro siguiente decide por imitación de lo primero que abra. Así es
-como se produjo D-1.
-
-**Cómo se cierra.** Unas 10 líneas en `conventions.md` describiendo el patrón del composition
-root y enlazando al `BeanConfiguration` de product-ms como referencia.
-
----
-
 ## D-9 — Dos APIs distintas para el mismo SQL a mano
 
 **Severidad: baja** · `arqui-billing-ms`
@@ -237,5 +217,41 @@ hay dos formas de hacer lo mismo y ninguna documentada como preferente, así que
 adapter elige a cara o cruz.
 
 **Cómo se cierra.** Decidir `JdbcClient` como preferente para adapters **nuevos**, anotarlo en
-`conventions.md` junto a D-8, y **no** migrar los 13 existentes — una migración masiva sin
-cambio de comportamiento es riesgo puro a cambio de estética.
+[conventions.md](conventions.md) junto al resto del criterio de persistencia, y **no** migrar
+los 13 existentes — una migración masiva sin cambio de comportamiento es riesgo puro a cambio
+de estética.
+
+---
+
+## D-10 — La identidad de `StockMovement` la asigna el adapter
+
+**Severidad: baja** · `arqui-order-ms`
+
+La regla del monorepo es que **la identidad se genera en el dominio** (UUIDv7 vía
+`uuid-creator`), nunca en la BD ni en el adapter. Se cumple en los 9 VOs de identidad
+(`OrderId`, `ProductId`, `InvoiceId`…) sin una sola excepción — y en `StockMovement` no.
+
+`StockMovement` **es una clase de dominio** (`com.arqui.order.domain.stock.StockMovement`), el
+agregado la produce (`pullMovements()`), pero su `id` lo genera
+[JdbcStockMovementRepository](../arqui-order-ms/arqui-order-ms-infrastructure/arqui-order-ms-infrastructure-persistence/src/main/java/com/arqui/order/infrastructure/persistence/adapter/JdbcStockMovementRepository.java)
+en el `INSERT`. No lleva VO de identidad.
+
+**Por qué es defendible hoy.** Es el libro append-only (I-11): un movimiento es un evento
+inmutable, nadie lo referencia por id desde el dominio y el `id` es PK puramente técnica.
+Distinto del caso de la `outbox` o `payment_event`, que **no** son clases de dominio y por
+tanto no entran en la regla.
+
+**Por qué merece estar aquí.** El día que haga falta referenciar un movimiento concreto —una
+corrección de inventario, un asiento contable, una traza de auditoría que apunte a él— el id
+no existe hasta después de persistir, y el dominio no puede construir esa referencia. Se
+arregla entonces con un cambio que toca dominio, mapper, adapter y migración a la vez;
+hacerlo ahora cuesta un record de 10 líneas.
+
+**Cómo se cierra.** `StockMovementId` como los demás (record + `newId()` con
+`UuidCreator.getTimeOrderedEpoch()`), campo en `StockMovement`, y el adapter deja de generar
+nada. La columna `id` de `stock_movement` ya existe y ya es UUID: no hace falta migración de
+datos.
+
+**Decisión consciente alternativa:** si se acepta que el movimiento nunca será referenciable,
+vale con dejarlo — pero entonces **escríbelo** en el javadoc de `StockMovement` como decisión,
+no como omisión, y cierra esta entrada.
