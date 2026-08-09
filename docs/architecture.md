@@ -152,13 +152,52 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
   [arqui-order-ms/docs/design.md](../arqui-order-ms/docs/design.md#6-redis-para-el-carrito)); y
   **Pub/Sub de fanout SSE** en notification-ms (fase 5) — canal efímero, sin durabilidad: si no
   hay nadie escuchando, el mensaje se pierde y el replay lo cubre Postgres.
-- **Persistencia deliberadamente heterogénea**: user-ms usa JPA; product-ms, order-ms y
-  billing-ms (y los micros nuevos que les sigan) usan **Spring Data JDBC** — decisión 2026-07-06, ver
+- **Persistencia deliberadamente heterogénea**: los dos micros legacy usan JPA; los cuatro
+  nuevos usan **Spring Data JDBC** — decisión 2026-07-06, ver
   [conventions.md](conventions.md#otras-convenciones-transversales).
-- **Optimistic locking correcto**: `@Version` viaja CON el agregado (se carga en
-  `reconstitute`, se sincroniza tras `save`) — nunca se relee de BD antes de guardar, o el
-  `@Version` no detecta conflictos de verdad (bug real cazado y corregido en order-ms,
-  2026-07-08). Aplica a cualquier adapter JDBC nuevo del monorepo.
+
+### Qué usa cada micro
+
+| Micro | BD | Mecanismo principal | SQL a mano |
+|---|---|---|---|
+| **user-ms** | `userdb` | **JPA / Hibernate** — `JpaRepository` + `Specification` | — |
+| **catalog-ms** | `catalogdb` (+ Redis caché) | **JPA / Hibernate** | — |
+| **product-ms** | `productdb` | **Spring Data JDBC** — `CrudRepository` | `NamedParameterJdbcTemplate` |
+| **order-ms** | `orderdb` (+ Redis carrito) | **Spring Data JDBC** — `CrudRepository`, `@MappedCollection` | `NamedParameterJdbcTemplate` |
+| **billing-ms** | `billingdb` | **Spring Data JDBC** — `CrudRepository` | **`JdbcClient`** (desviación, ver deuda) |
+| **notification-ms** | `notificationdb` | **Spring Data JDBC** — `CrudRepository` + `@Query` | `NamedParameterJdbcTemplate` |
+| **gateway** | — | sin persistencia | — |
+
+**Cuándo se baja a SQL a mano** (y solo en estos tres casos — fuera de ellos, Spring Data):
+
+1. **`SELECT … FOR UPDATE`**: un `@Query` propio no puebla la colección `@MappedCollection`,
+   así que devolvería el agregado mutilado. El adapter toma el lock sobre las filas raíz con
+   SQL y **acto seguido** carga el agregado completo con `findAllById`.
+2. **Tablas que no son agregados**: read models (`product_replica`), libros append-only
+   (`stock_movement`), `outbox`, `processed_events`. No tienen identidad de dominio ni
+   versión; un `CrudRepository` ahí es ceremonia.
+3. **Búsqueda paginada con filtros dinámicos**: el número de condiciones varía por request —
+   ni derived query ni `@Query` estático lo cubren.
+
+### Optimistic locking por micro
+
+| Micro | Estrategia | Agregados con `@Version` | Lock pesimista | Conflicto → |
+|---|---|---|---|---|
+| **order-ms** | `@Version` + `FOR UPDATE` donde la contención **es la norma** | `Order`, `StockItem`, `PaymentIntent`, `Coupon`, `CouponRedemption` | `stock_item` (decisión 5 / I-7), `promo_coupon` (D-F4-2) | `409 CONFLICT` en REST; el scheduler de expiración lo **ignora** (es el perdedor esperado de la carrera con el pago) |
+| **product-ms** | `@Version` | `Product` | — | `409 CONFLICT` |
+| **billing-ms** | **Ninguna, a propósito**: el agregado es insert-only (I-3), un `@Version` haría que `save()` intentara UPDATE | — | `invoice_series` `FOR UPDATE` (numeración sin huecos, I-1) | — |
+| **notification-ms** | Ninguna. `Persistable`/`isNew` solo distingue INSERT de UPDATE con id asignado — **no es control de concurrencia** | — | — | — |
+| **user-ms** | **Ninguna** ⚠️ | — | — | last-write-wins silencioso → [deuda](technical-debt.md) |
+| **catalog-ms** | **Ninguna** ⚠️ | — | — | last-write-wins silencioso → [deuda](technical-debt.md) |
+
+Dos reglas que valen para cualquier adapter nuevo:
+
+- **El `@Version` viaja CON el agregado** (se carga en `reconstitute`, se sincroniza tras
+  `save`) — nunca se relee de BD antes de guardar, o deja de detectar conflictos de verdad
+  (bug real cazado y corregido en order-ms, 2026-07-08).
+- **El `FOR UPDATE` exige transacción activa.** Sin ella el lock se suelta al acabar la
+  sentencia y es decorativo. La frontera transaccional la pone `BeanConfiguration` en `boot`,
+  no el adapter.
 
 ## Autenticación (estado real)
 

@@ -202,14 +202,20 @@ order-ms :8084, product-ms :8085.
   estado de BD; serialización manual con `JsonMapper` (Jackson 3) contra JSON Schema, no
   deserializer automático → criterio completo en [messaging-patterns.md](messaging-patterns.md).
 - **Database-per-service**: ver [architecture.md](architecture.md#persistencia).
-- **Persistencia**: user-ms usa JPA; **los micros nuevos usan Spring Data JDBC** (decisión
-  2026-07-06, empezando por product-ms, seguido por order-ms) — persistencia orientada al
-  agregado, sin proxies ni lazy-loading entre agregados. No mezcles JPA y JDBC dentro de un
-  mismo micro.
+- **Persistencia**: los micros legacy (user-ms, catalog-ms) usan JPA; **los nuevos usan
+  Spring Data JDBC** (decisión 2026-07-06, empezando por product-ms) — persistencia orientada
+  al agregado, sin proxies ni lazy-loading entre agregados. No mezcles JPA y JDBC dentro de un
+  mismo micro. Bajar a SQL a mano (`JdbcClient` / `NamedParameterJdbcTemplate`) es legítimo en
+  tres casos y solo tres → **tabla por micro y criterio completo** en
+  [architecture.md § Persistencia](architecture.md#persistencia).
 - **Optimistic locking (`@Version`) correcto**: la versión de concurrencia viaja CON el
   agregado (se carga en `reconstitute`, nunca se relee de BD antes de guardar) y se sincroniza
   tras `save`. Releerla de BD en el adapter anula la detección de conflictos — bug real cazado
   y corregido en order-ms (2026-07-08); aplica a cualquier adapter JDBC nuevo del monorepo.
+  Cuando la contención **es la norma** (stock en campaña, cupón de campaña), el optimista no
+  es la herramienta: se usa `SELECT … FOR UPDATE`, que **exige transacción activa** para valer
+  de algo → **qué hace cada micro** en
+  [architecture.md § Optimistic locking por micro](architecture.md#optimistic-locking-por-micro).
 - **Lombok**: catalog-ms, user-ms y notification-ms lo usan. product-ms lo incorporó el
   2026-07-14 (revierte la decisión 2026-07-06 de "sin Lombok") — uso acotado a `@Slf4j` en
   la capa de aplicación, records siguen siendo el patrón para Value Objects. order-ms sigue
