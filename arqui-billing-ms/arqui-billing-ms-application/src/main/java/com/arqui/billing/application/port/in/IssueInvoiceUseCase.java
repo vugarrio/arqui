@@ -4,7 +4,7 @@ import com.arqui.billing.application.invoicing.command.IssueInvoiceCommand;
 
 /**
  * Emisión de la factura al consumir OrderPaid (design.md §5). Idempotente por partida
- * doble: eventId en processed_events (I-7) y unicidad de orderId (I-2). El boot envuelve
+ * doble: eventId en processed_events (I-7) y unicidad de orderId (I-2). El bootstrap envuelve
  * la implementación en UNA transacción: número, factura y marca de procesado, o nada.
  */
 public interface IssueInvoiceUseCase {

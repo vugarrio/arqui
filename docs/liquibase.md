@@ -11,13 +11,13 @@ Liquibase es la herramienta de **migración versionada de esquemas de base de da
 
 > **La convención (decisión PO 2026-08-10)** — antes esta sección decía que las variantes de cada
 > micro eran "todas válidas". Ya no: hay **una** forma, fijada en
-> [hexagonal-microservices-conventions.md §9.2](hexagonal-microservices-conventions.md#92-migraciones-el-esquema-es-del-adaptador-la-activación-es-de-boot).
+> [hexagonal-microservices-conventions.md §9.2](hexagonal-microservices-conventions.md#92-migraciones-el-esquema-es-del-adaptador-la-activación-es-de-bootstrap).
 >
 > | Pieza | Dónde |
 > |---|---|
 > | Changelogs | `<micro>-infrastructure-persistence-jdbc/src/main/resources/db/` |
 > | Dependencia | el mismo módulo, **`spring-boot-starter-liquibase`** (nunca `liquibase-core` solo) |
-> | Activación (`spring.liquibase.*`) | `<micro>-boot/src/main/resources/application*.yml` |
+> | Activación (`spring.liquibase.*`) | `<micro>-bootstrap/src/main/resources/application*.yml` |
 > | Separación por entorno | **`contexts` declarado en CADA profile**, nunca agregadores por entorno |
 >
 > **Un solo `db.changelog-master.xml` para todos los entornos**: el esquema no varía entre local,
@@ -71,7 +71,7 @@ Convención de notification: changesets con `<sql dbms="postgresql">` crudo + `<
 | Changelogs | `arqui-user-ms-infrastructure-jpa/src/main/resources/db/changelog/` | `db.changelog-master.xml` + `ddl/` + `dml/` + `data/mock-users.sql` — al estar en `src/main/resources` estándar no necesita trucos de empaquetado en el pom |
 | Config runtime | `application.yml` → `spring.liquibase.change-log: classpath:db/changelog/db.changelog-master.xml` | Común a todos los profiles |
 | Filtro por entorno | `application-local.yml` → `contexts: local` · `application-cloud.yml` → `contexts: cloud` | Los seeds de desarrollo (admin/user de prueba, 50 mocks) llevan `context="local"` y **nunca llegan a cloud**; los roles van sin context (datos de referencia universales) |
-| Tests | `…-infrastructure-jpa/src/test/…/LiquibaseMigrationsIntegrationTest` | Postgres real con Testcontainers, master completo con `contexts: local` y **`ddl-auto: validate`**: valida además que las `@Entity` cuadran con el esquema migrado. Los tests del módulo `boot` siguen con H2 + `create-drop` y Liquibase apagado — ahí no se prueban migraciones, y no hace falta |
+| Tests | `…-infrastructure-jpa/src/test/…/LiquibaseMigrationsIntegrationTest` | Postgres real con Testcontainers, master completo con `contexts: local` y **`ddl-auto: validate`**: valida además que las `@Entity` cuadran con el esquema migrado. Los tests del módulo `bootstrap` siguen con H2 + `create-drop` y Liquibase apagado — ahí no se prueban migraciones, y no hace falta |
 | Adopción de BDs legacy | `preConditions onFail="MARK_RAN"` en DDL y seeds | Las BDs creadas en la era `ddl-auto: update` no fallan: el changeset se marca como ejecutado sin tocar nada |
 
 Convención de user-ms: igual que catalog (XML estructurado, `ddl/` numerado 001-0xx, `dml/` 101-1xx) pero con dos añadidos didácticos: **`context` para separar seeds por entorno** y **`preConditions` de adopción** para migrar una BD que ya existía.
@@ -107,7 +107,7 @@ Convención de user-ms: igual que catalog (XML estructurado, `ddl/` numerado 001
 | Índices parciales | mismo changelog | expiración (`WHERE status='PENDING_PAYMENT'`) y "como mucho un intento de pago en vuelo" (`uq_pay_intent_in_flight ... WHERE status IN ('CREATED','SUBMITTED')`, I-12) — ambos exigen `PostgreSQL`, Liquibase los declara con `<sql>` crudo |
 | Config runtime | `application.yml` → `spring.liquibase.change-log: classpath:db/changelog.xml` | Agregador único, mismo patrón que product-ms |
 | Filtro por entorno | `application-local.yml` → `contexts: local` | Siembra de `md_tax_rate` solo en local |
-| Tests | los IT de `boot` (`AbstractIntegrationTest`) arrancan el contexto Spring completo con Liquibase real, no un espejo SQL — a diferencia de product-ms, aquí el DDL de producción se ejercita directamente en cada test |
+| Tests | los IT de `bootstrap` (`AbstractIntegrationTest`) arrancan el contexto Spring completo con Liquibase real, no un espejo SQL — a diferencia de product-ms, aquí el DDL de producción se ejercita directamente en cada test |
 
 > **Versión de concurrencia y Liquibase**: las 3 tablas de agregados con `@Version`
 > (`orders`, `stock_item`, `pay_payment_intent`) llevan su columna `version BIGINT NOT NULL`
@@ -125,7 +125,7 @@ Convención de user-ms: igual que catalog (XML estructurado, `ddl/` numerado 001
 | Changelogs | `arqui-billing-ms-infrastructure-persistence-jdbc/src/main/resources/db/changelogs/` | `changelog-0001-schema.xml`: las 5 tablas de `billingdb` (invoice, invoice_line, invoice_tax_line, invoice_series, processed_events) |
 | Estilo del DDL | mismo changelog | `<sql dbms="postgresql">` crudo en lugar de `<createTable>` — el esquema usa tipos y restricciones propios de Postgres y el SQL literal se lee mejor que su equivalente en XML |
 | Config runtime | `application.yml` → `spring.liquibase.change-log: classpath:db/changelog.xml` | Agregador único, mismo patrón que product/order. **Sin `contexts`**: billing no siembra datos de demo |
-| Tests | los IT de `boot` arrancan el contexto Spring completo con Liquibase real (patrón de order-ms) | El DDL de producción se ejercita en cada test |
+| Tests | los IT de `bootstrap` arrancan el contexto Spring completo con Liquibase real (patrón de order-ms) | El DDL de producción se ejercita en cada test |
 
 > **Sin `@Version` a propósito**: `Invoice` es un agregado *insert-only* (una factura emitida
 > no se modifica, I-3), así que no hay escrituras concurrentes que proteger y ninguna tabla

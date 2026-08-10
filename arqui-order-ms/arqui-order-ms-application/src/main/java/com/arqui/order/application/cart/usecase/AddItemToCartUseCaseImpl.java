@@ -16,7 +16,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-// Sin @Service/@Transactional: bean y frontera (no hay tx SQL; Redis) en boot (patrón user-ms).
+// Sin @Service/@Transactional: bean y frontera (no hay tx SQL; Redis) en bootstrap (patrón user-ms).
 public class AddItemToCartUseCaseImpl implements AddItemToCartUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(AddItemToCartUseCaseImpl.class);

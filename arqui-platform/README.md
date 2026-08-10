@@ -26,7 +26,7 @@ negocio, no es plataforma.
    cd arqui-platform && JAVA_HOME=$(/usr/libexec/java_home -v 25) mvn install
    ```
 
-2. **Importar el BOM** en el `dependencyManagement` del micro (el pom del boot, donde vivan
+2. **Importar el BOM** en el `dependencyManagement` del micro (el pom del bootstrap, donde vivan
    las deps de infraestructura):
 
    ```xml

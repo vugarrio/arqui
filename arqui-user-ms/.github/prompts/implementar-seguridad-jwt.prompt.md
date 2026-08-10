@@ -12,13 +12,13 @@ Analiza y modifica el sistema de seguridad JWT respetando la arquitectura hexago
 - `arqui-user-ms-infrastructure/src/main/java/com/empresa/user/infrastructure/config/SecurityConfig.java`
 - `arqui-user-ms-infrastructure/src/main/java/com/empresa/user/infrastructure/adapter/in/rest/security/JwtAuthenticationFilter.java`
 - `arqui-user-ms-infrastructure/src/main/java/com/empresa/user/infrastructure/adapter/out/security/JwtTokenAdapter.java`
-- `arqui-user-ms-boot/src/main/resources/application.yml`
+- `arqui-user-ms-bootstrap/src/main/resources/application.yml`
 
 ## Reglas obligatorias
 - JWT usa claim `roles`.
 - Los roles se manejan con prefijo `ROLE_`.
 - `SecurityConfig`, filtros y adapters de seguridad viven en `infrastructure`.
-- `boot` conserva properties y arranque; no se convierte en capa de implementación.
+- `bootstrap` conserva properties y arranque; no se convierte en capa de implementación.
 - Si hay inconsistencia entre generación y consumo del token, corrígela en ambos lados.
 
 ## Qué espero en la respuesta

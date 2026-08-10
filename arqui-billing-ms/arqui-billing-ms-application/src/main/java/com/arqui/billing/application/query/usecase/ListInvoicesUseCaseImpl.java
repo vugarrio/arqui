@@ -3,7 +3,7 @@ package com.arqui.billing.application.query.usecase;
 import com.arqui.billing.application.port.in.ListInvoicesUseCase;
 import com.arqui.billing.application.port.out.InvoiceRepository;
 
-// Sin @Service/@Transactional: bean y frontera transaccional en boot (patrón user-ms).
+// Sin @Service/@Transactional: bean y frontera transaccional en bootstrap (patrón user-ms).
 public class ListInvoicesUseCaseImpl implements ListInvoicesUseCase {
 
     private final InvoiceRepository invoiceRepository;

@@ -16,7 +16,7 @@ En lugar de delegar la concurrencia a nivel de Framework (Reactor), Java 21 lo s
 
 ### ¿Dónde está configurado en el proyecto?
 
-Se ha configurado en el archivo `application.yml` del módulo ejecutable central (`arqui-user-ms-boot/src/main/resources/application.yml`):
+Se ha configurado en el archivo `application.yml` del módulo ejecutable central (`arqui-user-ms-bootstrap/src/main/resources/application.yml`):
 
 ```yaml
 spring:
@@ -59,7 +59,7 @@ Luego, le pasa ese código súper optimizado al compilador de **GraalVM**, que e
 
 ### ¿Cómo habilitarlo en nuestro `pom.xml`?
 
-Como usamos un proyecto Custom Multi-Modulo, si deseas experimentar con imágenes nativas, debemos agregar en `<build><plugins>` del archivo `arqui-user-ms-boot/pom.xml` lo siguiente:
+Como usamos un proyecto Custom Multi-Modulo, si deseas experimentar con imágenes nativas, debemos agregar en `<build><plugins>` del archivo `arqui-user-ms-bootstrap/pom.xml` lo siguiente:
 
 ```xml
 <build>

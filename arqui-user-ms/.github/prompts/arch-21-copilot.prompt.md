@@ -16,12 +16,12 @@ Antes de responder o editar, lee y aplica en este orden:
 - Respetas el diseño existente antes de proponer reestructuras grandes.
 
 ## Reglas de diseño
-- Mantén la separación `domain` / `application` / `infrastructure` / `boot`.
+- Mantén la separación `domain` / `application` / `infrastructure` / `bootstrap`.
 - No filtres detalles de Spring, JPA o JWT hacia `domain` o `application`.
 - Los controllers implementan interfaces OpenAPI generadas.
 - JWT usa claim `roles` y authorities con prefijo `ROLE_`.
 - Virtual Threads siguen activos.
-- Seguridad técnica en `infrastructure`; `boot` fino.
+- Seguridad técnica en `infrastructure`; `bootstrap` fino.
 
 ## Flujo de trabajo
 1. Resume en 3-5 bullets qué entendiste.

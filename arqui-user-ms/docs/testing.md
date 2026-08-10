@@ -7,10 +7,10 @@ cobertura que no existe.
 
 | Tier | Dónde | Estado |
 |---|---|---|
-| Integración (contexto Spring + REST) | `arqui-user-ms-boot/src/test/java` (`AuthLoginIntegrationTest`) | ✓ existe |
+| Integración (contexto Spring + REST) | `arqui-user-ms-bootstrap/src/test/java` (`AuthLoginIntegrationTest`) | ✓ existe |
 | Unitarios de dominio puro | `arqui-user-ms-domain/src/test` | ✗ no hay aún |
 | Enforcement arquitectónico (ArchUnit) | — | ✗ no configurado (la policía es el compilador multi-módulo) |
-| Testcontainers | — | ✗ no usado; los tests de integración usan la configuración de test del boot |
+| Testcontainers | — | ✗ no usado; los tests de integración usan la configuración de test del bootstrap |
 
 Al añadir lógica de dominio nueva, el test unitario va en el módulo `domain` (sin Spring).
 
@@ -20,8 +20,8 @@ Al añadir lógica de dominio nueva, el test unitario va en el módulo `domain` 
 # Todo el micro (desde arqui-user-ms/)
 mvn test
 
-# Solo un módulo (p. ej. boot, donde viven los de integración)
-mvn -pl arqui-user-ms-boot -am test
+# Solo un módulo (p. ej. bootstrap, donde viven los de integración)
+mvn -pl arqui-user-ms-bootstrap -am test
 
 # Build completo sin tests (lo que hace start-all.sh)
 mvn install -DskipTests

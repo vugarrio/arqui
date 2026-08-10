@@ -61,7 +61,7 @@ public String determineNextAction(OrderStatus status) {
 En Spring Boot 3.2+, delega la concurrencia I/O bound a los hilos virtuales. 
 **No uses Virtual Threads para tareas CPU-bound** (como encriptación pesada o procesamiento masivo en memoria) — para eso sigue usando el ForkJoinPool o threads del SO.
 
-Actívalo en las propiedades del módulo `boot` (`application.yml`):
+Actívalo en las propiedades del módulo `bootstrap` (`application.yml`):
 ```yaml
 spring:
   threads:

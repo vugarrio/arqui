@@ -8,7 +8,7 @@ import org.springframework.data.jdbc.repository.config.EnableJdbcRepositories;
  * Un sub-paquete por dominio ({@code order}, {@code stock}, {@code payment}, {@code promotion},
  * {@code replica}, {@code event}); el scan cubre todos con un solo patrón, y los sub-paquetes
  * {@code payment} y {@code promotion} son además lo que mantiene verdes I-18 e I-25.
- * El DataSource lo autoconfigura Boot desde spring.datasource.* (perfiles en boot).
+ * El DataSource lo autoconfigura Boot desde spring.datasource.* (perfiles en bootstrap).
  */
 @Configuration
 @EnableJdbcRepositories(basePackages = "com.arqui.order.infrastructure.persistence")

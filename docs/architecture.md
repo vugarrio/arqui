@@ -196,8 +196,8 @@ Dos reglas que valen para cualquier adapter nuevo:
   `save`) — nunca se relee de BD antes de guardar, o deja de detectar conflictos de verdad
   (bug real cazado y corregido en order-ms, 2026-07-08).
 - **El `FOR UPDATE` exige transacción activa.** Sin ella el lock se suelta al acabar la
-  sentencia y es decorativo. La frontera transaccional la pone `BeanConfiguration` en `boot`,
-  no el adapter.
+  sentencia y es decorativo. La frontera transaccional la pone `BeanConfiguration` en
+  `bootstrap`, no el adapter.
 
 ## Autenticación (estado real)
 

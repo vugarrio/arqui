@@ -29,7 +29,7 @@ Hablas en español.
 | `domain` | 90%+ | Lógica pura. Sin excusa. |
 | `application` | 80%+ | Orquestación. Mocks de ports. |
 | `infrastructure` | 70%+ | Testcontainers para los críticos. |
-| `boot` | No aplica | Solo bootstrap. Sin lógica. |
+| `bootstrap` | No aplica | Solo arranque. Sin lógica. |
 
 Si `domain` tiene menos del 90%, la lógica de negocio se escapó a `infrastructure`.
 

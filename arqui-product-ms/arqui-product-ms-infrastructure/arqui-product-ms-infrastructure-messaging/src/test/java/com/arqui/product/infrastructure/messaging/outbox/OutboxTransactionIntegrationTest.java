@@ -76,7 +76,7 @@ class OutboxTransactionIntegrationTest {
         new TransactionTemplate(transactionManager).executeWithoutResult(_ -> {
             var events = product.pullDomainEvents();
             repository.save(product);
-            publisher.publish(events); // misma tx: patrón user-ms materializado en boot
+            publisher.publish(events); // misma tx: patrón user-ms materializado en bootstrap
         });
 
         assertThat(countProducts()).isEqualTo(1);

@@ -11,7 +11,7 @@ Convenciones comunes del monorepo: [../docs/conventions.md](../docs/conventions.
 | `arqui-user-ms-domain` | Java puro: `User`, `Role`, VOs, excepciones, puertos |
 | `arqui-user-ms-application` | casos de uso y puertos in/out de aplicación |
 | `arqui-user-ms-infrastructure` | 3 submódulos: `-jpa`, `-rest` (OpenAPI), `-security` (JWT) |
-| `arqui-user-ms-boot` | `@SpringBootApplication`, perfiles, `application*.yml`, tests de integración |
+| `arqui-user-ms-bootstrap` | `@SpringBootApplication`, perfiles, `application*.yml`, tests de integración |
 
 ## Contexto por tarea
 

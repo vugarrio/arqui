@@ -38,7 +38,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * UC-05, la transacción central. TODO ESTO en una sola transacción local (boot la abre):
+ * UC-05, la transacción central. TODO ESTO en una sola transacción local (bootstrap la abre):
  * relee carrito → valida líneas (I-16) → snapshot por línea (I-2) → reserva stock físico
  * bajo lock pesimista (I-6/I-7) → Order en PENDING_PAYMENT. El vaciado del carrito es
  * efecto posterior no transaccional (el adapter Redis lo difiere a after-commit).

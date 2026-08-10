@@ -18,7 +18,7 @@ Línea "adelantada" del monorepo (Java 25 / Boot 4), junto a catalog-ms.
   - `-rest` — contrato `openapi/notification-api.yaml`, controllers, endpoint SSE
   - `-channels` — un adapter por canal: `EmailOutAdapter`, `SmsOutAdapter`, `WebSseNotificationOutAdapter`
   - `-persistence` — JPA + Liquibase (`notificationdb`)
-- `arqui-notification-ms-boot` — arranque (:8082), perfiles (`application-local.yml` apunta a
+- `arqui-notification-ms-bootstrap` — arranque (:8082), perfiles (`application-local.yml` apunta a
   mailpit :1025 como SMTP de desarrollo), Virtual Threads.
 
 ## Ficheros guía

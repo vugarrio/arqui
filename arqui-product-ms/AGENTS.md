@@ -13,7 +13,7 @@ repiten aquí).
 | `arqui-product-ms-domain` | Java puro: agregado `Product`, VOs (`Sku`, `Money`, `PricePeriod`...), `ProductStatus`/`ProductEvent` sellados, excepciones de dominio. **Sin ports** — territorio exclusivo de arch21. |
 | `arqui-product-ms-application` | ports `in`/`out` (estilo `arqui-user-ms`, sin mediator ni CQRS) + casos de uso por feature (`product/usecase`, `product/command`) |
 | `arqui-product-ms-infrastructure` | POM agregador con un submódulo por adapter: `-persistence` (Spring Data JDBC), `-messaging` (outbox + relay a Kafka), `-rest` (OpenAPI codegen + controllers) |
-| `arqui-product-ms-boot` | arranque, wiring transaccional, seguridad, `application*.yml` (:8085), Liquibase |
+| `arqui-product-ms-bootstrap` | arranque, wiring transaccional, seguridad, `application*.yml` (:8085), Liquibase |
 
 ## Contexto por tarea
 

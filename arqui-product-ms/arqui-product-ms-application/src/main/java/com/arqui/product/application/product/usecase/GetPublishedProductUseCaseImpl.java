@@ -11,7 +11,7 @@ import com.arqui.product.domain.model.Sku;
 
 import java.util.Optional;
 
-// Sin @Service/@Transactional: bean en boot (patron user-ms).
+// Sin @Service/@Transactional: bean en bootstrap (patron user-ms).
 public class GetPublishedProductUseCaseImpl implements GetPublishedProductUseCase {
 
     private final ProductRepository productRepository;

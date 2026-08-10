@@ -27,7 +27,7 @@ Esta skill proporciona la estructura de dependencias de un POM padre (`pom.xml` 
         <module>mi-servicio-domain</module>
         <module>mi-servicio-application</module>
         <module>mi-servicio-infrastructure</module>
-        <module>mi-servicio-boot</module>
+        <module>mi-servicio-bootstrap</module>
     </modules>
 
     <properties>

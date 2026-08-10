@@ -6,7 +6,7 @@ import com.arqui.product.domain.exception.ProductNotFoundException;
 import com.arqui.product.domain.model.Product;
 import com.arqui.product.domain.model.ProductId;
 
-// Sin @Service/@Transactional: bean en boot (patron user-ms).
+// Sin @Service/@Transactional: bean en bootstrap (patron user-ms).
 public class GetProductUseCaseImpl implements GetProductUseCase {
 
     private final ProductRepository productRepository;

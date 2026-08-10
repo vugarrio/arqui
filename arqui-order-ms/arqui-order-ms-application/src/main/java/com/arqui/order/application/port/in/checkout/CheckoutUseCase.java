@@ -6,7 +6,7 @@ import com.arqui.order.domain.order.Order;
 /**
  * UC-05: la transacción central — snapshot de líneas + reservas de stock + pedido en
  * PENDING_PAYMENT, todo o nada (I-6). Idempotente por clave (I-14): reenviar el mismo
- * comando devuelve el MISMO pedido. Frontera transaccional completa (boot la declara).
+ * comando devuelve el MISMO pedido. Frontera transaccional completa (bootstrap la declara).
  */
 public interface CheckoutUseCase {
 

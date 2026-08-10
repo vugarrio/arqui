@@ -18,7 +18,7 @@
     <!--
         RESTRICCIÓN CRÍTICA: este módulo NO tiene dependencias de Spring ni de ninguna
         librería de infraestructura. Solo Java puro + uuid-creator. ArchUnit lo vigila
-        desde boot, junto con la frontera del paquete payment (I-18):
+        desde bootstrap, junto con la frontera del paquete payment (I-18):
         ..domain.payment.. solo puede depender de ..domain.shared.. y ..domain.exception..
         y solo puede ser usado desde ..payment.. (application/infra del propio módulo).
     -->

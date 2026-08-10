@@ -24,7 +24,7 @@
         <module>arqui-product-ms-domain</module>
         <module>arqui-product-ms-application</module>
         <module>arqui-product-ms-infrastructure</module>
-        <module>arqui-product-ms-boot</module>
+        <module>arqui-product-ms-bootstrap</module>
     </modules>
 
     <properties>
@@ -69,7 +69,7 @@
                 <scope>import</scope>
             </dependency>
 
-            <!-- El appender de logback OTel (2.21.0-alpha, boot) arrastra un
+            <!-- El appender de logback OTel (2.21.0-alpha, bootstrap) arrastra un
                  api-incubator 1.55 incompatible con el SDK 1.62 del BOM de Boot:
                  NoSuchMethodError en SdkConfigProvider al arrancar. Se alinea con
                  la versión del SDK; revisar al subir Boot o el appender. -->

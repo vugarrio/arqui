@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * Adapter del port {@code ProductEventPublisher}: NO habla con Kafka. Inserta filas en la
  * tabla outbox con el MISMO DataSource/transacción que el save del agregado (la frontera
- * transaccional la pone boot alrededor del caso de uso); el {@link ProductOutboxRelay} publica
+ * transaccional la pone bootstrap alrededor del caso de uso); el {@link ProductOutboxRelay} publica
  * después. El orden de publicación lo da la columna {@code seq}, no el id de la fila.
  */
 @Component

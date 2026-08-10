@@ -231,7 +231,7 @@ Hay que añadir tres cosas:
    </dependency>
    ```
 
-2. **Configuración de conexión** en `boot/application.yml`, con variables de entorno
+2. **Configuración de conexión** en `bootstrap/application.yml`, con variables de entorno
    (mismo estilo que [`catalog application.yaml`](../../arqui-catalog-ms/catalog-bootstrap/src/main/resources/application.yaml)):
 
    ```yaml

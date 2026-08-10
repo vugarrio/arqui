@@ -13,7 +13,7 @@
     <artifactId>arqui-order-ms-application</artifactId>
     <packaging>jar</packaging>
     <name>arqui-order-ms-application</name>
-    <description>Ports (in/out) y casos de uso por feature (cart, checkout, order, payment, stock, replica). Depende SOLO de domain. Sin Spring: beans y frontera transaccional en boot (BeanConfiguration, patrón user-ms/product-ms)</description>
+    <description>Ports (in/out) y casos de uso por feature (cart, checkout, order, payment, stock, replica). Depende SOLO de domain. Sin Spring: beans y frontera transaccional en bootstrap (BeanConfiguration, patrón user-ms/product-ms)</description>
 
     <dependencies>
         <dependency>

@@ -20,7 +20,7 @@ Reglas por capa (naming común: [../../docs/conventions.md](../../docs/conventio
   = nuevo paquete con su adapter implementando el puerto de salida; nada más cambia.
 - `-persistence`: JPA + Liquibase sobre `notificationdb`.
 
-### `boot`
+### `bootstrap`
 - Composition root fino; perfiles: `application-local.yml` usa mailpit (:1025) como SMTP.
 
 ## Flujo SSE actual (single-pod)

@@ -9,7 +9,7 @@ import com.arqui.product.domain.model.Product;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-// Sin @Service/@Transactional: bean en boot (patron user-ms).
+// Sin @Service/@Transactional: bean en bootstrap (patron user-ms).
 public class SearchProductsUseCaseImpl implements SearchProductsUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(SearchProductsUseCaseImpl.class);

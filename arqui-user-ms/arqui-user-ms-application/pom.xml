@@ -22,7 +22,7 @@
         </dependency>
 
         <!-- SLF4J API — fachada de logging sin implementación. La implementación
-             (logback) la provee el módulo boot en runtime. -->
+             (logback) la provee el módulo bootstrap en runtime. -->
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>

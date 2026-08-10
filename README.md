@@ -19,7 +19,7 @@ Workspace de referencia con arquitectura hexagonal multi-módulo (Java 21/25 + S
 | `docker/` | Entorno local unificado (compose con profiles) | — |
 | `docs/` | Documentación transversal del workspace | — |
 
-Cada micro sigue el patrón multi-módulo Maven: `domain` (Java puro) → `application` → `infrastructure` → `boot`.
+Cada micro sigue el patrón multi-módulo Maven: `domain` (Java puro) → `application` → `infrastructure` → `bootstrap`.
 
 ## Arquitectura
 

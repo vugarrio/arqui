@@ -22,7 +22,7 @@
         <module>arqui-billing-ms-domain</module>
         <module>arqui-billing-ms-application</module>
         <module>arqui-billing-ms-infrastructure</module>
-        <module>arqui-billing-ms-boot</module>
+        <module>arqui-billing-ms-bootstrap</module>
     </modules>
 
     <properties>

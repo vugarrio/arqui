@@ -11,7 +11,7 @@ Convenciones comunes del monorepo: [../docs/conventions.md](../docs/conventions.
 | `arqui-notification-ms-domain` | Java puro: `Notification`, VOs, estados, eventos de dominio |
 | `arqui-notification-ms-application` | casos de uso de envío/lectura |
 | `arqui-notification-ms-infrastructure` | 4 submódulos: `-rest` (OpenAPI + SSE), `-channels` (email/sms/web), `-persistence` (Spring Data JDBC), `-messaging` (consumer de `arqui.order.events` + adapter REST UserDirectory, fase 3) |
-| `arqui-notification-ms-boot` | arranque, `application*.yml` (:8082, SMTP local mailpit :1025) |
+| `arqui-notification-ms-bootstrap` | arranque, `application*.yml` (:8082, SMTP local mailpit :1025) |
 
 ## Contexto por tarea
 

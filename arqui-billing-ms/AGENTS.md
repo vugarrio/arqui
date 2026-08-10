@@ -15,7 +15,7 @@ repiten aquí).
 | `arqui-billing-ms-domain` | Java puro: root `Invoice` (factoría `issue`/`reconstitute`, **cero métodos de mutación**), VOs `InvoiceNumber`, `InvoiceLine`, `TaxLine`, `DiscountSnapshot`, `SellerSnapshot`, `InvoiceId`, `Money`. **Sin ports** — territorio de arch21. |
 | `arqui-billing-ms-application` | ports `in`/`out` + `IssueInvoiceUseCaseImpl` (emisión, transaccional) y queries (`Get`/`List`/`RenderPdf`) con la visibilidad dueño/gestor |
 | `arqui-billing-ms-infrastructure` | POM agregador: `-persistence` (Spring Data JDBC + `JdbcInvoiceNumberSequence`), `-messaging` (consumer `OrderPaid` v1/v2 + DLQ), `-rest` (codegen OpenAPI + controller), `-pdf` (OpenPDF) |
-| `arqui-billing-ms-boot` | arranque, `BeanConfiguration` (frontera transaccional), seguridad JWT, `application*.yml` (:8086), Liquibase (5 tablas), ArchUnit |
+| `arqui-billing-ms-bootstrap` | arranque, `BeanConfiguration` (frontera transaccional), seguridad JWT, `application*.yml` (:8086), Liquibase (5 tablas), ArchUnit |
 
 ## Contexto por tarea
 
@@ -32,7 +32,7 @@ repiten aquí).
   futura será una rectificativa (documento nuevo, fuera de v1).
 - **Numeración sin huecos (I-1)**: `invoice_series` + `SELECT FOR UPDATE` en la MISMA
   transacción que la factura y `processed_events` — jamás una SEQUENCE de Postgres (no
-  participa del rollback). La frontera transaccional la pone boot (`BeanConfiguration`).
+  participa del rollback). La frontera transaccional la pone bootstrap (`BeanConfiguration`).
 - **Copia literal del evento (I-4)**: billing NUNCA recalcula importes ni IVA contra
   precios vivos; la fuente de verdad del cálculo es order-ms.
 - **Consumer bilingüe v1/v2** con dedupe por `eventId` (I-7) + defensa por `orderId`

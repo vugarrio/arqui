@@ -3,7 +3,7 @@ FROM eclipse-temurin:21-jre-alpine AS builder
 
 WORKDIR /app
 
-COPY arqui-user-ms-boot/target/arqui-user-ms-boot-*.jar app.jar
+COPY arqui-user-ms-bootstrap/target/arqui-user-ms-bootstrap-*.jar app.jar
 
 RUN java -Djarmode=layertools -jar app.jar extract && \
     rm app.jar

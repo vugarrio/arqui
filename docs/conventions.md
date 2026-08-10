@@ -33,7 +33,7 @@ arqui-<micro>/
 ├── *-domain/          ← Java PURO, cero framework
 ├── *-application/     ← ports (in/out) + casos de uso; depende solo de domain
 ├── *-infrastructure/  ← POM agregador con UN SUBMÓDULO POR ADAPTER
-└── *-boot(strap)/     ← único JAR ejecutable
+└── *-bootstrap/       ← único JAR ejecutable
 ```
 
 | Busco… | Sección |

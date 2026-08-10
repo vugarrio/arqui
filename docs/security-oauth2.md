@@ -34,9 +34,9 @@ estándar de Spring Security. Las piezas, tomando notification-ms como ejemplo
 (catalog-ms es idéntico):
 
 1. **Dependencia**: `spring-boot-starter-oauth2-resource-server` en el
-   [pom del boot](../arqui-notification-ms/arqui-notification-ms-boot/pom.xml).
+   [pom del bootstrap](../arqui-notification-ms/arqui-notification-ms-bootstrap/pom.xml).
 2. **Property**: `spring.security.oauth2.resourceserver.jwt.jwk-set-uri` en
-   [application-local.yml](../arqui-notification-ms/arqui-notification-ms-boot/src/main/resources/application-local.yml)
+   [application-local.yml](../arqui-notification-ms/arqui-notification-ms-bootstrap/src/main/resources/application-local.yml)
    (en cloud, sin default: `${JWT_JWKS_URI}`). El autoconfig de Boot crea con ella un
    `NimbusJwtDecoder`.
 3. **Activación**: en los micros Boot 4 la aporta el **`arqui-security-starter`** (fase 6 —

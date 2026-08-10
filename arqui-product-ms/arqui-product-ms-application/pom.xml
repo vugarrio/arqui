@@ -13,7 +13,7 @@
     <artifactId>arqui-product-ms-application</artifactId>
     <packaging>jar</packaging>
     <name>arqui-product-ms-application</name>
-    <description>Ports (in/out) y casos de uso. Depende SOLO de domain. Sin Spring: los beans y la frontera transaccional se declaran en boot (BeanConfiguration, patron user-ms)</description>
+    <description>Ports (in/out) y casos de uso. Depende SOLO de domain. Sin Spring: los beans y la frontera transaccional se declaran en bootstrap (BeanConfiguration, patron user-ms)</description>
 
     <dependencies>
         <dependency>

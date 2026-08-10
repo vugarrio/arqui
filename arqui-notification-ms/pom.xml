@@ -21,7 +21,7 @@
         <module>arqui-notification-ms-domain</module>
         <module>arqui-notification-ms-application</module>
         <module>arqui-notification-ms-infrastructure</module>
-        <module>arqui-notification-ms-boot</module>
+        <module>arqui-notification-ms-bootstrap</module>
     </modules>
 
     <properties>
@@ -31,7 +31,7 @@
 
         <!-- 4.1.0: alineado con gateway, catalog, product-ms y order-ms (el rezagado era
              este micro y billing-ms). Trae OTel SDK 1.62 y Micrometer Tracing 1.7 —
-             relevante para la version del appender de logs, ver el pom del boot. -->
+             relevante para la version del appender de logs, ver el pom del bootstrap. -->
         <spring-boot.version>4.1.0</spring-boot.version>
         <uuid-creator.version>6.0.0</uuid-creator.version>
         <mapstruct.version>1.6.3</mapstruct.version>

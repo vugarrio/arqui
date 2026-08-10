@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
 import java.time.Clock;
 
 // NO usar @Service ni @Transactional aqui: capa de aplicacion pura.
-// El bean y la frontera transaccional se declaran en boot (BeanConfiguration), patron user-ms.
+// El bean y la frontera transaccional se declaran en bootstrap (BeanConfiguration), patron user-ms.
 public class CreateProductUseCaseImpl implements CreateProductUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(CreateProductUseCaseImpl.class);

@@ -45,7 +45,7 @@ Si hay duda:
 ### 6. Wiring y composición
 - [ ] La composición de beans sigue en `infrastructure.config.BeanConfiguration` o configuración equivalente
 - [ ] No se ha movido wiring técnico al dominio o a la capa de aplicación
-- [ ] El módulo `boot` sigue siendo fino: arranque, perfiles y properties
+- [ ] El módulo `bootstrap` sigue siendo fino: arranque, perfiles y properties
 
 ### 7. Dirección de dependencias
 - [ ] `domain` no depende de `application`

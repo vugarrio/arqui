@@ -20,14 +20,14 @@ import java.time.ZoneId;
 
 /**
  * Flujo de emisión (design.md §5.4), pensado para correr en UNA transacción (la frontera
- * la pone boot): dedupe por eventId (I-7) → defensa doble por orderId (I-2) → número de
+ * la pone bootstrap): dedupe por eventId (I-7) → defensa doble por orderId (I-2) → número de
  * la serie (I-1, FOR UPDATE en el adapter) → issue + save → marcar evento. El rollback
  * de cualquier paso deshace todo: ni número consumido ni evento marcado.
  *
  * La serie sale del año de EMISIÓN en Europe/Madrid (I-8): el edge 31-dic/1-ene se
  * resuelve a favor de la fecha de emisión, no la de pago.
  */
-// Sin @Service/@Transactional: bean y frontera transaccional en boot (patrón user-ms).
+// Sin @Service/@Transactional: bean y frontera transaccional en bootstrap (patrón user-ms).
 public class IssueInvoiceUseCaseImpl implements IssueInvoiceUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(IssueInvoiceUseCaseImpl.class);

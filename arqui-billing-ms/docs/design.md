@@ -15,7 +15,7 @@
 
 - **Prerrequisito**: `claude/fase4-coupons` mergeada a `main` (billing consume `OrderPaid`
   v2 con `discount`). Crear rama `claude/fase4-billing` desde `main` actualizado.
-- **Agente**: `dev-backend-boot4` para application/infrastructure/boot; el módulo domain
+- **Agente**: `dev-backend-boot4` para application/infrastructure/bootstrap; el módulo domain
   sigue este diseño al pie de la letra (§3) — está completamente especificado.
 - **Stack**: Java 25 · Spring Boot 4.1 · Spring Data JDBC · sin Lombok · records y código
   explícito. Raíz de paquetes `com.arqui.billing`. Puerto **:8086**. BD lógica **`billingdb`**.
@@ -39,7 +39,7 @@ arqui-billing-ms/
 ├── arqui-billing-ms-infrastructure-rest          controllers API-first (codegen OpenAPI aquí:
 │                                                 solo -rest consume los DTOs)
 ├── arqui-billing-ms-infrastructure-pdf           renderizador PDF (OpenPDF)
-└── arqui-billing-ms-boot                         arranque, config, seguridad, Liquibase
+└── arqui-billing-ms-bootstrap                    arranque, config, seguridad, Liquibase
 ```
 
 ## 2. Paquetes
@@ -190,7 +190,7 @@ las interfaces generadas). Endpoints, todos bajo JWT:
 
 Cada paso compila y pasa tests antes del siguiente. TDD donde haya lógica.
 
-1. **Scaffold**: multi-módulo §1, boot vacío arrancando en :8086, `billingdb` en
+1. **Scaffold**: multi-módulo §1, bootstrap vacío arrancando en :8086, `billingdb` en
    postgres/init, Liquibase con el esquema §4, resource server JWT (401/200 verificable).
 2. **Dominio** (§3) con tests unitarios puros: `issue` feliz, validaciones, moneda mixta
    rechazada, formato de `InvoiceNumber`.

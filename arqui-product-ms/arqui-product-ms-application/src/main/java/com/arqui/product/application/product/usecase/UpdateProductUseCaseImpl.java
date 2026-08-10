@@ -17,7 +17,7 @@ import org.slf4j.LoggerFactory;
 import java.time.Clock;
 import java.util.List;
 
-// Sin @Service/@Transactional: bean y frontera transaccional en boot (patron user-ms).
+// Sin @Service/@Transactional: bean y frontera transaccional en bootstrap (patron user-ms).
 public class UpdateProductUseCaseImpl implements UpdateProductUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(UpdateProductUseCaseImpl.class);

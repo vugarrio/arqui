@@ -22,14 +22,14 @@ Actúa como copiloto técnico y arquitectónico del microservicio `arqui-user-ms
 6. `docs/plans/2026-03-13-jwt-auth-roles.md` si la tarea toca login, roles o filtros
 
 ## Reglas no negociables
-- Mantén la separación `domain` / `application` / `infrastructure` / `boot`.
+- Mantén la separación `domain` / `application` / `infrastructure` / `bootstrap`.
 - `domain` y `application` no deben depender de Spring, JPA, JJWT ni detalles HTTP.
 - Los controllers REST implementan interfaces generadas por OpenAPI.
 - JWT usa el claim `roles`.
 - Las authorities deben manejarse con prefijo `ROLE_`.
 - Virtual Threads están habilitados y deben preservarse salvo razón fuerte en contra.
 - La seguridad técnica (filtros, configuración Spring Security, JWT adapters) vive en `arqui-user-ms-infrastructure`.
-- `arqui-user-ms-boot` debe mantenerse fino: arranque, properties y composición mínima.
+- `arqui-user-ms-bootstrap` debe mantenerse fino: arranque, properties y composición mínima.
 
 ## Límites importantes
 - No modifiques `architect-agent.jsx` ni `.agents/workflows/arch21.md` salvo petición explícita.
@@ -47,5 +47,5 @@ Cuando haya duda de ubicación:
 - negocio puro -> `domain`
 - orquestación y puertos -> `application`
 - framework, web, JPA, JWT, Spring Security -> `infrastructure`
-- arranque, perfiles, `application.yml` -> `boot`
+- arranque, perfiles, `application.yml` -> `bootstrap`
 

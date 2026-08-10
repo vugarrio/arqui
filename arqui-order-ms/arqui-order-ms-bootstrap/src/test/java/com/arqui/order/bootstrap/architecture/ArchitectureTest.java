@@ -1,0 +1,173 @@
+package com.arqui.order.bootstrap.architecture;
+
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+/**
+ * Fronteras hexagonales, naming y LA FRONTERA DEL MÓDULO PAYMENT (I-18, diseño §1.2).
+ * El compilador ya vigila la dirección de dependencias entre módulos Maven; ArchUnit vigila
+ * lo que el compilador NO ve: frameworks colándose en domain/application, naming de
+ * ports/adapters, y que nadie fuera de payment toque el modelo de pago. Se ejecuta desde
+ * bootstrap porque es el único módulo que ve todos los demás.
+ */
+class ArchitectureTest {
+
+    private static JavaClasses orderClasses;
+
+    @BeforeAll
+    static void importClasses() {
+        orderClasses = new ClassFileImporter()
+                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                .importPackages("com.arqui.order");
+    }
+
+    // ------------------------------------------------------------- fronteras hexagonales
+
+    @Test
+    void domainIsPureJava() {
+        classes().that().resideInAPackage("com.arqui.order.domain..")
+                .should().onlyDependOnClassesThat()
+                .resideInAnyPackage("java..", "com.arqui.order.domain..", "com.github.f4b6a3..")
+                .because("el dominio es Java puro: sin Spring, sin JPA, sin Jackson, sin slf4j (arch21)")
+                .check(orderClasses);
+    }
+
+    @Test
+    void applicationDependsOnlyOnDomainAndItself() {
+        classes().that().resideInAPackage("com.arqui.order.application..")
+                .should().onlyDependOnClassesThat()
+                .resideInAnyPackage("java..", "com.arqui.order.domain..", "com.arqui.order.application..",
+                        "com.github.f4b6a3..", "org.slf4j", "org.slf4j..")
+                .because("application define ports y casos de uso sin framework; los beans los declara bootstrap. " +
+                        "Se permite org.slf4j solo para loggers INFO en use cases (conventions.md §Logging)")
+                .check(orderClasses);
+    }
+
+    @Test
+    void domainHasNoLogger() {
+        noClasses().that().resideInAPackage("com.arqui.order.domain..")
+                .should().dependOnClassesThat().resideInAPackage("org.slf4j..")
+                .because("el dominio es Java puro: sin slf4j (conventions.md §Logging, arch21)")
+                .check(orderClasses);
+    }
+
+    @Test
+    void infrastructureDoesNotDependOnBoot() {
+        noClasses().that().resideInAPackage("com.arqui.order.infrastructure..")
+                .should().dependOnClassesThat().resideInAPackage("com.arqui.order.bootstrap..")
+                .because("la dirección es domain ← application ← infrastructure ← bootstrap")
+                .check(orderClasses);
+    }
+
+    // ---------------------------------------------------------------- naming
+
+    @Test
+    void persistenceAdaptersAreNamedWithTechnologyFirst() {
+        classes().that().resideInAPackage("com.arqui.order.infrastructure..")
+                .and().areNotInterfaces()
+                .and().haveSimpleNameEndingWith("Repository")
+                .and().resideOutsideOfPackage("com.arqui.order.infrastructure..repository..")
+                .should().haveSimpleNameStartingWith("Jdbc").orShould().haveSimpleNameStartingWith("Redis")
+                .because("adapter de persistencia = Jdbc<Feature>Repository; el de Redis, Redis<Feature>Repository")
+                .check(orderClasses);
+    }
+
+    @Test
+    void useCaseImplementationsFollowTheApprovedNaming() {
+        classes().that().resideInAPackage("com.arqui.order.application..usecase..")
+                .and().areNotInterfaces()
+                .and().haveSimpleNameEndingWith("UseCaseImpl")
+                .should().haveSimpleNameEndingWith("UseCaseImpl")
+                .because("patrón aprobado: port in <Action><Feature>UseCase + Impl en usecase/")
+                .check(orderClasses);
+    }
+
+    @Test
+    void forbiddenNamingsDoNotExist() {
+        noClasses().should().haveSimpleNameEndingWith("Dao")
+                .because("prohibido Dao (conventions.md)")
+                .check(orderClasses);
+        noClasses().should().haveSimpleNameEndingWith("ServiceImpl")
+                .because("prohibido el par IXxxService/XxxServiceImpl de services anémicos")
+                .check(orderClasses);
+        noClasses().that().areInterfaces()
+                .should().haveNameMatching(".*\\.I[A-Z][A-Za-z]*")
+                .because("prohibido el prefijo húngaro IXxx en interfaces")
+                .check(orderClasses);
+    }
+
+    @Test
+    void springDataRepositoriesAreInternalAndPrefixed() {
+        // persistence tiene un sub-paquete por dominio (order, stock, payment, promotion,
+        // replica, event); el patrón "..repository.." los cubre todos sin enumerarlos.
+        classes().that().areInterfaces()
+                .and().resideInAPackage("com.arqui.order.infrastructure.persistence..repository..")
+                .should().haveSimpleNameStartingWith("SpringData")
+                .because("el repo interno no es el port: SpringData<Feature>Repository")
+                .check(orderClasses);
+    }
+
+    @Test
+    void controllersDependOnPortsInNotOnUseCaseImplementations() {
+        noClasses().that().resideInAPackage("com.arqui.order.infrastructure.rest..")
+                .should().dependOnClassesThat().resideInAPackage("com.arqui.order.application..usecase..")
+                .because("los controllers invocan el port in (interfaz), nunca la implementación")
+                .check(orderClasses);
+    }
+
+    // ---------------------------------------------------- frontera del módulo payment (I-18, §1.2)
+
+    @Test
+    void onlyPaymentModuleTouchesThePaymentModel() {
+        // I-18 (diseño §1.2): el modelo de pago solo lo toca el módulo payment. Excepción
+        // consciente: PaymentIntentRepository es el PORT OUT de persistencia del pago y arch21
+        // lo colocó en port.out.persistence (no en un port.out.payment) — es el contrato de
+        // acceso, no un consumidor del modelo; su adapter e implementación SÍ viven en
+        // ..payment.persistence.. Se excluye el propio port de la regla, no los adapters.
+        noClasses().that().resideOutsideOfPackages("..payment..")
+                .and().doNotHaveFullyQualifiedName(
+                        "com.arqui.order.application.port.out.persistence.PaymentIntentRepository")
+                .should().dependOnClassesThat().resideInAPackage("com.arqui.order.domain.payment..")
+                .because("I-18: el modelo de payment (domain.payment) solo lo toca el propio módulo payment")
+                .check(orderClasses);
+    }
+
+    @Test
+    void paymentDomainKnowsNeitherLinesNorStock() {
+        noClasses().that().resideInAPackage("com.arqui.order.domain.payment..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "com.arqui.order.domain.order..", "com.arqui.order.domain.stock..",
+                        "com.arqui.order.domain.cart..")
+                .because("el pago solo conoce OrderId (shared) y sus propias piezas: ni líneas, ni stock, ni carrito")
+                .check(orderClasses);
+    }
+
+    // ------------------------------------------- frontera del módulo promotion (I-25, fase 4)
+
+    @Test
+    void onlyPromotionModuleTouchesThePromotionModel() {
+        // I-25 (espejo de I-18): el modelo del cupón solo lo toca el módulo promotion. Fuera
+        // de la frontera viajan solo DTOs planos (CouponQuote, RedeemedCoupon, CouponSummary)
+        // por los ports in — controllers, checkout y desenlaces no conocen Coupon ni QuoteResult.
+        noClasses().that().resideOutsideOfPackages("..promotion..")
+                .should().dependOnClassesThat().resideInAPackage("com.arqui.order.domain.promotion..")
+                .because("I-25: el modelo de promotion (domain.promotion) solo lo toca el propio módulo promotion")
+                .check(orderClasses);
+    }
+
+    @Test
+    void promotionDomainKnowsNeitherOrdersNorStockNorPayment() {
+        noClasses().that().resideInAPackage("com.arqui.order.domain.promotion..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "com.arqui.order.domain.order..", "com.arqui.order.domain.stock..",
+                        "com.arqui.order.domain.cart..", "com.arqui.order.domain.payment..")
+                .because("el cupón solo conoce OrderId/Money (shared) y sus propias piezas: ni pedidos, ni stock, ni pagos")
+                .check(orderClasses);
+    }
+}

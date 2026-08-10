@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
  *                 ack (no nos incumben, no son error); schemaVersion desconocida o
  *                 payload malformado → excepción → DLQ (KafkaConsumerConfig).
  *   IssueInvoiceUseCase (application): dedupe por eventId (I-7) + defensa por orderId
- *                 (I-2) + numeración + emisión, todo en UNA transacción (boot).
+ *                 (I-2) + numeración + emisión, todo en UNA transacción (bootstrap).
  *
  * Fallos transitorios (BD caída) salen del use case como excepción: el
  * DefaultErrorHandler reintenta con backoff y, agotado, DLQ — reprocesar la DLQ vuelve

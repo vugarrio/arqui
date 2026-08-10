@@ -3,7 +3,7 @@ FROM eclipse-temurin:25-jre-alpine AS builder
 
 WORKDIR /app
 
-COPY arqui-notification-ms-boot/target/arqui-notification-ms-boot-*.jar app.jar
+COPY arqui-notification-ms-bootstrap/target/arqui-notification-ms-bootstrap-*.jar app.jar
 
 RUN java -Djarmode=layertools -jar app.jar extract && \
     rm app.jar

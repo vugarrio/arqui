@@ -17,7 +17,7 @@ el resto de piezas delegan la identidad en él (ver [dependencies.md](dependenci
   - `arqui-user-ms-infrastructure-jpa` — persistencia (Postgres `userdb`, Liquibase)
   - `arqui-user-ms-infrastructure-rest` — controllers + contrato OpenAPI y código generado
   - `arqui-user-ms-infrastructure-security` — `SecurityConfig`, `JwtAuthenticationFilter`, `JwtTokenAdapter`
-- `arqui-user-ms-boot` — `@SpringBootApplication`, perfiles, `application*.yml` (puerto :8081,
+- `arqui-user-ms-bootstrap` — `@SpringBootApplication`, perfiles, `application*.yml` (puerto :8081,
   Virtual Threads) y tests de integración.
 
 ## Ficheros guía

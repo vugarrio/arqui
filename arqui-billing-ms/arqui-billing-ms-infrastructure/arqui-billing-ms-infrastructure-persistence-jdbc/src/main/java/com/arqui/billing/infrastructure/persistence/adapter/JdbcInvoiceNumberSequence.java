@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
  * tienda de campaña, el lock es coste cero.
  *
  * DEBE ejecutarse dentro de la MISMA transacción que inserta la factura y marca el
- * evento procesado (la frontera la pone boot alrededor de IssueInvoiceUseCaseImpl).
+ * evento procesado (la frontera la pone bootstrap alrededor de IssueInvoiceUseCaseImpl).
  */
 @Component
 public class JdbcInvoiceNumberSequence implements InvoiceNumberSequence {

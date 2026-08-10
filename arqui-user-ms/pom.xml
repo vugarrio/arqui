@@ -15,7 +15,7 @@
         <module>arqui-user-ms-domain</module>
         <module>arqui-user-ms-application</module>
         <module>arqui-user-ms-infrastructure</module>
-        <module>arqui-user-ms-boot</module>
+        <module>arqui-user-ms-bootstrap</module>
     </modules>
 
     <properties>

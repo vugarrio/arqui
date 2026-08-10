@@ -50,7 +50,7 @@
         </dependency>
 
         <!-- CurrentUser.fromContext() lee el userId del JWT validado (fase 6): sustituye
-             al AuthenticatedUser local. La cadena de seguridad la ensambla boot. -->
+             al AuthenticatedUser local. La cadena de seguridad la ensambla bootstrap. -->
         <dependency>
             <groupId>com.arqui.platform</groupId>
             <artifactId>arqui-security-starter</artifactId>

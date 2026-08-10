@@ -7,7 +7,7 @@
 >
 > Los módulos `domain` (4 agregados puros) y `application` (ports + casos de uso) ya están
 > implementados como parte de este diseño (territorio del arquitecto). `infrastructure` y
-> `boot` son esqueleto de POMs con TODOs: territorio del dev (dev-backend-boot4), siguiendo
+> `bootstrap` son esqueleto de POMs con TODOs: territorio del dev (dev-backend-boot4), siguiendo
 > este documento.
 
 ---
@@ -80,7 +80,7 @@ arqui-order-ms/
 ├── arqui-order-ms-domain/          ← Java 25 PURO: 4 agregados + eventos + excepciones (+ uuid-creator)
 ├── arqui-order-ms-application/     ← ports (in/out) + casos de uso por feature; depende SOLO de domain
 ├── arqui-order-ms-infrastructure/  ← adapters: REST (codegen), JDBC, Redis, outbox relay, consumer, scheduler, ACL banco
-└── arqui-order-ms-boot/            ← único JAR ejecutable, BeanConfiguration, SecurityConfig, Liquibase
+└── arqui-order-ms-bootstrap/       ← único JAR ejecutable, BeanConfiguration, SecurityConfig, Liquibase
 ```
 
 > El párrafo original de fase 2 decía que infrastructure iba **plano**, sin submódulos. Lo
@@ -119,7 +119,7 @@ com.arqui.order.application.payment/  ← usecase (Start/HandleCallback/Abandon)
 com.arqui.order.application.port.out.payment/  ← BankPaymentGateway (ACL)
 ```
 
-**Reglas ArchUnit que el dev configurará en boot (ve todos los módulos):**
+**Reglas ArchUnit que el dev configurará en bootstrap (ve todos los módulos):**
 
 ```java
 // I-18: las tablas pay_* / el modelo de payment solo los toca el propio módulo.
@@ -340,7 +340,7 @@ application/
 ```
 
 - **Frontera transaccional = el caso de uso**; los impl no llevan `@Transactional`
-  (application sin Spring). boot los declara como beans envueltos en el proxy transaccional
+  (application sin Spring). bootstrap los declara como beans envueltos en el proxy transaccional
   (patrón user-ms/product-ms). Fronteras transaccionales completas y críticas:
   `CheckoutUseCaseImpl`, `HandlePaymentOutcomeUseCaseImpl`, `HandleBankCallbackUseCaseImpl`
   (misma tx física con el anterior, decisión 2), `ExpireOrderUseCaseImpl`,
@@ -352,7 +352,7 @@ application/
 
 ### 4.2 Detalle del checkout (UC-05) — la transacción central
 
-`CheckoutUseCaseImpl`, **una sola tx local** (boot la abre):
+`CheckoutUseCaseImpl`, **una sola tx local** (bootstrap la abre):
 1. Idempotencia (I-14): `findByUserIdAndIdempotencyKey` → si existe, devuelve ESE pedido.
 2. Relee carrito de Redis; valida cada línea contra la réplica (I-16); toma snapshot (I-2).
    Una línea no comprable lanza `ProductNotPurchasableException` con la lista completa; el
@@ -499,24 +499,24 @@ TTL:    deslizante ~7 días — RedisCartRepository lo renueva en CADA save/find
 | Persistencia | **Spring Data JDBC** (decisión PO): entidades planas + `CrudRepository`, `@Version` optimistic locking; para el lock pesimista, `@Query ... FOR UPDATE` | `infrastructure` |
 | BD | `orderdb` (Postgres) + Redis | `orderdb` a `docker/postgres/init/01-create-databases.sql`; Redis ya en compose |
 | Gateway | rutas `/api/cart/**`, `/api/orders/**`, `/api/stock/**` → `:8084`; `/api/payments/bank-callback` **pública** (sin JWT) | `arqui-gateway` |
-| Seguridad | resource server JWT contra JWKS de user-ms (:8081) — defensa en profundidad; `/api/cart|orders` ROLE_USER, `/api/stock` ROLE_ADMIN, callback permitAll+HMAC | `boot` (SecurityConfig) |
+| Seguridad | resource server JWT contra JWKS de user-ms (:8081) — defensa en profundidad; `/api/cart|orders` ROLE_USER, `/api/stock` ROLE_ADMIN, callback permitAll+HMAC | `bootstrap` (SecurityConfig) |
 | Kafka | consume `arqui.product.events` (grupo `order-ms`), publica `arqui.order.events` (key=orderId), DLQ `arqui.order.dlq.product-events` | compose ya tiene Kafka :9092 |
 | Timer | poller `@Scheduled` ~30 s (decisión 1) | `infrastructure/scheduling` |
 | Arranque | entrada con `JAVA_HOME=$JAVA25` + build en install (patrón notification-ms) | `start-all.sh` |
-| Perfiles | `application.yml` / `-local` / `-cloud` | `boot` |
+| Perfiles | `application.yml` / `-local` / `-cloud` | `bootstrap` |
 | Virtual threads | `spring.threads.virtual.enabled: true` | `application.yml` |
-| Liquibase | 11 tablas de orderdb + índice parcial de expiración + siembra `md_tax_rate` (contexto local, A-3) | `boot` |
-| Observabilidad | correlation id extremo a extremo (request → evento → consumer), como el resto del monorepo | `boot` |
+| Liquibase | 11 tablas de orderdb + índice parcial de expiración + siembra `md_tax_rate` (contexto local, A-3), changelogs en `infrastructure-persistence-jdbc` | `bootstrap` (activación) |
+| Observabilidad | correlation id extremo a extremo (request → evento → consumer), como el resto del monorepo | `bootstrap` |
 
 ## 8. Plan de tests (lo que qa exigirá)
 
 | Nivel | Qué | Herramienta |
 |---|---|---|
 | Dominio | invariantes I-1..I-18 con JUnit puro, SIN Spring ni mocks: transiciones exhaustivas de las 2 máquinas de estados, desglose de IVA (I-3), disponible = on_hand − reservas (I-7), reserva idempotente al liberar (I-8), digital sin dirección (I-9), TaxBreakdown | JUnit 5 en `domain` |
-| Arquitectura | dominio sin framework, application sin infra, naming ports/adapters, **y la frontera del módulo payment (I-18)** — las reglas de la sección 1.2 | ArchUnit en `boot` |
+| Arquitectura | dominio sin framework, application sin infra, naming ports/adapters, **y la frontera del módulo payment (I-18)** — las reglas de la sección 1.2 | ArchUnit en `bootstrap` |
 | Integración | checkout todo-o-nada + reserva bajo lock; outbox mismo-commit; relay publica y marca; consumer idempotente (processed_events) + DLQ; callback idempotente (I-13); expiración multi-instancia (dos ExpireOrder concurrentes → un solo EXPIRED) | Testcontainers (Postgres + Kafka + Redis) en `infrastructure` |
 | Contrato | cada `OrderPaid`/`OrderExpired` emitido valida contra su JSON Schema de `contracts/`; consumer valida contra `arqui-product-ms/contracts/` | test productor + consumidor en `infrastructure` |
-| API | controllers implementan las interfaces generadas; 401/403 por superficie; 404 en pedido ajeno; 422 con líneas no comprables; HMAC del callback | slice tests en `boot`/`infrastructure` |
+| API | controllers implementan las interfaces generadas; 401/403 por superficie; 404 en pedido ajeno; 422 con líneas no comprables; HMAC del callback | slice tests en `bootstrap`/`infrastructure` |
 
 ---
 

@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
  * señalizan (purchasable = false) y NO suman al total — validación perezosa (flujo 2e).
  *
  * No es un caso de uso: es colaborador compartido por los de carrito. Se declara como bean
- * en boot igual que los UseCaseImpl.
+ * en bootstrap igual que los UseCaseImpl.
  */
 public class CartViewProjector {
 

@@ -11,7 +11,7 @@ import org.springframework.data.jdbc.repository.config.EnableJdbcRepositories;
  *
  * Esta clase existe solo para activar el scan de repositorios JDBC
  * en el package correcto del modulo de persistencia, evitando que
- * el ComponentScan del boot intente gestionar repositorios fuera del
+ * el ComponentScan del bootstrap intente gestionar repositorios fuera del
  * contexto esperado.
  */
 @Configuration

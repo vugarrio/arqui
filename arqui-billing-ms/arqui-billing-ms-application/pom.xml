@@ -13,7 +13,7 @@
     <artifactId>arqui-billing-ms-application</artifactId>
     <packaging>jar</packaging>
     <name>arqui-billing-ms-application</name>
-    <description>Ports (in/out) y casos de uso (invoicing, query). Depende SOLO de domain (+slf4j para hitos INFO). Sin Spring: beans y frontera transaccional en boot (patrón user-ms)</description>
+    <description>Ports (in/out) y casos de uso (invoicing, query). Depende SOLO de domain (+slf4j para hitos INFO). Sin Spring: beans y frontera transaccional en bootstrap (patrón user-ms)</description>
 
     <dependencies>
         <dependency>

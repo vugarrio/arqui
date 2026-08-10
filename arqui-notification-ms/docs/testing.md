@@ -9,7 +9,7 @@ más grande del monorepo; no asumas cobertura al refactorizar.
 |---|---|---|
 | Unitarios de dominio (máquina de estados de `Notification`) | `arqui-notification-ms-domain/src/test` | alta — es la lógica más rica |
 | Casos de uso con puertos mockeados | `arqui-notification-ms-application/src/test` | alta |
-| Integración REST + SSE | `arqui-notification-ms-boot/src/test` | media |
+| Integración REST + SSE | `arqui-notification-ms-bootstrap/src/test` | media |
 | Canales (email contra mailpit) | `-channels/src/test` | media |
 
 ## Comandos

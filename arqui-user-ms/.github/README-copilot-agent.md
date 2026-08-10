@@ -22,7 +22,7 @@ Este espacio añade contexto e instrucciones para usar Copilot en este repo sin 
 - JWT con claim `roles`.
 - Authorities con prefijo `ROLE_`.
 - Virtual Threads habilitados.
-- Seguridad técnica en `infrastructure`; `boot` fino.
+- Seguridad técnica en `infrastructure`; `bootstrap` fino.
 
 ## Nota
 Si cambian decisiones arquitectónicas, actualiza primero `context/active-decisions.md`.

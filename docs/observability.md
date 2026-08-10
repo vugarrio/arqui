@@ -77,7 +77,7 @@ hitos de negocio del micro — la latencia del access log y la del span raíz cu
    fallo del gotcha 2. Comprueba con `mvn dependency:tree` que SDK y `api-incubator` van a
    la par. (product-ms usa `2.21.0-alpha` + pin de `api-incubator` en el pom padre: llega al
    mismo sitio por la fuerza — es el camino viejo, no lo copies.)
-3. **`OtelConfig` en boot**: bean que llama `OpenTelemetryAppender.install(openTelemetry)`
+3. **`OtelConfig` en bootstrap**: bean que llama `OpenTelemetryAppender.install(openTelemetry)`
    — sin él los logs se descartan en silencio.
 4. **`logback-spring.xml`**: appender `OTEL` con `captureMdcAttributes=*` colgado del
    root, junto al de consola. La consola sigue siendo para humanos (patrón
@@ -117,7 +117,7 @@ mano. **Las 3 señales funcionan igual** — la asimetría que el plan daba por 
 ("user-ms sin logs en Loki hasta subirlo a Boot 4") **no existe**: Boot 3.5 ya trae
 `OtlpLoggingAutoConfiguration`. Diferencias reales con la plantilla Boot 4:
 
-1. **Pom del boot**: en vez del starter, tres dependencias — `opentelemetry-exporter-otlp`
+1. **Pom del bootstrap**: en vez del starter, tres dependencias — `opentelemetry-exporter-otlp`
    (sirve trazas **y** logs), `micrometer-registry-otlp` (métricas) y el appender de logback.
    El bridge `micrometer-tracing-bridge-otel` ya estaba.
 2. **Versión del appender = la del SDK del BOM de Boot**, no la de product-ms:

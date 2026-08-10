@@ -13,7 +13,7 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Clock;
 
-// Sin @Service/@Transactional: bean y frontera transaccional en boot (patron user-ms).
+// Sin @Service/@Transactional: bean y frontera transaccional en bootstrap (patron user-ms).
 public class ChangePriceUseCaseImpl implements ChangePriceUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(ChangePriceUseCaseImpl.class);

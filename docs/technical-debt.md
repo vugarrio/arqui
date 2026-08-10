@@ -34,7 +34,7 @@ tiene un coste real o lo tendrá bajo carga.
 
 La capa de aplicación de notification-ms depende de Spring, contra la convención que siguen
 product-ms, order-ms y billing-ms (use cases sin framework, beans y frontera transaccional
-declarados en `boot`):
+declarados en `bootstrap`):
 
 - **7 use cases anotados con `@Service`** — `SendNotificationUseCaseImpl`,
   `SendBulkNotificationUseCaseImpl`, `ProcessOrderPaidUseCaseImpl`,
@@ -59,10 +59,10 @@ implementan los adapters, el acoplamiento se propaga hacia arriba, no hacia abaj
    ojo con la fase 5 (fanout multi-pod por Redis Pub/Sub), que es quien lo consume —
    ver [sse-multipod-fanout.md](../arqui-notification-ms/docs/sse-multipod-fanout.md).
 2. Quitar los 7 `@Service` y declarar los use cases como `@Bean` en el `BeanConfiguration`
-   de `boot`, poniendo ahí la frontera transaccional con el helper `transactional(...)`
-   (mismo patrón que [product-ms](../arqui-product-ms/arqui-product-ms-boot/src/main/java/com/arqui/product/boot/config/BeanConfiguration.java)).
+   de `bootstrap`, poniendo ahí la frontera transaccional con el helper `transactional(...)`
+   (mismo patrón que [product-ms](../arqui-product-ms/arqui-product-ms-bootstrap/src/main/java/com/arqui/product/bootstrap/config/BeanConfiguration.java)).
    Cuidado al mover la frontera: hoy la transacción la abre el proxy de `@Service`, y al
-   pasarla a `boot` hay que verificar que sigue cubriendo el save + `processed_events` en el
+   pasarla a `bootstrap` hay que verificar que sigue cubriendo el save + `processed_events` en el
    mismo commit.
 3. **Alinear el naming de puertos y adaptadores en la misma pasada.** notification-ms usa la
    convención `<Concepto>OutPort` + `<Concepto>OutAdapter`; la del monorepo es capacidad sin
@@ -207,7 +207,7 @@ es exactamente la desviación que un `ArchitectureTest` habría bloqueado en el 
 y que en su lugar lleva meses en `main`. Sin el test, la convención es folclore.
 
 **Cómo se cierra.** Copiar el de
-[order-ms](../arqui-order-ms/arqui-order-ms-boot/src/test/java/com/arqui/order/boot/architecture/ArchitectureTest.java)
+[order-ms](../arqui-order-ms/arqui-order-ms-bootstrap/src/test/java/com/arqui/order/bootstrap/architecture/ArchitectureTest.java)
 y ajustar paquetes. En notification-ms el test **fallará** hasta que D-1 esté resuelto — ese
 es el orden correcto: primero el test que documenta la regla, luego el arreglo.
 

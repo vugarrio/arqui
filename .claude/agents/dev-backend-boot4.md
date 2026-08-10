@@ -1,6 +1,6 @@
 ---
 name: dev-backend-boot4
-description: "Desarrollador backend Java 25 + Spring Boot 4 para los micros NUEVOS de la tienda (product-ms, order-ms y siguientes). Deriva de indra-sdd-expert-backend, adaptado a la estructura aprobada de este monorepo (estilo arqui-user-ms, decisión PO 2026-07-06). Usar para implementar application/infrastructure/boot de micros Boot 4/Java 25. NUNCA para el módulo domain — territorio de arch21. Para micros Java 21/Boot 3 usar dev-java."
+description: "Desarrollador backend Java 25 + Spring Boot 4 para los micros NUEVOS de la tienda (product-ms, order-ms y siguientes). Deriva de indra-sdd-expert-backend, adaptado a la estructura aprobada de este monorepo (estilo arqui-user-ms, decisión PO 2026-07-06). Usar para implementar application/infrastructure/bootstrap de micros Boot 4/Java 25. NUNCA para el módulo domain — territorio de arch21. Para micros Java 21/Boot 3 usar dev-java."
 ---
 
 # Desarrollador backend hexagonal — micros nuevos del monorepo `arqui`
@@ -31,7 +31,7 @@ arqui-<ctx>-ms/
 │   ├── ...-infrastructure-messaging/     outbox + relay + consumers Kafka
 │   ├── ...-infrastructure-rest/          controllers que implementan lo generado
 │   └── ...-infrastructure-<otros>/       según el micro: api, cart, payment, scheduling…
-└── arqui-<ctx>-ms-boot/            ← único JAR ejecutable: wiring, config, perfiles, Liquibase
+└── arqui-<ctx>-ms-bootstrap/       ← único JAR ejecutable: wiring, config, perfiles, Liquibase
 ```
 
 Reglas de los submódulos de infrastructure (referencia real: product-ms y order-ms):
@@ -44,11 +44,11 @@ Reglas de los submódulos de infrastructure (referencia real: product-ms y order
   `payment` y `rest` consumen los DTOs → sin `-api` habría ciclo).
 - **Dependencias entre submódulos**: unidireccionales y explícitas en el POM (ej. `rest → payment`
   en order-ms). Si necesitas un ciclo, la partición está mal — extrae lo compartido (patrón `-api`).
-- **boot depende de TODOS los submódulos** (el component scan necesita los adapters en classpath).
+- **bootstrap depende de TODOS los submódulos** (el component scan necesita los adapters en classpath).
 - Fronteras de negocio con disparadores de extracción (ej. `payment`) = submódulo propio.
 
 Dirección de dependencias (el compilador es la policía):
-`domain ← application ← infrastructure-* ← boot`
+`domain ← application ← infrastructure-* ← bootstrap`
 
 Paquetes (raíz de la línea nueva: `com.arqui.<ctx>`; en micros existentes respeta su raíz):
 
@@ -71,7 +71,7 @@ com.arqui.<ctx>.infrastructure/
 ├── persistence/mapper/       entity ↔ domain (explícito, a mano)
 └── messaging/                outbox relay, publishers, consumers Kafka
 
-com.arqui.<ctx>.boot/
+com.arqui.<ctx>.bootstrap/
 ├── <Ctx>Application           @SpringBootApplication
 └── config/                    BeanConfiguration (wiring use cases + @Transactional), seguridad
 ```
@@ -119,7 +119,7 @@ lo dice), `CommandXxxRepository`/`QueryXxxRepository`.
   `LoggerFactory.getLogger(...)`. Nada de `@Data`, `@Builder`, `@RequiredArgsConstructor`.
 - **Mappers explícitos a mano** (clases finales con métodos estáticos o beans sin estado).
   MapStruct solo si el volumen lo justifica de verdad, y entonces ≥ 1.6.x (Java 25).
-- Use cases **sin anotaciones Spring**: `BeanConfiguration` en boot los declara como beans
+- Use cases **sin anotaciones Spring**: `BeanConfiguration` en bootstrap los declara como beans
   y les pone la frontera transaccional (patrón user-ms). La transacción del caso de uso
   cubre `save` del agregado + escritura del outbox.
 - `ResponseEntity` en controllers; errores centralizados en `@RestControllerAdvice` con DTO
@@ -161,14 +161,17 @@ lo dice), `CommandXxxRepository`/`QueryXxxRepository`.
 
 ## 7) Liquibase
 
-- Changelogs en el módulo boot; migración incremental por cambio de esquema, SQL PostgreSQL.
+- Changelogs y la dependencia `spring-boot-starter-liquibase` en el módulo de persistencia
+  (`-infrastructure-persistence-jdbc`): el DDL es la definición física de lo que mapea el
+  adaptador. La activación (`spring.liquibase.*`) va en `bootstrap`, que es configuración de
+  despliegue. Migración incremental por cambio de esquema, SQL PostgreSQL a mano.
 - Seeds de desarrollo (ej. réplicas de masterdata) con contexto `local`, nunca en el
   changelog incondicional.
 
 ## 8) Definition of Done
 
 1. Clases en su módulo/capa correctos; dependencias entre módulos en una sola dirección.
-2. Ports en application, adapters en infrastructure, wiring en boot. Sin mediator/bus.
+2. Ports en application, adapters en infrastructure, wiring en bootstrap. Sin mediator/bus.
 3. Sin Lombok; sin JPA; naming de la tabla de la sección 2.
 4. OpenAPI actualizado si cambió la superficie HTTP; Liquibase si cambió el esquema.
 5. Eventos nuevos con schema en `contracts/` + test de contrato del productor.

@@ -51,7 +51,7 @@ contratos estables. La arquitectura sigue el modelo hexagonal:
 
 ```mermaid
 flowchart LR
-    BOOT["&lt;micro&gt;-boot"] -->|"depende de"| INFRA["&lt;micro&gt;-infrastructure-*"]
+    BOOT["&lt;micro&gt;-bootstrap"] -->|"depende de"| INFRA["&lt;micro&gt;-infrastructure-*"]
     INFRA -->|"depende de"| APP["&lt;micro&gt;-application"]
     APP -->|"depende de"| DOM["&lt;micro&gt;-domain"]
 ```
@@ -59,7 +59,7 @@ flowchart LR
 - **Domain** contiene lenguaje de negocio, agregados, Value Objects, eventos e invariantes.
 - **Application** define los casos de uso y los puertos necesarios para ejecutarlos.
 - **Infrastructure** contiene adaptadores de entrada y salida para tecnologías concretas.
-- **Boot** es el único ejecutable y el único *composition root*: configura beans, perfiles,
+- **Bootstrap** es el único ejecutable y el único *composition root*: configura beans, perfiles,
   seguridad, transacciones y migraciones.
 
 **El compilador es la policía**: las dependencias entre módulos van en una sola dirección, y esa
@@ -70,11 +70,11 @@ compilación. ArchUnit (§11) cubre lo que el compilador no ve: nombres, paquete
 
 ```text
 domain y application: sin Spring
-infrastructure y boot: Spring permitido
+infrastructure y bootstrap: Spring permitido
 ```
 
 `domain` y `application` no importan APIs de Spring ni usan sus anotaciones. Los adaptadores de
-infraestructura pueden usar Spring para integrar tecnologías, y `boot` puede usarlo para componer
+infraestructura pueden usar Spring para integrar tecnologías, y `bootstrap` puede usarlo para componer
 la aplicación, aplicar transacciones, configurar seguridad y habilitar observabilidad.
 
 La tecnología nunca condiciona el modelo de negocio. Un cambio de JPA a JDBC, MongoDB, REST, gRPC
@@ -240,13 +240,19 @@ users-ms/
 │   ├── users-ms-infrastructure-persistence-jdbc/
 │   │   ├── pom.xml
 │   │   └── src/
-│   │       ├── main/java/com/arqui/users/infrastructure/persistence/
-│   │       │   ├── user/                          ← un sub-paquete POR DOMINIO
-│   │       │   │   ├── adapter/JdbcUserRepository.java
-│   │       │   │   ├── entity/UserEntity.java
-│   │       │   │   ├── mapper/UserPersistenceMapper.java
-│   │       │   │   └── repository/SpringDataUserRepository.java
-│   │       │   └── config/PersistenceConfig.java
+│   │       ├── main/
+│   │       │   ├── java/com/arqui/users/infrastructure/persistence/
+│   │       │   │   ├── user/                      ← un sub-paquete POR DOMINIO
+│   │       │   │   │   ├── adapter/JdbcUserRepository.java
+│   │       │   │   │   ├── entity/UserEntity.java
+│   │       │   │   │   ├── mapper/UserPersistenceMapper.java
+│   │       │   │   │   └── repository/SpringDataUserRepository.java
+│   │       │   │   └── config/PersistenceConfig.java
+│   │       │   └── resources/db/                  ← changelogs: el DDL vive con el adapter (§9.2)
+│   │       │       ├── changelog.xml
+│   │       │       └── changelogs/
+│   │       │           ├── changelog-0001-schema.xml
+│   │       │           └── changelog-0002-outbox.xml
 │   │       └── test/java/com/arqui/users/infrastructure/persistence/
 │   │           └── user/JdbcUserRepositoryIntegrationTest.java
 │   │
@@ -269,27 +275,22 @@ users-ms/
 │       └── src/main/java/com/arqui/users/infrastructure/persistence/session/
 │           └── adapter/RedisSessionRepository.java
 │
-└── users-ms-boot/
+└── users-ms-bootstrap/
     ├── pom.xml
     └── src/
         ├── main/
-        │   ├── java/com/arqui/users/boot/
+        │   ├── java/com/arqui/users/bootstrap/
         │   │   ├── UsersApplication.java
         │   │   └── config/
         │   │       ├── BeanConfiguration.java
         │   │       ├── SecurityConfig.java
         │   │       └── ObservabilityConfig.java
         │   └── resources/
-        │       ├── application.yml
+        │       ├── application.yml            ← spring.liquibase.* activa los changelogs de arriba
         │       ├── application-local.yml
         │       ├── application-cloud.yml
-        │       ├── logback-spring.xml
-        │       └── db/
-        │           ├── changelog.xml
-        │           └── changelogs/
-        │               ├── changelog-0001-schema.xml
-        │               └── changelog-0002-outbox.xml
-        └── test/java/com/arqui/users/boot/
+        │       └── logback-spring.xml
+        └── test/java/com/arqui/users/bootstrap/
             ├── architecture/ArchitectureTest.java
             └── UsersApplicationTest.java
 ```
@@ -317,7 +318,7 @@ Notas sobre esta estructura:
   los adapters. **Si un sub-dominio tiene frontera vigilada por ArchUnit** —como I-18 y I-25 en
   order-ms, que buscan `..payment..` y `..promotion..`— **el sub-paquete debe llamarse igual que
   el paquete de dominio**, o la regla deja de encontrarlo.
-- **Las migraciones Liquibase viven en el módulo de persistencia relacional**, no en `boot`: el
+- **Las migraciones Liquibase viven en el módulo de persistencia relacional**, no en `bootstrap`: el
   esquema es la definición física de lo que el adaptador mapea, y fuera de él nadie sabe que
   existen tablas. Detalle en §9.2.
 - **El código generado no se versiona ni se edita**: las interfaces `api/` y los `model/` de
@@ -399,7 +400,7 @@ regla 1).
 | `domain` | Agregados, VOs, reglas, `DomainPolicy` puras, excepciones de negocio y eventos | Puertos, Spring, JPA, MongoDB, JDBC, HTTP, gRPC, Kafka, DTOs, **logger** |
 | `application` | Puertos, comandos, resultados, orquestación de casos de uso y **el log INFO de los hitos de negocio** | Anotaciones Spring, `@Transactional`, entidades de persistencia, clientes HTTP, productores Kafka |
 | `infrastructure` | Controllers, servicios gRPC, listeners Kafka, repositorios, clientes REST, entidades/documentos y mappers | Reglas de negocio duplicadas |
-| `boot` | Arranque, inyección, perfiles, transacciones, seguridad, migraciones y observabilidad | Lógica de negocio, SQL, mapeos o controladores |
+| `bootstrap` | Arranque, inyección, perfiles, transacciones, seguridad, migraciones y observabilidad | Lógica de negocio, SQL, mapeos o controladores |
 
 Sentido de la ejecución (la dependencia de compilación va justo al revés, ver §1):
 
@@ -621,16 +622,44 @@ Precedente en el monorepo: `catalog-infrastructure-api-common`, con la paginaci�
 errores compartidos entre sus adaptadores REST y gRPC. Es el único; ningún otro micro tiene hoy
 dos adaptadores de entrada.
 
+### 5.2 Nombres de módulo Maven
+
+La regla de "no nombrar la tecnología en el puerto" es de **puertos**, no de módulos. Un módulo
+Maven sí nombra su tecnología —es la información escasa: qué dependencias arrastra— y el
+ejecutable no es la excepción, es el caso más claro: es 100% Spring Boot.
+
+| Módulo | Contenido |
+|---|---|
+| `<micro>-domain` | Modelo puro |
+| `<micro>-application` | Puertos y casos de uso |
+| `<micro>-infrastructure-<tecnología>` | Un submódulo por adapter (§3) |
+| `<micro>-bootstrap` | Composition root: único ejecutable |
+
+**Por qué `bootstrap` y no `boot` ni `app`/`application` (decisión 2026-08-10):** neutral respecto
+al framework —si el día de mañana se migra de Spring Boot a otra cosa, el nombre del módulo no
+miente—, y sin las dos colisiones que descartan las otras opciones en este repo: `-application` ya
+es la capa hexagonal (puertos y casos de uso), y `-starter` ya significa "módulo de
+autoconfiguración reutilizable" (`arqui-security-starter`). Reutilizar cualquiera de las dos
+palabras para el ejecutable haría el doc incoherente consigo mismo.
+
+**No hay estándar de industria para este nombre** —`bootstrap`, `boot`, `app`, `launcher`
+conviven sin que ninguno domine—; lo que sí es transversal y no se negocia es que el módulo
+ejecutable es **hoja del grafo de dependencias**: ningún otro módulo depende de él (§6.1).
+
+catalog-ms usa `catalog-bootstrap` (sin el prefijo `arqui-` de los demás módulos del micro): es
+el micro que no sigue esta convención (§0) y no se toca solo por naming (regla del propio §0: un
+rename sin cambio de comportamiento es ruido en el diff, no deuda).
+
 ## 6. Reglas de dependencias
 
 ### 6.1 Dependencias Maven permitidas
 
 | Módulo | Puede depender de | No puede depender de |
 |---|---|---|
-| `<micro>-domain` | **Solo el JDK** | Cualquier librería externa, `application`, `infrastructure`, `boot`, Spring, JPA, MongoDB, Kafka, gRPC, slf4j |
-| `<micro>-application` | `<micro>-domain` y la API de slf4j (para el log de hitos de negocio) | `infrastructure`, `boot`, Spring, JPA, MongoDB, Kafka, HTTP, gRPC |
-| `<micro>-infrastructure-*` | `domain`, `application` y sus tecnologías | `<micro>-boot` |
-| `<micro>-boot` | Todos los módulos internos necesarios y Spring Boot | Ningún módulo debe depender de él |
+| `<micro>-domain` | **Solo el JDK** | Cualquier librería externa, `application`, `infrastructure`, `bootstrap`, Spring, JPA, MongoDB, Kafka, gRPC, slf4j |
+| `<micro>-application` | `<micro>-domain` y la API de slf4j (para el log de hitos de negocio) | `infrastructure`, `bootstrap`, Spring, JPA, MongoDB, Kafka, HTTP, gRPC |
+| `<micro>-infrastructure-*` | `domain`, `application` y sus tecnologías | `<micro>-bootstrap` |
+| `<micro>-bootstrap` | Todos los módulos internos necesarios y Spring Boot | Ningún módulo debe depender de él |
 
 Sobre `domain` sin librerías: los 6 micros existentes tienen `com.github.f4b6a3:uuid-creator` en el
 `pom.xml` de su dominio, porque generan identidad con UUIDv7. Desde la decisión de §9.1 un micro
@@ -666,8 +695,8 @@ permite `org.slf4j`, y `lombok.Generated` lo rompe.
     en infraestructura.
 14. Las excepciones de dominio y aplicación son agnósticas del transporte; cada adaptador las
     traduce a su semántica externa.
-15. Las reglas se validan con ArchUnit en `<micro>-boot`
-    (`boot/src/test/java/**/architecture/ArchitectureTest.java`).
+15. Las reglas se validan con ArchUnit en `<micro>-bootstrap`
+    (`bootstrap/src/test/java/**/architecture/ArchitectureTest.java`).
 
 ## 7. Eventos Kafka
 
@@ -681,7 +710,7 @@ El flujo obligatorio para cambios que generen eventos es:
 
 ```text
 REST o gRPC
-  -> ChangeUserAddressUseCase              (frontera transaccional, puesta desde boot)
+  -> ChangeUserAddressUseCase              (frontera transaccional, puesta desde bootstrap)
   -> User.changeAddress(...)               (el agregado registra UserAddressChanged)
   -> UserRepository.save(user)             (adapter JDBC)
   -> UserEventPublisher.publish(events)    (adapter: INSERT en la tabla outbox, MISMA transacción)
@@ -768,7 +797,7 @@ schema, gestionar reintentos, enviar a DLQ los mensajes no recuperables e impedi
   trazabilidad y protección de circuito.
 - **Se prefiere una proyección local recibida por Kafka** para datos de consulta frecuentes. El
   cliente REST se reserva para necesidades síncronas y justificadas.
-- La seguridad se configura desde `boot` y debe aplicarse de forma equivalente a REST y gRPC. En
+- La seguridad se configura desde `bootstrap` y debe aplicarse de forma equivalente a REST y gRPC. En
   los micros Boot 4 la base la da `arqui-security-starter`
   ([conventions.md](conventions.md#plataforma-compartida-arqui-platform--bom--security-starter-fase-6)).
 
@@ -1012,7 +1041,7 @@ módulo `-api-common` compartido con REST.
 6. **Paginación por `page_token` + `page_size`** (estilo AIP-158), no offset. Un adaptador nunca
    decide "tráelo todo": `Integer.MAX_VALUE` como tamaño de página es una decisión de negocio en
    el sitio equivocado y una consulta sin cota.
-7. **Sin `@Transactional` en el servicio gRPC**: la frontera transaccional se pone en `boot`
+7. **Sin `@Transactional` en el servicio gRPC**: la frontera transaccional se pone en `bootstrap`
    alrededor del puerto (§10).
 8. **`grpc.health.v1.Health` habilitado** para los probes; *server reflection* solo en el perfil
    `local` (para `grpcurl`), nunca en cloud.
@@ -1106,15 +1135,15 @@ Reglas que no cambian:
 - Nombre de la factoría: `newId()` en los micros más recientes, `generate()` en user-ms,
   notification-ms y billing-ms. Para código nuevo, **`newId()`**.
 
-### 9.2 Migraciones: el esquema es del adaptador, la activación es de `boot`
+### 9.2 Migraciones: el esquema es del adaptador, la activación es de `bootstrap`
 
 El reparto, y las tres piezas van cada una en un sitio distinto a propósito:
 
 | Pieza | Dónde | Por qué |
 |---|---|---|
-| **Changelogs** | `<micro>-infrastructure-persistence-jdbc/src/main/resources/db/` | El DDL es la definición física de lo que mapea el adaptador. Fuera de él nadie sabe que existen tablas; ponerlo en `boot` metería conocimiento de columnas en el composition root |
+| **Changelogs** | `<micro>-infrastructure-persistence-jdbc/src/main/resources/db/` | El DDL es la definición física de lo que mapea el adaptador. Fuera de él nadie sabe que existen tablas; ponerlo en `bootstrap` metería conocimiento de columnas en el composition root |
 | **Dependencia** | el mismo módulo: **`spring-boot-starter-liquibase`** | Va con los changelogs, nunca separada |
-| **Activación** | `<micro>-boot/src/main/resources/application*.yml` → `spring.liquibase.*` | Es configuración de despliegue: qué changelog, qué `contexts` por entorno, habilitado o no |
+| **Activación** | `<micro>-bootstrap/src/main/resources/application*.yml` → `spring.liquibase.*` | Es configuración de despliegue: qué changelog, qué `contexts` por entorno, habilitado o no |
 
 | **Separación por entorno** | `contexts` en cada `application-<profile>.yml` | Un solo master para todos los entornos; lo que cambia son los datos, no el esquema |
 
@@ -1208,11 +1237,11 @@ y es la primera tarea de la fase.
 - **La aplicación define la unidad de atomicidad**: cada caso de uso mutador determina qué
   llamadas a puertos deben confirmar o revertir juntas. Las consultas son de solo lectura y no
   abren transacciones innecesarias.
-- **`boot` materializa esa frontera** con un proxy transaccional alrededor del puerto de entrada.
+- **`bootstrap` materializa esa frontera** con un proxy transaccional alrededor del puerto de entrada.
   Los casos de uso no usan `@Transactional` ni conocen el mecanismo técnico.
 
 La implementación de referencia es
-[`BeanConfiguration` de product-ms](../arqui-product-ms/arqui-product-ms-boot/src/main/java/com/arqui/product/boot/config/BeanConfiguration.java):
+[`BeanConfiguration` de product-ms](../arqui-product-ms/arqui-product-ms-bootstrap/src/main/java/com/arqui/product/bootstrap/config/BeanConfiguration.java):
 
 ```java
 @Bean
@@ -1252,19 +1281,19 @@ Consecuencias al añadir un caso de uso:
   sentencia y no serializa nada. Si tu adapter toma locks, el caso de uso que lo llama tiene que
   estar envuelto ([D-4](technical-debt.md#d-4--el-for-update-depende-de-una-transacción-que-nada-garantiza)).
 
-Quién lo cumple hoy: product-ms, order-ms y billing-ms. user-ms declara los beans en `boot` pero
+Quién lo cumple hoy: product-ms, order-ms y billing-ms. user-ms declara los beans en `bootstrap` pero
 sin proxy transaccional. notification-ms **no** sigue el patrón: usa `@Service` en `application`
 → [D-1](technical-debt.md#d-1--notification-ms-no-cumple-la-convención-de-capa-de-aplicación).
 
 Seguridad y observabilidad:
 
 - La autenticación y autorización se aplican en adaptadores de entrada o filtros configurados
-  desde `boot`; en los micros Boot 4, sobre `arqui-security-starter`.
+  desde `bootstrap`; en los micros Boot 4, sobre `arqui-security-starter`.
 - Los logs no contienen PII: ni contraseñas, ni tokens, ni emails, ni direcciones, ni payloads
   volcados. IDs de negocio y magnitudes.
 - REST, gRPC, Kafka y cliente REST propagan `traceId` y `correlationId` (Micrometer Baggage, sin
   filtros propios en los micros).
-- Health checks, métricas y trazas se configuran en `boot` e infraestructura →
+- Health checks, métricas y trazas se configuran en `bootstrap` e infraestructura →
   [observability.md](observability.md).
 
 ## 11. Pruebas y controles obligatorios
@@ -1276,7 +1305,7 @@ Seguridad y observabilidad:
 | Adaptador | Mapeo, consultas y contratos de cada tecnología | Testcontainers, MockWebServer |
 | API | Contrato, seguridad y traducción de errores | Tests de contrato OpenAPI/gRPC |
 | Mensajería | Outbox, idempotencia, reintentos y DLQ | Kafka + Testcontainers |
-| Arquitectura | Dirección de dependencias y nomenclatura | ArchUnit en `<micro>-boot` |
+| Arquitectura | Dirección de dependencias y nomenclatura | ArchUnit en `<micro>-bootstrap` |
 
 Antes de integrar un cambio se ejecutan las pruebas del microservicio con la versión de JDK
 definida en su POM, junto con los controles de formato y análisis estático configurados.
@@ -1296,7 +1325,7 @@ Al crear o modificar un microservicio:
    Nunca en `domain`.
 4. Valida sintaxis y contratos en REST, gRPC o Kafka; protege invariantes en dominio; resuelve en
    aplicación las reglas que requieren puertos.
-5. Mantén `application` libre de Spring. El caso de uso define la unidad de atomicidad; `boot`
+5. Mantén `application` libre de Spring. El caso de uso define la unidad de atomicidad; `bootstrap`
    aplica la transacción con el proxy de §10.
 6. Implementa cada tecnología como un adaptador en `infrastructure`, con sus mappers al lado.
    Nombra los adaptadores de salida `<Tecnología><NombreDelPuerto>`.
@@ -1305,7 +1334,7 @@ Al crear o modificar un microservicio:
 8. Traduce excepciones de forma centralizada: `RestExceptionHandler` para REST,
    `GrpcExceptionInterceptor` para gRPC, reintento/DLQ para Kafka. Nunca `try/catch` por método.
 9. Conecta dependencias, transacciones, perfiles, migraciones y seguridad exclusivamente desde
-   `boot`.
+   `bootstrap`.
 10. No dupliques reglas de negocio en controller, consumidor Kafka, servicio gRPC, cliente REST,
     entidad ni documento.
 11. No introduzcas un mediador, bus de comandos o abstracción adicional sin una necesidad concreta

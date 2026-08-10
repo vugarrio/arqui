@@ -24,7 +24,7 @@ debe respetar. Si una propuesta las contradice, primero se justifica el cambio y
 ## 5. La seguridad técnica vive en `infrastructure` — fijado
 - Concretamente en el submódulo `arqui-user-ms-infrastructure-security`: `SecurityConfig`,
   filtros, adapters JWT, password encoders, entry points y handlers.
-- `boot` solo arranque, propiedades, perfiles y composición mínima.
+- `bootstrap` solo arranque, propiedades, perfiles y composición mínima.
 - Motivo: Spring Security y JWT son detalle técnico de infraestructura en hexagonal.
 
 ## 6. Stack congelado en Java 21 / Boot 3.5 — deliberado

@@ -40,13 +40,13 @@ arqui-notification-ms/                                 ← Parent POM (sin códi
 │   ├── -infrastructure-persistence-jdbc/              ← Spring Data JDBC
 │   ├── -infrastructure-channels/                      ← Adapters: Email, SMS, Web SSE
 │   └── -infrastructure-messaging/                     ← Consumer Kafka + adapter REST a user-ms
-└── arqui-notification-ms-boot/                        ← @SpringBootApplication + config + Liquibase
+└── arqui-notification-ms-bootstrap/                   ← @SpringBootApplication + config + Liquibase
 ```
 
 Dirección de dependencias (el compilador actúa como policía de la arquitectura):
 
 ```
-domain  ←  application  ←  infrastructure-*  ←  boot
+domain  ←  application  ←  infrastructure-*  ←  bootstrap
 ```
 
 ---
@@ -314,7 +314,7 @@ CREATE TABLE processed_events (
 > el parche que lo tapaba en local. Al pasar a `spring-boot-starter-liquibase` en
 > `-persistence-jdbc`, Liquibase corre en todos los perfiles y `db/schema.sql` se eliminó.
 > Convención en
-> [hexagonal-microservices-conventions.md §9.2](../docs/hexagonal-microservices-conventions.md#92-migraciones-el-esquema-es-del-adaptador-la-activación-es-de-boot).
+> [hexagonal-microservices-conventions.md §9.2](../docs/hexagonal-microservices-conventions.md#92-migraciones-el-esquema-es-del-adaptador-la-activación-es-de-bootstrap).
 
 ---
 
@@ -428,9 +428,9 @@ Actuator expuesto: `health`, `info`, `metrics`, `env`, `loggers`.
 
 ### Ficheros de configuración
 
-- [application.yml](arqui-notification-ms-boot/src/main/resources/application.yml) — base (telemetría apagada, sin URLs ni credenciales)
-- [application-local.yml](arqui-notification-ms-boot/src/main/resources/application-local.yml) — Postgres local, Mailpit, LGTM, Liquibase off
-- [application-cloud.yml](arqui-notification-ms-boot/src/main/resources/application-cloud.yml) — despliegue
+- [application.yml](arqui-notification-ms-bootstrap/src/main/resources/application.yml) — base (telemetría apagada, sin URLs ni credenciales)
+- [application-local.yml](arqui-notification-ms-bootstrap/src/main/resources/application-local.yml) — Postgres local, Mailpit, LGTM, Liquibase off
+- [application-cloud.yml](arqui-notification-ms-bootstrap/src/main/resources/application-cloud.yml) — despliegue
 
 ---
 
@@ -464,7 +464,7 @@ mvn clean install
 ### 3. Ejecutar
 
 ```bash
-mvn spring-boot:run -pl arqui-notification-ms-boot
+mvn spring-boot:run -pl arqui-notification-ms-bootstrap
 ```
 
 ### 4. Verificar

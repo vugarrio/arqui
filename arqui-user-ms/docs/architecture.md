@@ -18,10 +18,10 @@ Reglas por capa. El naming hexagonal común está en
 - `-jpa`: entidades JPA, repositorios Spring Data, changelogs Liquibase.
 - `-rest`: contrato `openapi/user-api.yaml`, interfaces generadas, controllers que las implementan, mappers.
 - `-security`: `SecurityConfig`, `JwtAuthenticationFilter`, `JwtTokenAdapter`, password encoders,
-  entry points y handlers. **La seguridad vive aquí, no en boot** (decisión activa nº 5).
+  entry points y handlers. **La seguridad vive aquí, no en bootstrap** (decisión activa nº 5).
 - El porqué de la partición en submódulos: [infrastructure-multimodule-analysis.md](infrastructure-multimodule-analysis.md).
 
-### `boot`
+### `bootstrap`
 - Fino: `@SpringBootApplication`, perfiles, properties y arranque.
 - Composition root mínima; no absorbe implementación técnica.
 - Hospeda los tests de integración (p. ej. `AuthLoginIntegrationTest`).

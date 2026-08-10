@@ -236,25 +236,25 @@ info ""
 info "Abriendo una ventana de Terminal con una pestaña por servicio..."
 
 launch "user-ms" 8081 \
-  "cd '$WORKSPACE_DIR/arqui-user-ms/arqui-user-ms-boot' && JAVA_HOME='$JAVA21' mvn spring-boot:run"
+  "cd '$WORKSPACE_DIR/arqui-user-ms/arqui-user-ms-bootstrap' && JAVA_HOME='$JAVA21' mvn spring-boot:run"
 
 launch "gateway" 8080 \
   "cd '$WORKSPACE_DIR/arqui-gateway' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
 
 launch "notification-ms" 8082 \
-  "cd '$WORKSPACE_DIR/arqui-notification-ms/arqui-notification-ms-boot' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+  "cd '$WORKSPACE_DIR/arqui-notification-ms/arqui-notification-ms-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
 
 launch "catalog-ms" 8083 \
   "cd '$WORKSPACE_DIR/arqui-catalog-ms/catalog-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
 
 launch "product-ms" 8085 \
-  "cd '$WORKSPACE_DIR/arqui-product-ms/arqui-product-ms-boot' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+  "cd '$WORKSPACE_DIR/arqui-product-ms/arqui-product-ms-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
 
 launch "order-ms" 8084 \
-  "cd '$WORKSPACE_DIR/arqui-order-ms/arqui-order-ms-boot' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+  "cd '$WORKSPACE_DIR/arqui-order-ms/arqui-order-ms-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
 
 launch "billing-ms" 8086 \
-  "cd '$WORKSPACE_DIR/arqui-billing-ms/arqui-billing-ms-boot' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+  "cd '$WORKSPACE_DIR/arqui-billing-ms/arqui-billing-ms-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
 
 # --strictPort: si el 5174 está ocupado Vite falla con error claro
 # en lugar de saltar a otro puerto en silencio

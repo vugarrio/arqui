@@ -7,7 +7,7 @@
 >
 > Los módulos `domain` (modelo puro) y `application` (ports + casos de uso) ya están
 > implementados como parte de este diseño (territorio del arquitecto: dominio y sus
-> fronteras). `infrastructure` y `boot` son esqueleto de POMs: territorio del dev,
+> fronteras). `infrastructure` y `bootstrap` son esqueleto de POMs: territorio del dev,
 > siguiendo este documento.
 
 ---
@@ -52,7 +52,7 @@ arqui-product-ms/
 ├── arqui-product-ms-domain/          ← Java 25 PURO: SOLO modelo + eventos + excepciones (+ uuid-creator)
 ├── arqui-product-ms-application/     ← ports (in/out) + casos de uso; depende SOLO de domain
 ├── arqui-product-ms-infrastructure/  ← adapters: REST (codegen), JDBC, outbox relay, consumer masterdata
-└── arqui-product-ms-boot/            ← único JAR ejecutable, config (BeanConfiguration), Liquibase
+└── arqui-product-ms-bootstrap/       ← único JAR ejecutable, config (BeanConfiguration), Liquibase
 ```
 
 Infrastructure va **plano** (un módulo, paquetes `rest/`, `persistence/`, `messaging/`),
@@ -166,12 +166,12 @@ com.arqui.product.application/
 ├── product/result/                  ProductWithWarnings
 ├── product/usecase/                 XxxUseCaseImpl — orquestación fina, SIN @Service ni
 │                                    @Transactional (los beans y la frontera transaccional
-│                                    se declaran en boot/BeanConfiguration, patrón user-ms)
+│                                    se declaran en bootstrap/BeanConfiguration, patrón user-ms)
 └── common/                          PageResult<T>
 ```
 
 - La **frontera transaccional es el caso de uso**: guardar agregado + escribir outbox van
-  en la misma tx. Como los impl no llevan `@Transactional` (application sin Spring), boot
+  en la misma tx. Como los impl no llevan `@Transactional` (application sin Spring), bootstrap
   los declara como beans envueltos en el proxy transaccional — exactamente como user-ms.
 - application depende **solo de domain** (ni Spring, ni slf4j): el POM es la prueba.
 
@@ -271,22 +271,22 @@ estricta al publicar (carencia bloqueante). Implementada como se describe en 3.1
 | BD | `productdb` | añadir a `docker/postgres/init/01-create-databases.sql` |
 | Gateway | ruta `/api/products/**` → `:8085` | `arqui-gateway` (recordar `permitAll` NO se hace en gateway: el edge valida JWT solo donde toca; las rutas públicas se declaran públicas en gateway Y en el micro) |
 | Arranque | entrada con `JAVA_HOME=$JAVA25` + build en la fase de install | `start-all.sh` (patrón de notification-ms, línea 135) |
-| Seguridad | resource server JWT contra JWKS de user-ms (:8081) — defensa en profundidad, driver | `boot` (config) |
+| Seguridad | resource server JWT contra JWKS de user-ms (:8081) — defensa en profundidad, driver | `bootstrap` (config) |
 | Kafka | topic `arqui.product.events`, key = productId | compose ya tiene Kafka :9092 (fase 0) |
-| Perfiles | `application.yml` / `-local` / `-cloud` según conventions.md | `boot` |
-| Logging | `logback-spring.xml` idéntico al común + baggage | `boot` |
+| Perfiles | `application.yml` / `-local` / `-cloud` según conventions.md | `bootstrap` |
+| Logging | `logback-spring.xml` idéntico al común + baggage | `bootstrap` |
 | Virtual threads | `spring.threads.virtual.enabled: true` | `application.yml` |
-| Liquibase | changelogs en `boot`; réplicas masterdata sembradas con contexto | `boot` |
+| Liquibase | changelogs en `infrastructure-persistence-jdbc`; activación y réplicas masterdata sembradas con contexto | `bootstrap` |
 
 ## 8. Plan de tests (lo que qa exigirá)
 
 | Nivel | Qué | Herramienta |
 |---|---|---|
 | Dominio | invariantes I-1..I-7 con JUnit puro, **sin Spring ni mocks**: transiciones exhaustivas, historial sin huecos/solapes, completitud al publicar, físico vs digital | JUnit 5 en `domain` |
-| Arquitectura | dominio sin framework, application sin infrastructure, naming de ports/adapters (UseCase/Repository/Jdbc*, prohibidos Dao/Impl en ports) | ArchUnit en `boot` (ve todos los módulos) |
+| Arquitectura | dominio sin framework, application sin infrastructure, naming de ports/adapters (UseCase/Repository/Jdbc*, prohibidos Dao/Impl en ports) | ArchUnit en `bootstrap` (ve todos los módulos) |
 | Integración | outbox: mismo commit agrega fila; relay publica y marca; `JdbcProductRepository` con optimistic locking | Testcontainers (Postgres + Kafka) en `infrastructure` |
 | Contrato | cada evento emitido valida contra su JSON Schema de `contracts/` | test de productor en `infrastructure`; Pact al llegar order-ms |
-| API | controller implementa la interfaz generada; 401/403 por superficie; 422 con carencias | slice tests en `infrastructure`/`boot` |
+| API | controller implementa la interfaz generada; 401/403 por superficie; 422 con carencias | slice tests en `infrastructure`/`bootstrap` |
 
 ---
 

@@ -18,7 +18,7 @@
     <!--
         RESTRICCION CRITICA: este modulo NO tiene dependencias de Spring ni de ninguna
         libreria de infraestructura. Solo Java puro + uuid-creator (libreria Java pura
-        para UUID v7, mismo criterio que notification-ms). ArchUnit lo vigila desde boot.
+        para UUID v7, mismo criterio que notification-ms). ArchUnit lo vigila desde bootstrap.
     -->
     <dependencies>
         <dependency>
