@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit;
  * partición → orden por agregado) y marca published_at TRAS el ack del broker. At-least-once:
  * si el proceso cae entre el ack y el UPDATE, la fila se re-publica — los consumidores son
  * idempotentes por driver. Ante un fallo se corta el lote SIN saltar filas: publicar la
- * siguiente rompería el orden por pedido (espejo de product-ms).
+ * siguiente rompería el orden por pedido.
  */
 @Component
 @Slf4j

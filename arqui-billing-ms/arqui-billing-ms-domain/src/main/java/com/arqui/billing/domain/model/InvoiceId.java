@@ -5,7 +5,7 @@ import com.github.f4b6a3.uuid.UuidCreator;
 
 import java.util.UUID;
 
-/** Identidad técnica de la factura. UUID v7 (time-ordered), como el resto del monorepo. */
+/** Identidad técnica de la factura. UUID v7 (time-ordered): generada en dominio, nunca por la BD. */
 public record InvoiceId(UUID value) {
 
     public InvoiceId {

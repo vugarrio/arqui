@@ -85,8 +85,8 @@ import java.time.Clock;
 import java.time.Duration;
 
 /**
- * Composition root (patrón user-ms/product-ms): los XxxUseCaseImpl de application no llevan
- * @Service ni @Transactional — aquí se declaran como beans y aquí se les pone la FRONTERA
+ * Composition root: los XxxUseCaseImpl de application no llevan @Service ni
+ * @Transactional — aquí se declaran como beans y aquí se les pone la FRONTERA
  * TRANSACCIONAL. Fronteras críticas (mismo commit agregado + outbox, decisión 2 del diseño):
  * CheckoutUseCase, HandlePaymentOutcomeUseCase, HandleBankCallbackUseCase (misma tx física
  * con el anterior), ExpireOrderUseCase, ApplyProductEventUseCase.

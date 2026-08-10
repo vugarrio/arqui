@@ -20,7 +20,7 @@ import java.util.UUID;
  * contrato (contracts/order-*.v1.schema.json), no un accidente de los nombres de los records.
  *
  * Decisión 7 del diseño: OrderPaid lleva userId, NUNCA email (sin PII en el bus).
- * El envelope técnico lo añade {@link #envelope} al publicar (espejo de product-ms).
+ * El envelope técnico lo añade {@link #envelope} al publicar.
  */
 public final class OrderEventJsonMapper {
 

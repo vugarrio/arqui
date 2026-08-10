@@ -33,14 +33,11 @@ import org.springframework.transaction.interceptor.TransactionInterceptor;
 import java.time.Clock;
 
 /**
- * Composition root (patrón user-ms): los XxxUseCaseImpl de application no llevan
- * @Service ni @Transactional — aquí se declaran como beans y aquí se les pone la
- * FRONTERA TRANSACCIONAL. En los casos de uso mutadores la transacción cubre el save
- * del agregado + la escritura de la outbox (mismo commit: garantía del patrón Outbox).
- *
- * user-ms declara los beans a pelo; aquí el proxy transaccional se materializa de
- * verdad ({@link #transactional}) porque sin él la atomicidad agregado+outbox sería
- * solo una frase en el diseño.
+ * Composition root: los XxxUseCaseImpl de application no llevan @Service ni
+ * @Transactional — aquí se declaran como beans y aquí se les pone la FRONTERA
+ * TRANSACCIONAL con el proxy de {@link #transactional}. En los casos de uso mutadores
+ * la transacción cubre el save del agregado + la escritura de la outbox (mismo commit:
+ * sin esto la atomicidad agregado+outbox sería solo una frase en el diseño).
  */
 @Configuration
 public class BeanConfiguration {

@@ -2,7 +2,7 @@ package com.arqui.product.application.common;
 
 import java.util.List;
 
-/** Página de resultados agnóstica de framework (patrón user-ms: nada de Spring Data aquí). */
+/** Página de resultados agnóstica de framework: nada de {@code org.springframework.data} aquí. */
 public record PageResult<T>(List<T> content, int page, int size, long totalElements) {
 
     public int totalPages() {

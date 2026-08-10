@@ -11,7 +11,8 @@ import com.arqui.billing.domain.model.InvoiceId;
  * Compone la consulta (misma visibilidad dueño/gestor que GetInvoiceUseCase — la regla
  * vive UNA vez) con el render bajo demanda (I-6): nada que persistir, nada que cachear.
  */
-// Sin @Service/@Transactional: bean y frontera transaccional en bootstrap (patrón user-ms).
+// Sin @Service ni @Transactional: consulta de solo lectura, el bean se declara en
+// bootstrap sin proxy transaccional — no hay nada que necesite un commit atómico.
 public class RenderInvoicePdfUseCaseImpl implements RenderInvoicePdfUseCase {
 
     private final GetInvoiceUseCase getInvoice;

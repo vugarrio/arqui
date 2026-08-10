@@ -10,7 +10,8 @@ import com.arqui.billing.domain.model.InvoiceId;
 import java.util.Optional;
 import java.util.UUID;
 
-// Sin @Service/@Transactional: bean y frontera transaccional en bootstrap (patrón user-ms).
+// Sin @Service ni @Transactional: consulta de solo lectura, el bean se declara en
+// bootstrap sin proxy transaccional — no hay nada que necesite un commit atómico.
 public class GetInvoiceUseCaseImpl implements GetInvoiceUseCase {
 
     private final InvoiceRepository invoiceRepository;

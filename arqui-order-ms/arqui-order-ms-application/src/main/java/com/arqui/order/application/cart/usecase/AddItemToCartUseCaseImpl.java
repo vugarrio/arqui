@@ -15,7 +15,8 @@ import java.util.List;
 
 import lombok.extern.slf4j.Slf4j;
 
-// Sin @Service/@Transactional: bean y frontera (no hay tx SQL; Redis) en bootstrap (patrón user-ms).
+// Sin @Service ni @Transactional: el bean se declara en bootstrap sin proxy transaccional,
+// el carrito vive en Redis y no hay tx SQL que abrir.
 @Slf4j
 public class AddItemToCartUseCaseImpl implements AddItemToCartUseCase {
 

@@ -27,11 +27,11 @@ import org.springframework.transaction.interceptor.TransactionInterceptor;
 import java.time.Clock;
 
 /**
- * Composition root (patrón user-ms/product-ms): los XxxUseCaseImpl de application no
- * llevan @Service ni @Transactional — aquí se declaran como beans y aquí se les pone la
- * FRONTERA TRANSACCIONAL. En la emisión la transacción cubre número (FOR UPDATE) +
- * factura + processed_events: el rollback de cualquier paso deshace todo — sin esto,
- * I-1 (numeración sin huecos) e I-7 (idempotencia) serían solo frases del diseño.
+ * Composition root: los XxxUseCaseImpl de application no llevan @Service ni
+ * @Transactional — aquí se declaran como beans y aquí se les pone la FRONTERA
+ * TRANSACCIONAL. En la emisión la transacción cubre número (FOR UPDATE) + factura +
+ * processed_events: el rollback de cualquier paso deshace todo — sin esto, I-1
+ * (numeración sin huecos) e I-7 (idempotencia) serían solo frases del diseño.
  */
 @Configuration
 @EnableConfigurationProperties(BillingSellerProperties.class)

@@ -1290,7 +1290,18 @@ Consecuencias al añadir un caso de uso:
   checkout) va **sin proxy propio**: hereda la transacción del llamante.
 - Un `SELECT … FOR UPDATE` **exige** transacción activa; sin ella el lock se suelta al acabar la
   sentencia y no serializa nada. Si tu adapter toma locks, el caso de uso que lo llama tiene que
-  estar envuelto ([D-4](technical-debt.md#d-4--el-for-update-depende-de-una-transacción-que-nada-garantiza)).
+  estar envuelto. El adapter no confía en que quien lo llame lo recuerde: comprueba
+  `TransactionSynchronizationManager.isActualTransactionActive()` al entrar y lanza si no hay
+  transacción — así el olvido revienta en el primer test, no como sobreventa intermitente en
+  producción (`JdbcStockItemRepository`, `JdbcCouponRepository`, `JdbcInvoiceNumberSequence`).
+- `MatchAlwaysTransactionAttributeSource` aplica `PROPAGATION_REQUIRED` a **todos** los métodos
+  del puerto, sin distinción. Es correcto mientras el puerto tenga un método, o varios con la
+  misma necesidad transaccional — el caso de hoy: `ResolveCouponRedemptionUseCase` (`confirm`,
+  `release`) y `GetInvoiceUseCase` (`byId`, `byOrderId`) no llevan proxy, así que el "todo o
+  nada" no se materializa. Si algún día un puerto mezcla un método que debe abrir transacción
+  con otro que no, `MatchAlways` deja de servir: la salida es
+  `NameMatchTransactionAttributeSource` (atributo por nombre de método) dentro del mismo
+  `transactional()`, no un mecanismo nuevo.
 
 Quién lo cumple hoy: product-ms, order-ms y billing-ms. user-ms declara los beans en `bootstrap` pero
 sin proxy transaccional. notification-ms **no** sigue el patrón: usa `@Service` en `application`

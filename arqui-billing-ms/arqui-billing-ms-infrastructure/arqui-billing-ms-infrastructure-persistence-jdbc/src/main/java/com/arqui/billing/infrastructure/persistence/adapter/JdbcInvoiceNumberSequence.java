@@ -3,6 +3,7 @@ package com.arqui.billing.infrastructure.persistence.adapter;
 import com.arqui.billing.application.port.out.InvoiceNumberSequence;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Numeración sin huecos (I-1, design.md §4 — la decisión con más miga). Por qué NO una
@@ -26,6 +27,11 @@ public class JdbcInvoiceNumberSequence implements InvoiceNumberSequence {
 
     @Override
     public long next(String series) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException(
+                    "next() exige una transacción activa: el FOR UPDATE no serializa nada sin ella "
+                            + "y el rollback no devolvería el número");
+        }
         // Alta perezosa de la serie (primer uso del año): idempotente por PK.
         jdbcClient.sql("INSERT INTO invoice_series (series, last_number) VALUES (:series, 0) ON CONFLICT DO NOTHING")
                 .param("series", series)

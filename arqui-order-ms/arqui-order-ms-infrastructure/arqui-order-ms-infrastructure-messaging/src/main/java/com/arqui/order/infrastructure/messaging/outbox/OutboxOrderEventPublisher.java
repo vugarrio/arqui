@@ -20,7 +20,7 @@ import java.util.UUID;
  * Adapter del port {@code OrderEventPublisher}: NO habla con Kafka. Inserta filas en la
  * tabla outbox con el MISMO DataSource/transacción que la transición del pedido (I-10);
  * el {@link OrderOutboxRelay} publica después. El orden de publicación lo da la columna
- * {@code seq}, no el id de la fila (espejo de product-ms).
+ * {@code seq}, no el id de la fila.
  */
 @Component
 public class OutboxOrderEventPublisher implements OrderEventPublisher {

@@ -26,7 +26,8 @@ import java.time.ZoneId;
  * La serie sale del año de EMISIÓN en Europe/Madrid (I-8): el edge 31-dic/1-ene se
  * resuelve a favor de la fecha de emisión, no la de pago.
  */
-// Sin @Service/@Transactional: bean y frontera transaccional en bootstrap (patrón user-ms).
+// Sin @Service ni @Transactional: bean y proxy transaccional se declaran en bootstrap,
+// para que la transacción cubra número + factura + processed_events en un solo commit.
 @Slf4j
 public class IssueInvoiceUseCaseImpl implements IssueInvoiceUseCase {
 

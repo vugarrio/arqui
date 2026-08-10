@@ -8,6 +8,7 @@ import com.arqui.order.infrastructure.persistence.stock.repository.SpringDataSto
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Clock;
 import java.util.Collection;
@@ -57,6 +58,7 @@ public class JdbcStockItemRepository implements StockItemRepository {
 
     @Override
     public List<StockItem> findByIdsLocking(Collection<UUID> productIds) {
+        requireActiveTransaction("findByIdsLocking");
         if (productIds.isEmpty()) {
             return List.of();
         }
@@ -86,6 +88,7 @@ public class JdbcStockItemRepository implements StockItemRepository {
 
     @Override
     public Optional<StockItem> findByIdLocking(UUID productId) {
+        requireActiveTransaction("findByIdLocking");
         var locked = jdbcTemplate.queryForList(
                 "SELECT product_id FROM stock_item WHERE product_id = :id FOR UPDATE",
                 new MapSqlParameterSource("id", productId), UUID.class);
@@ -93,5 +96,17 @@ public class JdbcStockItemRepository implements StockItemRepository {
             return Optional.empty();
         }
         return springDataRepository.findById(productId).map(StockItemPersistenceMapper::toDomain);
+    }
+
+    /**
+     * Sin transacción activa el FOR UPDATE libera el lock al terminar la sentencia y dos
+     * checkouts concurrentes leen el mismo stock: falla como sobreventa intermitente, no
+     * como una excepción en el momento y lugar del error (D-4).
+     */
+    private static void requireActiveTransaction(String method) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException(
+                    method + " exige una transacción activa: el FOR UPDATE no serializa nada sin ella");
+        }
     }
 }

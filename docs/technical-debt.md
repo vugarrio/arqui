@@ -18,7 +18,6 @@ tiene un coste real o lo tendrá bajo carga.
 | [D-1](#d-1--notification-ms-no-cumple-la-convención-de-capa-de-aplicación) | Anotaciones Spring en la capa de aplicación | notification-ms | **Alta** |
 | [D-2](#d-2--user-ms-y-catalog-ms-sin-control-de-concurrencia) | Sin `@Version`: last-write-wins silencioso | user-ms, catalog-ms | **Alta** |
 | [D-3](#d-3--el-invariante-de-stock-i-7-no-está-probado-bajo-concurrencia) | I-7 sin test de contención real | order-ms | **Alta** |
-| [D-4](#d-4--el-for-update-depende-de-una-transacción-que-nada-garantiza) | `FOR UPDATE` sin garantía de transacción | order-ms, billing-ms | Media |
 | [D-5](#d-5--el-save-del-agregado-stockitem-reescribe-todas-las-reservas) | `save()` de `StockItem` reescribe todas las reservas | order-ms | Media |
 | [D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) | Sin BOM, sin security-starter, sin observabilidad | catalog-ms | Media |
 | [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico) | Sin `ArchitectureTest` (ArchUnit) | user-ms, notification-ms | Media |
@@ -119,35 +118,6 @@ justamente el invariante cuyo fallo se traduce en vender stock que no existe.
 con `on_hand` conocido, y assert de que las reservas confirmadas nunca superan `on_hand` y de
 que los perdedores reciben `InsufficientStockException` (no un error de lock). Cubre de paso
 que el orden ascendente de `productId` evita el deadlock, con dos productos cruzados.
-
----
-
-## D-4 — El `FOR UPDATE` depende de una transacción que nada garantiza
-
-**Severidad: media** · `arqui-order-ms`, `arqui-billing-ms`
-
-`findByIdsLocking` / `findByIdLocking` (order-ms) y `JdbcInvoiceNumberSequence.next()`
-(billing-ms) **solo funcionan dentro de una transacción**: sin ella el lock se libera al
-terminar la sentencia y el `FOR UPDATE` es decorativo. Hoy esa condición se expresa con un
-**comentario** en el javadoc, y en el caso de `RedeemCouponUseCaseImpl` y
-`ResolveCouponRedemptionUseCaseImpl` con un comentario en `BeanConfiguration` ("se invoca
-DENTRO de la tx del checkout").
-
-**Por qué importa.** Un caso de uso nuevo que llame a esos métodos sin proxy transaccional
-**compila, arranca y pasa los tests unitarios**. El fallo solo aparece bajo carga, como
-sobreventa intermitente o como un hueco en la numeración de facturas. Es el peor perfil de
-bug posible: silencioso, no determinista y en producción.
-
-**Cómo se cierra.** Tres líneas al entrar en cada método que toma lock:
-
-```java
-if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-    throw new IllegalStateException("findByIdsLocking exige transacción activa: el FOR UPDATE no serializa nada sin ella");
-}
-```
-
-Convierte un comentario en una garantía, y el fallo pasa de silencioso en producción a
-inmediato en el primer test que lo toque.
 
 ---
 

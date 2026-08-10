@@ -7,6 +7,7 @@ import com.arqui.order.infrastructure.persistence.promotion.repository.SpringDat
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Optional;
@@ -46,6 +47,10 @@ public class JdbcCouponRepository implements CouponRepository {
 
     @Override
     public Optional<Coupon> findByCodeLocking(String code) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException(
+                    "findByCodeLocking exige una transacción activa: el FOR UPDATE no serializa nada sin ella");
+        }
         var locked = jdbcTemplate.queryForList(
                 "SELECT id FROM promo_coupon WHERE code = :code FOR UPDATE",
                 new MapSqlParameterSource("code", code), UUID.class);
