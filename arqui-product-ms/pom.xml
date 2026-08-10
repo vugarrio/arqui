@@ -92,12 +92,12 @@
             </dependency>
             <dependency>
                 <groupId>com.arqui.product</groupId>
-                <artifactId>arqui-product-ms-infrastructure-persistence</artifactId>
+                <artifactId>arqui-product-ms-infrastructure-persistence-jdbc</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.arqui.product</groupId>
-                <artifactId>arqui-product-ms-infrastructure-persistence</artifactId>
+                <artifactId>arqui-product-ms-infrastructure-persistence-jdbc</artifactId>
                 <version>${project.version}</version>
                 <type>test-jar</type>
             </dependency>

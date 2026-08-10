@@ -16,6 +16,13 @@ spring:
       ddl-auto: validate # El esquema lo gestiona Liquibase; Hibernate solo verifica
     show-sql: false
 
+# En cloud se deshabilita la documentación API por seguridad
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 # Configuración específica para Cloud/K8s
 management:
   endpoint:

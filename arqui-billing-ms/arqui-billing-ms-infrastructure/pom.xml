@@ -16,7 +16,7 @@
     <description>Módulo contenedor de adapters de infraestructura (un submódulo por adapter)</description>
 
     <modules>
-        <module>arqui-billing-ms-infrastructure-persistence</module>
+        <module>arqui-billing-ms-infrastructure-persistence-jdbc</module>
         <module>arqui-billing-ms-infrastructure-messaging</module>
         <module>arqui-billing-ms-infrastructure-rest</module>
         <module>arqui-billing-ms-infrastructure-pdf</module>

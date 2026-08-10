@@ -34,7 +34,7 @@
 arqui-billing-ms/
 ├── arqui-billing-ms-domain                       Invoice + VOs (sin Spring)
 ├── arqui-billing-ms-application                  use cases + ports in/out
-├── arqui-billing-ms-infrastructure-persistence   Spring Data JDBC (billingdb) + numeración
+├── arqui-billing-ms-infrastructure-persistence-jdbc   Spring Data JDBC (billingdb) + numeración
 ├── arqui-billing-ms-infrastructure-messaging     consumer OrderPaid (patrón notification-ms)
 ├── arqui-billing-ms-infrastructure-rest          controllers API-first (codegen OpenAPI aquí:
 │                                                 solo -rest consume los DTOs)

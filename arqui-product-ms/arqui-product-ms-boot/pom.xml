@@ -19,7 +19,7 @@
         <!-- El boot ensambla el grafo completo: todos los adapters en el classpath -->
         <dependency>
             <groupId>com.arqui.product</groupId>
-            <artifactId>arqui-product-ms-infrastructure-persistence</artifactId>
+            <artifactId>arqui-product-ms-infrastructure-persistence-jdbc</artifactId>
         </dependency>
         <dependency>
             <groupId>com.arqui.product</groupId>

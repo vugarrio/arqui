@@ -6,7 +6,7 @@ import com.arqui.order.application.port.in.order.ListOrdersAdminUseCase;
 import com.arqui.order.application.port.in.order.ShipOrderUseCase;
 import com.arqui.order.domain.order.Order;
 import com.arqui.order.domain.shared.OrderId;
-import com.arqui.order.infrastructure.payment.PaymentAttemptsReader;
+import com.arqui.order.infrastructure.rest.payment.PaymentAttemptsReader;
 import com.arqui.order.infrastructure.rest.api.AdminOrdersApi;
 import com.arqui.order.infrastructure.rest.mapper.OrderRestMapper;
 import com.arqui.order.infrastructure.rest.model.OrderPageResponse;

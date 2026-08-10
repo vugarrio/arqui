@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Estructura: paquete vigilado en domain/application + submódulo en infrastructure
+## 1. Estructura: paquete vigilado en domain, application e infrastructure
 
 Espejo exacto de la frontera de `payment` (design.md §1.2, y decisión PO 2026-07-11 de
 alinear infrastructure en submódulos):
@@ -18,7 +18,7 @@ com.arqui.order.domain.promotion/        ← Coupon, CouponRedemption, DiscountT
                                             RedemptionState, CouponRejection
 com.arqui.order.application.promotion/   ← usecases (Validate/Redeem/Resolve/admin) + commands
 com.arqui.order.application.port.out.promotion/ ← CouponRepository, CouponRedemptionRepository
-arqui-order-ms-infrastructure-promotion/ ← adapter Spring Data JDBC de las tablas promo_*
+com.arqui.order.infrastructure.persistence.promotion/ ← adapter Spring Data JDBC (promo_*)
 ```
 
 - Los controllers (admin de cupones y cupón del carrito) van en `-rest` implementando
@@ -216,7 +216,7 @@ Tablas del esquema lógico del análisis (§6) tal cual: `promo_coupon` (única 
 columnas nullables `discount_*` en `orders` y `line_discount_amount` en `order_line`
 (NULL = pedidos pre-cupones: sin backfill, sin migración de datos). `order_id` en
 `promo_redemption` **sin FK real** a `orders` (misma regla que `pay_payment_intent`, ya
-justificada). Adapter en `arqui-order-ms-infrastructure-promotion`: Spring Data JDBC,
+justificada). Adapter en `infrastructure.persistence.promotion`: Spring Data JDBC,
 `applyPersistedVersion` **no** hace falta (ni Coupon ni Redemption se guardan dos veces en
 una tx; si algún día pasa, la regla de la casa ya existe).
 

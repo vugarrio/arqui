@@ -13,16 +13,14 @@
     <artifactId>arqui-order-ms-infrastructure</artifactId>
     <packaging>pom</packaging>
     <name>arqui-order-ms-infrastructure</name>
-    <description>Módulo contenedor de adapters de infraestructura (un submódulo por adapter; payment es frontera de negocio con disparadores de extracción)</description>
+    <description>Módulo contenedor de adapters de infraestructura (un submódulo por TIPO DE ADAPTER, no por dominio: dentro de cada uno, un sub-paquete por dominio)</description>
 
     <modules>
-        <module>arqui-order-ms-infrastructure-api</module>
-        <module>arqui-order-ms-infrastructure-persistence</module>
-        <module>arqui-order-ms-infrastructure-cart</module>
-        <module>arqui-order-ms-infrastructure-payment</module>
-        <module>arqui-order-ms-infrastructure-promotion</module>
+        <module>arqui-order-ms-infrastructure-persistence-jdbc</module>
+        <module>arqui-order-ms-infrastructure-persistence-redis</module>
         <module>arqui-order-ms-infrastructure-messaging</module>
         <module>arqui-order-ms-infrastructure-rest</module>
+        <module>arqui-order-ms-infrastructure-client-rest</module>
         <module>arqui-order-ms-infrastructure-scheduling</module>
     </modules>
 

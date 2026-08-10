@@ -70,7 +70,7 @@ import com.arqui.order.application.port.out.persistence.StockMovementRepository;
 import com.arqui.order.application.replica.usecase.ApplyProductEventUseCaseImpl;
 import com.arqui.order.application.stock.usecase.GetStockLevelsUseCaseImpl;
 import com.arqui.order.application.stock.usecase.ReceiveStockUseCaseImpl;
-import com.arqui.order.infrastructure.payment.HmacSigner;
+import com.arqui.order.infrastructure.client.payment.HmacSigner;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;

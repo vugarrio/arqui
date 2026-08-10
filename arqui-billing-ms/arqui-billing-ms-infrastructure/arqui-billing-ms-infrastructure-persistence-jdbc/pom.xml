@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.billing</groupId>
+        <artifactId>arqui-billing-ms-infrastructure</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-billing-ms-infrastructure-persistence-jdbc</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-billing-ms-infrastructure-persistence-jdbc</name>
+    <description>Adapters de persistencia: Spring Data JDBC sobre billingdb (agregado Invoice) + JdbcInvoiceNumberSequence (numeración sin huecos, FOR UPDATE) + processed_events</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.arqui.billing</groupId>
+            <artifactId>arqui-billing-ms-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.billing</groupId>
+            <artifactId>arqui-billing-ms-application</artifactId>
+        </dependency>
+
+        <!-- Spring Data JDBC (NO JPA - decisión PO 2026-07-06) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Tests de integración: Testcontainers (Postgres).
+             Boot 4 modulariza los slices de test: @DataJdbcTest vive en su starter propio -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jdbc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- test-jar: comparte el bootstrap de slice test y el schema de test con el
+                 submódulo messaging (sus ITs del flujo de emisión usan la misma BD) -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>test-jar</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

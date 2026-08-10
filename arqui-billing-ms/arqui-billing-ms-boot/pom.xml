@@ -19,7 +19,7 @@
         <!-- El boot ensambla el grafo completo: todos los adapters en el classpath -->
         <dependency>
             <groupId>com.arqui.billing</groupId>
-            <artifactId>arqui-billing-ms-infrastructure-persistence</artifactId>
+            <artifactId>arqui-billing-ms-infrastructure-persistence-jdbc</artifactId>
         </dependency>
         <dependency>
             <groupId>com.arqui.billing</groupId>

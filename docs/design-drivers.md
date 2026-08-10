@@ -41,6 +41,9 @@ Sin esto escrito, es imposible distinguir un requisito de una sobreingeniería.
 - Multi-región / disaster recovery.
 - Kubernetes + service mesh (mientras tanto: compose y `start-all.sh` en local).
 - Múltiples entornos (dev/pre/pro); hoy solo local.
+- **Auditoría de persistencia** (`createdAt`/`updatedAt`/`createdBy`/`updatedBy`): decidida el
+  2026-08-09, se implementa en la próxima fase. Alcance, forma y las dos verificaciones previas
+  en [§9.3](hexagonal-microservices-conventions.md#93-auditoría--decidido-pendiente-de-aplicar).
 
 No es un descarte: es orden de prioridades. Estas piezas entran cuando haya algo desplegable
 que las necesite; montarlas antes sería coste sin retorno. El diseño no debe impedirlas

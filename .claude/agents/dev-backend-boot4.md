@@ -27,7 +27,7 @@ arqui-<ctx>-ms/
 ├── arqui-<ctx>-ms-domain/          ← Java PURO (arch21). Modelo + eventos + excepciones. SIN ports.
 ├── arqui-<ctx>-ms-application/     ← LOS PORTS VIVEN AQUÍ + casos de uso. Depende SOLO de domain.
 ├── arqui-<ctx>-ms-infrastructure/  ← POM agregador: UN SUBMÓDULO POR ADAPTER (decisión PO 2026-07-11)
-│   ├── ...-infrastructure-persistence/   Spring Data JDBC
+│   ├── ...-infrastructure-persistence-jdbc/  Spring Data JDBC
 │   ├── ...-infrastructure-messaging/     outbox + relay + consumers Kafka
 │   ├── ...-infrastructure-rest/          controllers que implementan lo generado
 │   └── ...-infrastructure-<otros>/       según el micro: api, cart, payment, scheduling…
@@ -128,8 +128,8 @@ lo dice), `CommandXxxRepository`/`QueryXxxRepository`.
 
 ## 4) API-first (obligatorio)
 
-1. Contrato `openapi.yaml` en el submódulo que hace el codegen: `-rest` por defecto, `-api` si
-   los DTOs los consumen varios submódulos (`.../src/main/resources/openapi/openapi.yaml`).
+1. Contrato `<micro>-api.yaml` en el submódulo que hace el codegen: `-rest` por defecto, `-api` si
+   los DTOs los consumen varios submódulos (`.../src/main/resources/openapi/<micro>-api.yaml`).
    Lo produce el agente de API o se acuerda antes; nunca lo improvisas tú a posteriori.
 2. `openapi-generator-maven-plugin` genera interfaces + DTOs; el controller **implementa**
    la interfaz generada. Lo generado no se edita jamás.

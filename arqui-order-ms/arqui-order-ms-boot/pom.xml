@@ -19,23 +19,11 @@
         <!-- El boot ensambla el grafo completo -->
         <dependency>
             <groupId>com.arqui.order</groupId>
-            <artifactId>arqui-order-ms-infrastructure-api</artifactId>
+            <artifactId>arqui-order-ms-infrastructure-persistence-jdbc</artifactId>
         </dependency>
         <dependency>
             <groupId>com.arqui.order</groupId>
-            <artifactId>arqui-order-ms-infrastructure-persistence</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.arqui.order</groupId>
-            <artifactId>arqui-order-ms-infrastructure-cart</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.arqui.order</groupId>
-            <artifactId>arqui-order-ms-infrastructure-payment</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.arqui.order</groupId>
-            <artifactId>arqui-order-ms-infrastructure-promotion</artifactId>
+            <artifactId>arqui-order-ms-infrastructure-persistence-redis</artifactId>
         </dependency>
         <dependency>
             <groupId>com.arqui.order</groupId>
@@ -44,6 +32,10 @@
         <dependency>
             <groupId>com.arqui.order</groupId>
             <artifactId>arqui-order-ms-infrastructure-rest</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-infrastructure-client-rest</artifactId>
         </dependency>
         <dependency>
             <groupId>com.arqui.order</groupId>

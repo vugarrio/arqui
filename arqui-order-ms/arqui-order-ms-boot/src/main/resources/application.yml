@@ -14,7 +14,7 @@ spring:
 
   task:
     execution:
-      # El callback del banco (MockBankAdapter.scheduleCallback) es @Async: salta de hilo.
+      # El callback del banco (MockBankPaymentGateway.scheduleCallback) es @Async: salta de hilo.
       # Boot NO propaga el contexto de observación por su cuenta — hay que pedirlo aquí, o
       # ese tramo pierde traceId/spanId y el span nace huérfano (fallo silencioso: nada
       # falla, la traza sale cortada en Tempo). Ver docs/references/spring-boot-4-best-practices.md §8.

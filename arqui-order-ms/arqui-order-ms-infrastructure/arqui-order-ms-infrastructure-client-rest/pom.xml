@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.order</groupId>
+        <artifactId>arqui-order-ms-infrastructure</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-order-ms-infrastructure-client-rest</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-order-ms-infrastructure-client-rest</name>
+    <description>Clientes HTTP SALIENTES (adapters out): hoy el ACL contra el banco mock. Separado de -rest, que es la entrada</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-application</artifactId>
+        </dependency>
+
+        <!-- RestClient para hablar con el banco mock -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.f4b6a3</groupId>
+            <artifactId>uuid-creator</artifactId>
+        </dependency>
+
+        <!-- El disparo del callback del banco se difiere a after-commit
+             (TransactionSynchronization): el paquete vive en spring-tx -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

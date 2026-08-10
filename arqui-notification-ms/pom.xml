@@ -82,7 +82,7 @@
             </dependency>
             <dependency>
                 <groupId>com.empresa.notification</groupId>
-                <artifactId>arqui-notification-ms-infrastructure-persistence</artifactId>
+                <artifactId>arqui-notification-ms-infrastructure-persistence-jdbc</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.arqui.order</groupId>
+        <artifactId>arqui-order-ms-infrastructure</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>arqui-order-ms-infrastructure-persistence-redis</artifactId>
+    <packaging>jar</packaging>
+    <name>arqui-order-ms-infrastructure-persistence-redis</name>
+    <description>Almacén EFÍMERO en Redis: hoy el carrito (clave cart:{cartId}, TTL deslizante). Separado de -persistence-jdbc porque la semántica es distinta: sin transacciones y con caducidad</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.arqui.order</groupId>
+            <artifactId>arqui-order-ms-application</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+
+        <!-- El delete del carrito se difiere a after-commit (TransactionSynchronization):
+             que el checkout falle al confirmar no puede dejar al cliente sin carrito -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

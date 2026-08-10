@@ -11,8 +11,10 @@ info:
     email: arquitectura@example.com
 
 servers:
-  - url: http://localhost:8082/api/v1
-    description: Entorno local de desarrollo
+  - url: http://localhost:8080/api
+    description: Gateway (punto de entrada real de los consumidores; valida el JWT en el edge y propaga la cabecera x-user-id). Reescribe /api/notifications hacia /notifications en el micro. Es el PRIMERO a propósito - un cliente generado toma este como base por defecto.
+  - url: http://localhost:8082
+    description: Acceso directo al microservicio en desarrollo local. El context-path es "/", así que las rutas cuelgan de la raíz (/notifications), NO de /api/v1.
 
 tags:
   - name: notifications

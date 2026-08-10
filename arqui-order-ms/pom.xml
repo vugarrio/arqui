@@ -84,27 +84,12 @@
             </dependency>
             <dependency>
                 <groupId>com.arqui.order</groupId>
-                <artifactId>arqui-order-ms-infrastructure-api</artifactId>
+                <artifactId>arqui-order-ms-infrastructure-persistence-jdbc</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.arqui.order</groupId>
-                <artifactId>arqui-order-ms-infrastructure-persistence</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.arqui.order</groupId>
-                <artifactId>arqui-order-ms-infrastructure-cart</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.arqui.order</groupId>
-                <artifactId>arqui-order-ms-infrastructure-payment</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.arqui.order</groupId>
-                <artifactId>arqui-order-ms-infrastructure-promotion</artifactId>
+                <artifactId>arqui-order-ms-infrastructure-persistence-redis</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -115,6 +100,11 @@
             <dependency>
                 <groupId>com.arqui.order</groupId>
                 <artifactId>arqui-order-ms-infrastructure-rest</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.arqui.order</groupId>
+                <artifactId>arqui-order-ms-infrastructure-client-rest</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

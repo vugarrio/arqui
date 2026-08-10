@@ -104,8 +104,10 @@ class ArchitectureTest {
 
     @Test
     void springDataRepositoriesAreInternalAndPrefixed() {
+        // persistence tiene un sub-paquete por dominio (order, stock, payment, promotion,
+        // replica, event); el patrón "..repository.." los cubre todos sin enumerarlos.
         classes().that().areInterfaces()
-                .and().resideInAPackage("com.arqui.order.infrastructure.persistence.repository..")
+                .and().resideInAPackage("com.arqui.order.infrastructure.persistence..repository..")
                 .should().haveSimpleNameStartingWith("SpringData")
                 .because("el repo interno no es el port: SpringData<Feature>Repository")
                 .check(orderClasses);

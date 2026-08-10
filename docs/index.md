@@ -11,7 +11,8 @@
 | Análisis y diseño de product-ms (dominio, eventos, outbox, API) | [arqui-product-ms/docs/analysis.md](../arqui-product-ms/docs/analysis.md) + [design.md](../arqui-product-ms/docs/design.md) |
 | Análisis y diseño de order-ms (carrito, checkout, pago, stock, frontera de `payment`) | [arqui-order-ms/docs/analysis.md](../arqui-order-ms/docs/analysis.md) + [design.md](../arqui-order-ms/docs/design.md) |
 | Análisis y diseño de billing-ms (facturación — **implementado**, fase 4; pendiente E2E con frontends) | [arqui-billing-ms/docs/analysis.md](../arqui-billing-ms/docs/analysis.md) + [design.md](../arqui-billing-ms/docs/design.md) |
-| Convenciones comunes (stacks, naming hexagonal, paquetes, BD) | [conventions.md](conventions.md) |
+| Convenciones comunes (stacks, perfiles, logging, paquetes, plataforma) | [conventions.md](conventions.md) |
+| **Cómo se aplica hexagonal dentro de un micro**: capas, puertos, adaptadores, naming, gRPC, traducción de errores — y qué micros la cumplen | [hexagonal-microservices-conventions.md](hexagonal-microservices-conventions.md) |
 | Qué persistencia usa cada micro (JPA / Spring Data JDBC / SQL a mano) y cómo resuelve cada uno el optimistic locking | [architecture.md](architecture.md#persistencia) |
 | **Deuda técnica**: qué sabemos que está mal, por qué importa y cómo se cierra | [technical-debt.md](technical-debt.md) |
 | Política de migraciones de BD | [liquibase.md](liquibase.md) |

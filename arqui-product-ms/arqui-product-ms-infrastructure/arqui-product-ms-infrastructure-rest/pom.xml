@@ -73,7 +73,7 @@
                             <goal>generate</goal>
                         </goals>
                         <configuration>
-                            <inputSpec>${project.basedir}/src/main/resources/openapi/openapi.yaml</inputSpec>
+                            <inputSpec>${project.basedir}/src/main/resources/openapi/product-api.yaml</inputSpec>
                             <generatorName>spring</generatorName>
                             <apiPackage>com.arqui.product.infrastructure.rest.api</apiPackage>
                             <modelPackage>com.arqui.product.infrastructure.rest.model</modelPackage>

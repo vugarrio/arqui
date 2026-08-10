@@ -13,7 +13,7 @@ Revisa el código seleccionado o indicado y evalúa si respeta la arquitectura h
 
 - ¿El módulo `domain` tiene dependencias de Spring, JPA o Kafka? → **VIOLACIÓN GRAVE**
 - ¿Hay entidades de persistencia (`@Entity` JPA o `@Table` de Spring Data JDBC) fuera del
-  submódulo de persistencia (`*-infrastructure-persistence` o el del propio adapter, como
+  submódulo de persistencia (`*-infrastructure-persistence-jdbc` o el del propio adapter, como
   `payment/persistence` en order-ms)? → **VIOLACIÓN GRAVE**
 - ¿El módulo `application` importa de `infrastructure`? → **VIOLACIÓN**
 - **Submódulos de infrastructure** (convención de los 5 micros, ver

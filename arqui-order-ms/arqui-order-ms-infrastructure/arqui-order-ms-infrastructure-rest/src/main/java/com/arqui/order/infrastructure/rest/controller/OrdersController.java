@@ -7,8 +7,8 @@ import com.arqui.order.application.port.in.order.ListMyOrdersUseCase;
 import com.arqui.order.application.port.out.persistence.OrderRepository;
 import com.arqui.order.domain.order.Order;
 import com.arqui.order.domain.shared.OrderId;
-import com.arqui.order.infrastructure.payment.PaymentAttemptsReader;
-import com.arqui.order.infrastructure.payment.StartPaymentHandler;
+import com.arqui.order.infrastructure.rest.payment.PaymentAttemptsReader;
+import com.arqui.order.infrastructure.rest.payment.StartPaymentHandler;
 import com.arqui.platform.security.CurrentUser;
 import com.arqui.order.infrastructure.rest.api.OrdersApi;
 import com.arqui.order.infrastructure.rest.mapper.OrderRestMapper;
@@ -97,7 +97,7 @@ public class OrdersController implements OrdersApi {
     @Override
     public ResponseEntity<PaymentStartedResponse> startPayment(UUID id) {
         UUID userId = CurrentUser.fromContext().userId();
-        // Delegado al handler del paquete payment: el controller no toca el modelo de pago (I-18).
+        // Delegado al handler del paquete rest.payment: el controller no toca el modelo de pago (I-18).
         return ResponseEntity.accepted().body(startPaymentHandler.start(id, userId));
     }
 

@@ -16,7 +16,7 @@
     <description>Módulo contenedor de adapters de infraestructura (un submódulo por adapter)</description>
 
     <modules>
-        <module>arqui-product-ms-infrastructure-persistence</module>
+        <module>arqui-product-ms-infrastructure-persistence-jdbc</module>
         <module>arqui-product-ms-infrastructure-messaging</module>
         <module>arqui-product-ms-infrastructure-rest</module>
     </modules>

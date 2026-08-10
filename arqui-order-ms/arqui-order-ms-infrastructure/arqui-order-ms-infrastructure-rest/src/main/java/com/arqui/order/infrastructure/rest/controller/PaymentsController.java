@@ -2,8 +2,8 @@ package com.arqui.order.infrastructure.rest.controller;
 
 import com.arqui.order.application.payment.command.BankCallbackCommand;
 import com.arqui.order.application.port.in.payment.HandleBankCallbackUseCase;
-import com.arqui.order.infrastructure.payment.CachedBodyHttpServletRequest;
-import com.arqui.order.infrastructure.payment.HmacSigner;
+import com.arqui.order.infrastructure.rest.payment.CachedBodyHttpServletRequest;
+import com.arqui.order.infrastructure.client.payment.HmacSigner;
 import com.arqui.order.infrastructure.rest.api.PaymentsApi;
 import com.arqui.order.infrastructure.rest.model.BankCallbackRequest;
 import jakarta.servlet.http.HttpServletRequest;

@@ -21,7 +21,7 @@ repiten aquí).
 
 - Alcance de v1, invariantes I-1..I-8, asunciones F4B-A1..A7 → [docs/analysis.md](docs/analysis.md)
 - Diseño técnico: numeración sin huecos, consumer, API, PDF, decisiones D-1..D-8 → [docs/design.md](docs/design.md)
-- Contrato REST → [arqui-billing-ms-infrastructure/arqui-billing-ms-infrastructure-rest/src/main/resources/openapi/openapi.yaml](arqui-billing-ms-infrastructure/arqui-billing-ms-infrastructure-rest/src/main/resources/openapi/openapi.yaml)
+- Contrato REST → [arqui-billing-ms-infrastructure/arqui-billing-ms-infrastructure-rest/src/main/resources/openapi/billing-api.yaml](arqui-billing-ms-infrastructure/arqui-billing-ms-infrastructure-rest/src/main/resources/openapi/billing-api.yaml)
 - Contratos que consume → [../arqui-order-ms/contracts/](../arqui-order-ms/contracts/) (OrderPaid v1/v2; el contract test valida contra ellos)
 
 ## Reglas de oro del micro

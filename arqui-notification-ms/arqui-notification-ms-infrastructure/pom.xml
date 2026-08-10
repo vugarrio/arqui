@@ -18,7 +18,7 @@
     <modules>
         <module>arqui-notification-ms-infrastructure-rest</module>
         <module>arqui-notification-ms-infrastructure-channels</module>
-        <module>arqui-notification-ms-infrastructure-persistence</module>
+        <module>arqui-notification-ms-infrastructure-persistence-jdbc</module>
         <module>arqui-notification-ms-infrastructure-messaging</module>
     </modules>
 

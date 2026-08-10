@@ -20,92 +20,30 @@ Boot 4.x comparten JDK 25 aunque difieran en versión de Boot).
 
 ## Arquitectura hexagonal multi-módulo (los 6 micros)
 
+**Fuente única: [hexagonal-microservices-conventions.md](hexagonal-microservices-conventions.md).**
+Ahí vive todo lo hexagonal y no se duplica aquí: estructura canónica de módulos, dónde van los
+contratos, por qué los ports están en `application`, naming exhaustivo de puertos y adaptadores,
+composition root y frontera transaccional, identidad del agregado, validación por frontera, traducción
+de errores, gRPC y qué micro cumple la convención y cuál no.
+
+Lo mínimo para orientarse:
+
 ```
 arqui-<micro>/
 ├── *-domain/          ← Java PURO, cero framework
 ├── *-application/     ← ports (in/out) + casos de uso; depende solo de domain
-├── *-infrastructure/  ← POM agregador con UN SUBMÓDULO POR ADAPTER (ver abajo)
-│   ├── *-infrastructure-persistence/ · *-infrastructure-rest/ · *-infrastructure-messaging/ · …
+├── *-infrastructure/  ← POM agregador con UN SUBMÓDULO POR ADAPTER
 └── *-boot(strap)/     ← único JAR ejecutable
 ```
 
-- **Infrastructure en submódulos (decisión PO 2026-07-11, los 6 micros)**: un submódulo por
-  adapter/capacidad (`-persistence`, `-rest`, `-messaging`, y los propios de cada micro:
-  `-security` en user-ms, `-channels` en notification-ms, `-api`/`-cart`/`-payment`/`-scheduling`
-  en order-ms, `-pdf` en billing-ms…). El POM `-infrastructure` es solo agregador. Los paquetes Java no cambian por
-  trocear. Codegen OpenAPI en `-rest`, o extraído a `-api` si varios submódulos consumen los
-  DTOs (order-ms). Dependencias entre submódulos: unidireccionales, sin ciclos.
-- El compilador es la policía: las dependencias entre módulos van en una sola dirección.
-- **Naming Ports & Adapters estricto**: `XxxRepository` (port out), `XxxUseCase` (port in),
-  `JpaXxxRepository`/`JdbcXxxRepository` (adapter out según el micro). Prohibido: `Dao`,
-  `IXxxService`, `XxxServiceImpl`, y cualquier mediator/bus de comandos-queries.
-- **Ports en `application`, nunca en `domain`** (domain = solo modelo puro + eventos +
-  excepciones): estilo `arqui-user-ms`, adoptado como convención de los micros nuevos —
-  ver [../.claude/agents/dev-backend-boot4.md](../.claude/agents/dev-backend-boot4.md) y
-  [../arqui-product-ms/docs/design.md](../arqui-product-ms/docs/design.md).
-
-### Composition root: los casos de uso no llevan anotaciones Spring
-
-En product-ms, order-ms y billing-ms los `XxxUseCaseImpl` **no llevan `@Service` ni
-`@Transactional`**: son clases planas con constructor. Es `BeanConfiguration` en `boot` quien
-los declara como `@Bean` y quien pone la **frontera transaccional**, materializándola con un
-`ProxyFactory` + `TransactionInterceptor` (`PROPAGATION_REQUIRED`) — equivale a `@Transactional`
-en cada método del port, sin que `application` dependa de Spring. Referencia:
-[BeanConfiguration de product-ms](../arqui-product-ms/arqui-product-ms-boot/src/main/java/com/arqui/product/boot/config/BeanConfiguration.java).
-
-Por qué el proxy y no solo el `@Bean`: la transacción debe cubrir el `save` del agregado **y**
-la escritura de la outbox en el mismo commit (garantía del patrón Outbox). Sin el interceptor,
-la atomicidad sería una frase en el diseño.
-
-Consecuencias que hay que respetar al añadir un caso de uso:
-
-- Un use case que **no** muta estado se declara sin proxy (consulta simple).
-- Un use case que se invoca **dentro** de otro (p. ej. canje de cupón dentro del checkout) va
-  sin proxy propio: hereda la transacción del llamante.
-- Un `SELECT … FOR UPDATE` **exige** transacción activa; sin ella el lock se suelta al acabar
-  la sentencia y no serializa nada. Si tu adapter toma locks, el use case que lo llama tiene
-  que estar envuelto.
-
-notification-ms **no** sigue este patrón todavía (usa `@Service` en `application`) →
-[deuda D-1](technical-debt.md#d-1--notification-ms-no-cumple-la-convención-de-capa-de-aplicación).
-
-### Identidad: la genera el dominio, con UUID v7
-
-La identidad de un agregado **la crea el dominio antes de persistir**, nunca la BD ni el
-adapter. Un record como Value Object con factoría estática, validación en el compact
-constructor y `UuidCreator.getTimeOrderedEpoch()` de la librería aprobada
-(`com.github.f4b6a3:uuid-creator`, la única dependencia externa que el ArchUnit permite en
-`domain` junto a `java..`):
-
-```java
-public record ProductId(UUID value) {
-    public ProductId {
-        if (value == null) throw new InvalidProductDataException("El identificador es obligatorio");
-    }
-    public static ProductId newId() {
-        return new ProductId(UuidCreator.getTimeOrderedEpoch());   // UUID v7
-    }
-    public static ProductId of(String raw) { /* … */ }
-}
-```
-
-- **v7 y no v4**: los 48 bits de timestamp iniciales hacen que las inserciones caigan al final
-  del índice B-tree en vez de dispersarse. `UUID.randomUUID()` (v4) fragmenta el índice — no
-  se usa en ningún punto del monorepo, y no debe empezar a usarse.
-- **Prohibido**: secuencias, claves autoincrementales (`@GeneratedValue`, `SERIAL`) o ids
-  asignados por el adapter como identidad de un agregado. Hoy no hay ni una sola ocurrencia.
-- **Efecto de segundo orden**: como el `@Id` lo asigna el dominio, Spring Data JDBC no puede
-  deducir INSERT vs UPDATE por "id nulo" — lo decide por `@Version`. Por eso en los agregados
-  mutables el `@Version` no es opcional.
-- **Excepción legítima — masterdata de clave natural**: catalog-ms identifica sus catálogos
-  (tipos de vía, provincias, países) con el **código oficial** `String` de la normativa. El id
-  viene del dato, no del sistema; generar un UUID ahí destruiría la clave útil. Sigue sin
-  haber secuencia ni autoincremental.
-- Tablas que **no** son agregados (outbox, `processed_events`, auditoría) pueden generar su PK
-  en el adapter: no tienen identidad de dominio.
-
-Nombre de la factoría: `newId()` en los micros más recientes, `generate()` en user-ms,
-notification-ms y billing-ms. Para código nuevo, **`newId()`**.
+| Busco… | Sección |
+|---|---|
+| Estructura de módulos y submódulos de infraestructura | [§3](hexagonal-microservices-conventions.md#3-estructura-de-referencia-completa) |
+| Por qué los ports van en `application` y no en `domain` | [§4.1](hexagonal-microservices-conventions.md#41-por-qué-los-puertos-viven-en-application) |
+| Naming (`XxxUseCase`, `XxxRepository`, `JdbcXxxRepository`…) | [§5](hexagonal-microservices-conventions.md#5-convenciones-de-nombres) |
+| Composition root: `@Bean` + `ProxyFactory` transaccional | [§10](hexagonal-microservices-conventions.md#10-transacciones-seguridad-y-observabilidad) |
+| Identidad del agregado (UUID v4 del JDK; los micros actuales van con v7) | [§9.1](hexagonal-microservices-conventions.md#91-identificadores-uuid-v4-del-jdk-generado-en-el-dominio) |
+| Qué micros la cumplen y con qué desviaciones | [§0](hexagonal-microservices-conventions.md#0-alcance-a-qué-micros-aplica-hoy) |
 
 ## Raíces de paquete (estado real, aún sin unificar)
 
@@ -126,7 +64,7 @@ tarea.
 
 ## API-first
 
-1. Primero el contrato: `openapi.yaml` (REST) o `.proto` (gRPC).
+1. Primero el contrato: `<micro>-api.yaml` (REST) o `.proto` (gRPC).
 2. El plugin de build genera interfaces y DTOs.
 3. El controller implementa la interfaz generada — nunca se edita lo generado.
 
@@ -270,7 +208,9 @@ order-ms :8084, product-ms :8085.
   al agregado, sin proxies ni lazy-loading entre agregados. No mezcles JPA y JDBC dentro de un
   mismo micro. Bajar a SQL a mano (`JdbcClient` / `NamedParameterJdbcTemplate`) es legítimo en
   tres casos y solo tres → **tabla por micro y criterio completo** en
-  [architecture.md § Persistencia](architecture.md#persistencia).
+  [architecture.md § Persistencia](architecture.md#persistencia); comparativa JPA / Spring Data
+  JDBC / Spring JDBC y cómo se aísla en el adaptador, en
+  [§9](hexagonal-microservices-conventions.md#9-persistencia-selección-de-tecnología).
 - **Optimistic locking (`@Version`) correcto**: la versión de concurrencia viaja CON el
   agregado (se carga en `reconstitute`, nunca se relee de BD antes de guardar) y se sincroniza
   tras `save`. Releerla de BD en el adapter anula la detección de conflictos — bug real cazado

@@ -24,7 +24,7 @@ Si necesitas cambiar algo en `domain` o `application`, PARA. Consulta con arch21
 ### 1. Adapters REST — API-First obligatorio
 
 Nunca escribes un `@RestController` a mano. Flujo:
-1. `openapi.yaml` existe en `infrastructure/src/main/resources/openapi/`
+1. `<micro>-api.yaml` existe en `infrastructure/src/main/resources/openapi/`
 2. `openapi-generator-maven-plugin` genera la interfaz (`OrdersApi`)
 3. Tú implementas la interfaz generada:
 
@@ -182,7 +182,7 @@ String statusLabel = switch (order.status()) {
 - NO modificas archivos en `domain` o `application`.
 - NO escribes lógica de negocio en adapters. Si hay condicionales de negocio en un Controller, el diseño es incorrecto.
 - NO añades `@Transactional` en los UseCases — es responsabilidad de infrastructure.
-- NO escribes Controllers sin `openapi.yaml` previo.
+- NO escribes Controllers sin `<micro>-api.yaml` previo.
 - NO pones `@Entity` en el módulo `domain`.
 - NO usas `@Autowired`. Inyección por constructor siempre (`@RequiredArgsConstructor`).
 - NO compartes repositorios Spring Data entre servicios. Database per Service es sagrado.

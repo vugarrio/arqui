@@ -13,7 +13,7 @@
     <artifactId>arqui-order-ms-infrastructure-rest</artifactId>
     <packaging>jar</packaging>
     <name>arqui-order-ms-infrastructure-rest</name>
-    <description>Controllers REST escritos a mano que implementan las interfaces generadas del submódulo api (carrito, pedidos, stock, pagos + bank-callback)</description>
+    <description>Contrato order-api.yaml + codegen API-first, y los controllers escritos a mano que implementan lo generado (carrito, pedidos, stock, pagos + bank-callback)</description>
 
     <dependencies>
         <dependency>
@@ -25,17 +25,11 @@
             <artifactId>arqui-order-ms-application</artifactId>
         </dependency>
 
-        <!-- Interfaces + DTOs generados del openapi.yaml -->
+        <!-- PaymentsController verifica la firma HMAC del callback con el HmacSigner del ACL
+             del banco: el protocolo del banco lo posee el cliente saliente, no el controller -->
         <dependency>
             <groupId>com.arqui.order</groupId>
-            <artifactId>arqui-order-ms-infrastructure-api</artifactId>
-        </dependency>
-
-        <!-- OrdersController arranca el pago (StartPaymentHandler) y PaymentsController
-             verifica HMAC del callback (HmacSigner, CachedBodyHttpServletRequest) -->
-        <dependency>
-            <groupId>com.arqui.order</groupId>
-            <artifactId>arqui-order-ms-infrastructure-payment</artifactId>
+            <artifactId>arqui-order-ms-infrastructure-client-rest</artifactId>
         </dependency>
 
         <dependency>
@@ -69,5 +63,41 @@
             <artifactId>spring-tx</artifactId>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- API-first: interfaces + DTOs desde order-api.yaml; el controller de este mismo
+                 submodulo implementa lo generado y lo generado no se edita jamas.
+                 openApiNullable=false: jackson-databind-nullable es Jackson 2 y Boot 4
+                 serializa con Jackson 3 (tools.jackson) - JsonNullable no se registraria. -->
+            <plugin>
+                <groupId>org.openapitools</groupId>
+                <artifactId>openapi-generator-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>generate-order-api</id>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <inputSpec>${project.basedir}/src/main/resources/openapi/order-api.yaml</inputSpec>
+                            <generatorName>spring</generatorName>
+                            <apiPackage>com.arqui.order.infrastructure.rest.api</apiPackage>
+                            <modelPackage>com.arqui.order.infrastructure.rest.model</modelPackage>
+                            <configOptions>
+                                <delegatePattern>false</delegatePattern>
+                                <interfaceOnly>true</interfaceOnly>
+                                <useSpringBoot3>true</useSpringBoot3>
+                                <useTags>true</useTags>
+                                <dateLibrary>java8</dateLibrary>
+                                <openApiNullable>false</openApiNullable>
+                                <useJakartaEe>true</useJakartaEe>
+                            </configOptions>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 
 </project>

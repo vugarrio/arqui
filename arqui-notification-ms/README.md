@@ -37,7 +37,7 @@ arqui-notification-ms/                                 ← Parent POM (sin códi
 ├── arqui-notification-ms-application/                 ← Puertos + casos de uso
 ├── arqui-notification-ms-infrastructure/              ← Agregador de adapters
 │   ├── -infrastructure-rest/                          ← Controller REST + OpenAPI generado + SSE
-│   ├── -infrastructure-persistence/                   ← Spring Data JDBC
+│   ├── -infrastructure-persistence-jdbc/              ← Spring Data JDBC
 │   ├── -infrastructure-channels/                      ← Adapters: Email, SMS, Web SSE
 │   └── -infrastructure-messaging/                     ← Consumer Kafka + adapter REST a user-ms
 └── arqui-notification-ms-boot/                        ← @SpringBootApplication + config + Liquibase

@@ -79,12 +79,12 @@
             </dependency>
             <dependency>
                 <groupId>com.arqui.billing</groupId>
-                <artifactId>arqui-billing-ms-infrastructure-persistence</artifactId>
+                <artifactId>arqui-billing-ms-infrastructure-persistence-jdbc</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.arqui.billing</groupId>
-                <artifactId>arqui-billing-ms-infrastructure-persistence</artifactId>
+                <artifactId>arqui-billing-ms-infrastructure-persistence-jdbc</artifactId>
                 <version>${project.version}</version>
                 <type>test-jar</type>
             </dependency>

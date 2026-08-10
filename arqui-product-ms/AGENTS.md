@@ -19,7 +19,7 @@ repiten aquí).
 
 - Bounded context, Event Storming, invariantes de negocio → [docs/analysis.md](docs/analysis.md)
 - Diseño técnico: estructura de módulos, agregado, outbox, API, integración → [docs/design.md](docs/design.md)
-- Contrato REST → [arqui-product-ms-infrastructure/arqui-product-ms-infrastructure-rest/src/main/resources/openapi/openapi.yaml](arqui-product-ms-infrastructure/arqui-product-ms-infrastructure-rest/src/main/resources/openapi/openapi.yaml)
+- Contrato REST → [arqui-product-ms-infrastructure/arqui-product-ms-infrastructure-rest/src/main/resources/openapi/product-api.yaml](arqui-product-ms-infrastructure/arqui-product-ms-infrastructure-rest/src/main/resources/openapi/product-api.yaml)
 - Contratos de eventos versionados (JSON Schema) → [contracts/](contracts/)
 
 ## Reglas de oro del micro

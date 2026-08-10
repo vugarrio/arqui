@@ -15,13 +15,34 @@
 ## 1. Estructura de módulos: multi-módulo (salida de `decision-tree`)
 
 > **Evolución 2026-07-11 (decisión PO)**: `infrastructure` pasó de módulo plano a POM
-> agregador con un submódulo por adapter (`-api`, `-persistence`, `-cart`, `-payment`,
-> `-messaging`, `-rest`, `-scheduling`), alineado con el resto del monorepo. Los paquetes
-> Java no cambiaron. El codegen OpenAPI vive en `-api` porque sus DTOs los consumen `rest`
-> Y `payment` (sin ese submódulo habría ciclo). La frontera de `payment` (I-18) ahora es
-> además submódulo Maven en infraestructura, no solo paquete + ArchUnit. Convención en
-> [conventions.md](../../docs/conventions.md); el diagrama de abajo refleja el diseño
-> original de fase 2.
+> agregador con submódulos, alineado con el resto del monorepo. Los paquetes Java no
+> cambiaron. *(Superado por la evolución de 2026-08-09, justo debajo: aquellos submódulos
+> eran por dominio.)*
+>
+> **Evolución 2026-08-09 (decisión PO): infraestructura se trocea por TIPO DE ADAPTER, no por
+> dominio.** Desaparecen `-api`, `-cart`, `-payment` y `-promotion`; quedan seis submódulos
+> —`-persistence-jdbc`, `-persistence-redis`, `-rest`, `-client-rest`, `-messaging`,
+> `-scheduling`— y **dentro de cada uno, un sub-paquete por dominio**:
+>
+> ```text
+> -persistence-jdbc   persistence/{order,stock,payment,promotion,replica,event}/
+>                                 {adapter,entity,mapper,repository}
+> -persistence-redis  persistence/cart/adapter/RedisCartRepository
+> -rest               rest/{controller,mapper,exception,payment}
+> -client-rest        client/payment/   ← ACL del banco (MockBankPaymentGateway, HmacSigner)
+> ```
+>
+> **I-18 e I-25 siguen verdes sin tocar una línea de test**: las reglas ArchUnit buscan el
+> segmento de paquete `..payment..` / `..promotion..`, no el módulo Maven. La frontera siempre fue
+> de paquete; el submódulo era refuerzo. Por eso el sub-paquete del cupón se llama `promotion` y
+> no `coupon`.
+>
+> El `order-api.yaml` y su codegen se movieron a `-rest` (el submódulo `-api` existía solo porque
+> `-payment` devolvía un DTO generado y `-rest` depende de `-payment`: habría ciclo). Con
+> `StartPaymentHandler` ya dentro de `-rest`, el problema desaparece por construcción.
+>
+> Único cambio de test: `springDataRepositoriesAreInternalAndPrefixed` pasa de
+> `persistence.repository..` a `persistence..repository..` para cubrir los seis sub-paquetes.
 
 Recorrido del árbol:
 
@@ -62,9 +83,8 @@ arqui-order-ms/
 └── arqui-order-ms-boot/            ← único JAR ejecutable, BeanConfiguration, SecurityConfig, Liquibase
 ```
 
-Infrastructure va **plano** (paquetes `rest/`, `persistence/`, `cart/`, `messaging/`,
-`scheduling/`, `payment/`), no partido en submódulos: overhead de POMs sin frontera de equipo
-que lo justifique. Si crece hasta estorbar, se parte entonces.
+> El párrafo original de fase 2 decía que infrastructure iba **plano**, sin submódulos. Lo
+> superan las dos evoluciones de arriba: hoy son seis submódulos por tipo de adapter.
 
 Raíz de paquete: **`com.arqui.order`** (convención objetivo del monorepo fijada en el
 design.md de product-ms; los micros viejos no se migran). GroupId Maven: `com.arqui.order`.
@@ -327,7 +347,7 @@ application/
   `ApplyProductEventUseCaseImpl`.
 - application depende **solo de domain**: el POM es la prueba.
 - Adapters (dev, infrastructure): `JdbcOrderRepository`, `JdbcStockItemRepository`,
-  `RedisCartRepository`, `OutboxOrderEventPublisher`, `MockBankAdapter`. Prohibido `Dao`,
+  `RedisCartRepository`, `OutboxOrderEventPublisher`, `MockBankPaymentGateway`. Prohibido `Dao`,
   `IXxxService` — ArchUnit vigila.
 
 ### 4.2 Detalle del checkout (UC-05) — la transacción central
@@ -449,7 +469,7 @@ El banco mock **no tiene JWT** — es un sistema externo que llama de vuelta. Op
 |---|---|
 | Sin auth (confiar en la red) | ❌ Cualquiera podría falsear un "pago autorizado" y regalar pedidos. |
 | mTLS | Correcto en producción real, pesado para un mock de fase 2. |
-| **HMAC de la firma del payload con secreto compartido** ✅ | El banco firma el body con un secreto; el ACL (`MockBankAdapter`) verifica la firma (header `X-Signature`) ANTES de tocar nada. Además, la referencia de cobro debe existir como intent en vuelo. |
+| **HMAC de la firma del payload con secreto compartido** ✅ | El banco firma el body con un secreto; el ACL (`MockBankPaymentGateway`) verifica la firma (header `X-Signature`) ANTES de tocar nada. Además, la referencia de cobro debe existir como intent en vuelo. |
 
 **Resuelto:** la ruta `/api/payments/bank-callback` es `permitAll` **en la cadena de
 seguridad JWT** (no lleva token), pero el ACL **verifica HMAC** antes de construir el

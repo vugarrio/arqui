@@ -47,12 +47,12 @@
              TestInfrastructureApplication compartidos por el test-jar de persistence -->
         <dependency>
             <groupId>com.arqui.product</groupId>
-            <artifactId>arqui-product-ms-infrastructure-persistence</artifactId>
+            <artifactId>arqui-product-ms-infrastructure-persistence-jdbc</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.arqui.product</groupId>
-            <artifactId>arqui-product-ms-infrastructure-persistence</artifactId>
+            <artifactId>arqui-product-ms-infrastructure-persistence-jdbc</artifactId>
             <type>test-jar</type>
             <scope>test</scope>
         </dependency>

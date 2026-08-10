@@ -22,6 +22,8 @@ tiene un coste real o lo tendrá bajo carga.
 | [D-5](#d-5--el-save-del-agregado-stockitem-reescribe-todas-las-reservas) | `save()` de `StockItem` reescribe todas las reservas | order-ms | Media |
 | [D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) | Sin BOM, sin security-starter, sin observabilidad | catalog-ms | Media |
 | [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico) | Sin `ArchitectureTest` (ArchUnit) | user-ms, notification-ms | Media |
+| [D-11](#d-11--el-orden-de-la-outbox-depende-de-que-el-id-sea-uuidv7) | El orden de publicación depende del formato del id, no del esquema | product-ms, order-ms | Media |
+| [D-12](#d-12--las-reglas-archunit-de-naming-no-enforcean-lo-que-dicen) | Las tres reglas de naming pasan en verde sin comprobar lo que dicen | product-ms, order-ms, billing-ms | Media |
 | [D-9](#d-9--dos-apis-distintas-para-el-mismo-sql-a-mano) | `JdbcClient` vs `NamedParameterJdbcTemplate` | billing-ms | Baja |
 | [D-10](#d-10--la-identidad-de-stockmovement-la-asigna-el-adapter) | Identidad de `StockMovement` asignada en infraestructura | order-ms | Baja |
 
@@ -63,8 +65,16 @@ implementan los adapters, el acoplamiento se propaga hacia arriba, no hacia abaj
    Cuidado al mover la frontera: hoy la transacción la abre el proxy de `@Service`, y al
    pasarla a `boot` hay que verificar que sigue cubriendo el save + `processed_events` en el
    mismo commit.
-3. Añadir el `ArchitectureTest` (ver [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico))
-   para que no vuelva a ocurrir.
+3. **Alinear el naming de puertos y adaptadores en la misma pasada.** notification-ms usa la
+   convención `<Concepto>OutPort` + `<Concepto>OutAdapter`; la del monorepo es capacidad sin
+   sufijo + `<Tecnología><NombrePuerto>`
+   ([§5](hexagonal-microservices-conventions.md#5-convenciones-de-nombres)): `EmailSenderOutPort`
+   → `EmailSender`, `EmailOutAdapter` → `SmtpEmailSender`, y así los 8 puertos y 9 adaptadores.
+   **No es una tarea aparte**: el paso 1 ya obliga a retipar `SseEmitterRegistryPort` y el paso 2
+   a reescribir los 7 use cases que los referencian, así que quien cierre esta deuda tiene esos
+   ficheros abiertos delante. Hacerlo en dos pasadas duplica el diff sin ganar nada.
+4. Añadir el `ArchitectureTest` (ver [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico))
+   para que no vuelva a ocurrir, con la formulación de [D-12](#d-12--las-reglas-archunit-de-naming-no-enforcean-lo-que-dicen).
 
 > **Lo que NO es deuda aquí:** la **persistencia de notification-ms ya es Spring Data JDBC**
 > y cumple la convención — `spring-boot-starter-data-jdbc`, `NotificationPersistenceRepository`
@@ -233,7 +243,7 @@ La regla del monorepo es que **la identidad se genera en el dominio** (UUIDv7 v�
 
 `StockMovement` **es una clase de dominio** (`com.arqui.order.domain.stock.StockMovement`), el
 agregado la produce (`pullMovements()`), pero su `id` lo genera
-[JdbcStockMovementRepository](../arqui-order-ms/arqui-order-ms-infrastructure/arqui-order-ms-infrastructure-persistence/src/main/java/com/arqui/order/infrastructure/persistence/adapter/JdbcStockMovementRepository.java)
+[JdbcStockMovementRepository](../arqui-order-ms/arqui-order-ms-infrastructure/arqui-order-ms-infrastructure-persistence-jdbc/src/main/java/com/arqui/order/infrastructure/persistence/stock/adapter/JdbcStockMovementRepository.java)
 en el `INSERT`. No lleva VO de identidad.
 
 **Por qué es defendible hoy.** Es el libro append-only (I-11): un movimiento es un evento
@@ -255,3 +265,85 @@ datos.
 **Decisión consciente alternativa:** si se acepta que el movimiento nunca será referenciable,
 vale con dejarlo — pero entonces **escríbelo** en el javadoc de `StockMovement` como decisión,
 no como omisión, y cierra esta entrada.
+
+---
+
+## D-11 — El orden de la outbox depende de que el id sea UUIDv7
+
+**Severidad: media** · `arqui-product-ms`, `arqui-order-ms`
+
+Los dos relays leen la outbox con `ORDER BY id`
+([OutboxRelay:37](../arqui-product-ms/arqui-product-ms-infrastructure/arqui-product-ms-infrastructure-messaging/src/main/java/com/arqui/product/infrastructure/messaging/outbox/OutboxRelay.java),
+`OrderOutboxRelay:35`). Eso ordena **solo** porque el id de la fila es UUIDv7 y sus 48 primeros
+bits son un timestamp. El orden de publicación no es una garantía del esquema: es un efecto
+lateral del formato de la clave.
+
+**Por qué importa.**
+
+1. **La convención de identidad cambió** (2026-08-09): los agregados nuevos usan UUID v4 del JDK
+   → [§9.1](hexagonal-microservices-conventions.md#91-identificadores-uuid-v4-del-jdk-generado-en-el-dominio).
+   Un micro nuevo que copie este relay tendrá `ORDER BY` sobre un valor aleatorio y publicará los
+   eventos de un mismo agregado en orden arbitrario. Kafka no lo salva: la clave por `aggregateId`
+   garantiza la partición, no el orden de producción.
+2. **Ni siquiera con v7 es correcto del todo**: `UuidCreator.getTimeOrderedEpoch()` no es
+   monotónico dentro del mismo milisegundo (la parte aleatoria se regenera en cada llamada), así
+   que dos filas insertadas en el mismo milisegundo ordenan al azar. Hoy el riesgo es bajo porque
+   cada operación de product-ms emite un único evento; en order-ms hay que comprobarlo.
+
+**Cómo NO se cierra.** Ordenando por `created_at` u `occurred_on`. `now()` en Postgres es el
+instante de inicio de la transacción, así que todas las filas de una misma transacción empatan; y
+bajo concurrencia el orden de los timestamps no es el orden de los commits, de modo que un relay
+con cursor temporal se salta filas.
+
+**Cómo se cierra.** Columna monotónica del motor y ordenar por ella:
+
+```sql
+ALTER TABLE outbox ADD COLUMN seq BIGINT GENERATED ALWAYS AS IDENTITY;
+```
+
+Cambiar `ORDER BY id` → `ORDER BY seq` en los dos relays y el índice parcial
+`idx_outbox_pending` para que lo cubra. Sin migración de datos: las filas ya publicadas no se
+releen.
+
+---
+
+## D-12 — Las reglas ArchUnit de naming no enforcean lo que dicen
+
+**Severidad: media** · `arqui-product-ms`, `arqui-order-ms`, `arqui-billing-ms`
+
+Los tres micros de referencia tienen un test llamado `persistenceAdaptersAreNamedWithTechnologyFirst()`
+y los tres seleccionan las clases a validar de una forma distinta. Ninguna de las tres cubre lo que
+el nombre del test promete:
+
+| Micro | Cómo selecciona | Agujero |
+|---|---|---|
+| product-ms | `implement(ProductRepository.class).or().implement(MasterdataReplicaRepository.class)` | Enumera los puertos **a mano**: cada puerto nuevo nace fuera de la regla hasta que alguien edite el test |
+| order-ms | `haveSimpleNameEndingWith("Repository")` | **Tautológico**: solo mira clases que ya terminan en `Repository`, así que un adaptador mal nombrado no es seleccionado y la regla no puede fallar |
+| billing-ms | `resideInAPackage("…persistence.adapter..")` | Un adaptador colocado fuera de ese paquete escapa |
+
+**Por qué importa.** Una regla que pasa en verde sin comprobar lo que dice comprobar es peor que no
+tenerla: da confianza falsa. La prueba está en que `MockBankAdapter` convivió con la regla de
+order-ms sin que ningún test se quejara — no terminaba en `Repository`, así que era invisible.
+
+**Cómo se cierra.** Keyear por el **puerto**, no por el nombre ni por la ubicación del adaptador.
+Toda clase de infraestructura que implemente una interfaz de `..application.port.out..` está
+sujeta a la regla, se llame como se llame y esté donde esté:
+
+```java
+classes().that().resideInAPackage("..infrastructure..")
+         .and().areNotInterfaces()
+         .and().implement(resideInAPackage("..application.port.out.."))
+         .should().haveSimpleNameStartingWith("Jdbc")
+         .orShould().haveSimpleNameStartingWith("Redis")
+         .orShould().haveSimpleNameStartingWith("Outbox")
+         // … prefijos de tecnología admitidos en este micro
+         .because("adapter de salida = <Tecnología><NombrePuerto> (§5)");
+```
+
+Conviene añadir además la regla que hoy no existe en ninguno de los tres: **ningún puerto de
+`..application.port.out..` lleva sufijo `Port` ni nombre de tecnología**
+([§6.2 regla 8](hexagonal-microservices-conventions.md#62-reglas-de-código)).
+
+**Verificación de que la regla nueva sirve**: debe fallar si se revierte el renombrado de
+`MockBankPaymentGateway` a `MockBankAdapter`. Si pasa en verde con ese nombre, la regla sigue
+teniendo el agujero.
