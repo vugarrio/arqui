@@ -71,7 +71,7 @@ Convención de notification: changesets con `<sql dbms="postgresql">` crudo + `<
 | Changelogs | `arqui-user-ms-infrastructure-jpa/src/main/resources/db/changelog/` | `db.changelog-master.xml` + `ddl/` + `dml/` + `data/mock-users.sql` — al estar en `src/main/resources` estándar no necesita trucos de empaquetado en el pom |
 | Config runtime | `application.yml` → `spring.liquibase.change-log: classpath:db/changelog/db.changelog-master.xml` | Común a todos los profiles |
 | Filtro por entorno | `application-local.yml` → `contexts: local` · `application-cloud.yml` → `contexts: cloud` | Los seeds de desarrollo (admin/user de prueba, 50 mocks) llevan `context="local"` y **nunca llegan a cloud**; los roles van sin context (datos de referencia universales) |
-| Tests | `application-test.yml` → `liquibase.enabled: false` | El test usa H2 + `create-drop` y siembra sus datos en `@BeforeEach`; los DML usan SQL específico de PostgreSQL |
+| Tests | `…-infrastructure-jpa/src/test/…/LiquibaseMigrationsIntegrationTest` | Postgres real con Testcontainers, master completo con `contexts: local` y **`ddl-auto: validate`**: valida además que las `@Entity` cuadran con el esquema migrado. Los tests del módulo `boot` siguen con H2 + `create-drop` y Liquibase apagado — ahí no se prueban migraciones, y no hace falta |
 | Adopción de BDs legacy | `preConditions onFail="MARK_RAN"` en DDL y seeds | Las BDs creadas en la era `ddl-auto: update` no fallan: el changeset se marca como ejecutado sin tocar nada |
 
 Convención de user-ms: igual que catalog (XML estructurado, `ddl/` numerado 001-0xx, `dml/` 101-1xx) pero con dos añadidos didácticos: **`context` para separar seeds por entorno** y **`preConditions` de adopción** para migrar una BD que ya existía.
@@ -282,6 +282,80 @@ Los ejemplos siguen la convención XML de catalog. **Cada cambio = un changeset 
 > Para este workspace (entorno local, sin rolling deploys) un `renameColumn`
 > simple sirve. Pero documenta el patrón completo porque es la diferencia entre
 > local y producción real.
+
+---
+
+### 4.4 Crear un índice sobre una tabla con datos
+
+Con las tablas pequeñas o vacías de hoy, un índice es un changeset normal y no hay nada que
+pensar:
+
+```xml
+<changeSet id="004-idx-orders-user" author="vugarrio">
+    <sql dbms="postgresql">CREATE INDEX idx_orders_user_id ON orders(user_id);</sql>
+    <rollback>
+        <sql dbms="postgresql">DROP INDEX IF EXISTS idx_orders_user_id;</sql>
+    </rollback>
+</changeSet>
+```
+
+**El problema aparece con volumen.** En PostgreSQL, `CREATE INDEX` toma un lock `SHARE`: permite
+leer pero **bloquea INSERT, UPDATE y DELETE** hasta que termina de construirse. Sobre una tabla
+grande eso es una caída de servicio parcial de minutos.
+
+La salida es `CONCURRENTLY`, que construye el índice sin bloquear escrituras a costa de tardar
+más y recorrer la tabla dos veces. Y **PostgreSQL prohíbe ejecutarlo dentro de una transacción**,
+mientras que Liquibase envuelve cada changeset en una — de ahí `runInTransaction="false"`:
+
+```xml
+<changeSet id="004-idx-orders-user" author="vugarrio" runInTransaction="false">
+    <sql dbms="postgresql">CREATE INDEX CONCURRENTLY idx_orders_user_id ON orders(user_id);</sql>
+    <rollback>
+        <sql dbms="postgresql">DROP INDEX CONCURRENTLY IF EXISTS idx_orders_user_id;</sql>
+    </rollback>
+</changeSet>
+```
+
+#### Las cuatro cosas que hay que saber antes de usarlo
+
+**1. `failOnError="false"` NO es una alternativa a `runInTransaction="false"`.** Circula ese
+consejo y es peligroso: son atributos sin relación.
+
+| Atributo | Qué hace |
+|---|---|
+| `runInTransaction="false"` | Saca el changeset de la transacción. Es lo **único** que hace posible `CONCURRENTLY` |
+| `failOnError="false"` | *"Si esto falla, sigue"*. No arregla nada: **oculta el fallo** |
+
+Con `failOnError="false"`, Postgres rechaza el `CONCURRENTLY`, Liquibase se traga el error y marca
+el changeset como aplicado. Te quedas **sin índice y sin error**, y lo descubres cuando una query
+empieza a tardar diez segundos.
+
+**2. Un `CONCURRENTLY` interrumpido deja un índice INVÁLIDO.** No lo usa el planificador, pero las
+escrituras siguen pagándolo. Hay que localizarlo y borrarlo a mano antes de reintentar:
+
+```sql
+SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;
+```
+
+**3. Sin transacción, un changeset = UNA sentencia.** Si la segunda falla, la primera ya se aplicó
+y no hay rollback que la deshaga. Los changesets de este repo agrupan `CREATE TABLE` con sus
+índices en un solo `<sql>`, y eso **deja de ser seguro** en cuanto quitas la transacción: un
+índice concurrente va siempre en su propio changeset.
+
+**4. El rollback también necesita `CONCURRENTLY`.** Un `DROP INDEX` normal vuelve a bloquear.
+
+#### Cuándo aplicarlo
+
+**Hoy no.** Ningún changeset del repo usa `runInTransaction` y es lo correcto: las tablas no
+tienen volumen, un `CREATE INDEX` tarda milisegundos, y sacar el changeset de la transacción
+cuesta algo real — se pierde la atomicidad del DDL transaccional de PostgreSQL, que es lo que
+garantiza que un changeset a medias no exista.
+
+**El disparador es que el bloqueo se note**, no el tamaño del proyecto. Y ojo con la interacción
+con el arranque: hoy la migración corre al levantar la aplicación, y un índice concurrente sobre
+una tabla grande puede tardar minutos — el probe de Kubernetes mata el pod y vuelve a empezar. Es
+otro motivo para sacar la migración a un Job cuando llegue el despliegue (§6, "Cuando haya
+Kubernetes").
 
 ---
 
