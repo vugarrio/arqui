@@ -4,7 +4,7 @@ Registro único de lo que sabemos que está mal o incompleto, con **por qué imp
 se cierra**. No es un backlog de mejoras ni una lista de deseos: aquí solo entra lo que ya
 tiene un coste real o lo tendrá bajo carga.
 
-- **Última revisión:** 2026-08-09 (verificada contra el código, no contra la documentación).
+- **Última revisión:** 2026-08-10 (verificada contra el código, no contra la documentación).
 - **Regla:** una deuda que se cierra **se borra de aquí**, no se marca como hecha. El
   histórico lo da git. Los identificadores **no se reutilizan ni se renumeran**: un hueco en
   la serie (hoy falta D-8) significa que esa deuda se cerró.
@@ -22,7 +22,6 @@ tiene un coste real o lo tendrá bajo carga.
 | [D-5](#d-5--el-save-del-agregado-stockitem-reescribe-todas-las-reservas) | `save()` de `StockItem` reescribe todas las reservas | order-ms | Media |
 | [D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) | Sin BOM, sin security-starter, sin observabilidad | catalog-ms | Media |
 | [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico) | Sin `ArchitectureTest` (ArchUnit) | user-ms, notification-ms | Media |
-| [D-11](#d-11--el-orden-de-la-outbox-depende-de-que-el-id-sea-uuidv7) | El orden de publicación depende del formato del id, no del esquema | product-ms, order-ms | Media |
 | [D-12](#d-12--las-reglas-archunit-de-naming-no-enforcean-lo-que-dicen) | Las tres reglas de naming pasan en verde sin comprobar lo que dicen | product-ms, order-ms, billing-ms | Media |
 | [D-9](#d-9--dos-apis-distintas-para-el-mismo-sql-a-mano) | `JdbcClient` vs `NamedParameterJdbcTemplate` | billing-ms | Baja |
 | [D-10](#d-10--la-identidad-de-stockmovement-la-asigna-el-adapter) | Identidad de `StockMovement` asignada en infraestructura | order-ms | Baja |
@@ -265,45 +264,6 @@ datos.
 **Decisión consciente alternativa:** si se acepta que el movimiento nunca será referenciable,
 vale con dejarlo — pero entonces **escríbelo** en el javadoc de `StockMovement` como decisión,
 no como omisión, y cierra esta entrada.
-
----
-
-## D-11 — El orden de la outbox depende de que el id sea UUIDv7
-
-**Severidad: media** · `arqui-product-ms`, `arqui-order-ms`
-
-Los dos relays leen la outbox con `ORDER BY id`
-([OutboxRelay:37](../arqui-product-ms/arqui-product-ms-infrastructure/arqui-product-ms-infrastructure-messaging/src/main/java/com/arqui/product/infrastructure/messaging/outbox/OutboxRelay.java),
-`OrderOutboxRelay:35`). Eso ordena **solo** porque el id de la fila es UUIDv7 y sus 48 primeros
-bits son un timestamp. El orden de publicación no es una garantía del esquema: es un efecto
-lateral del formato de la clave.
-
-**Por qué importa.**
-
-1. **La convención de identidad cambió** (2026-08-09): los agregados nuevos usan UUID v4 del JDK
-   → [§9.1](hexagonal-microservices-conventions.md#91-identificadores-uuid-v4-del-jdk-generado-en-el-dominio).
-   Un micro nuevo que copie este relay tendrá `ORDER BY` sobre un valor aleatorio y publicará los
-   eventos de un mismo agregado en orden arbitrario. Kafka no lo salva: la clave por `aggregateId`
-   garantiza la partición, no el orden de producción.
-2. **Ni siquiera con v7 es correcto del todo**: `UuidCreator.getTimeOrderedEpoch()` no es
-   monotónico dentro del mismo milisegundo (la parte aleatoria se regenera en cada llamada), así
-   que dos filas insertadas en el mismo milisegundo ordenan al azar. Hoy el riesgo es bajo porque
-   cada operación de product-ms emite un único evento; en order-ms hay que comprobarlo.
-
-**Cómo NO se cierra.** Ordenando por `created_at` u `occurred_on`. `now()` en Postgres es el
-instante de inicio de la transacción, así que todas las filas de una misma transacción empatan; y
-bajo concurrencia el orden de los timestamps no es el orden de los commits, de modo que un relay
-con cursor temporal se salta filas.
-
-**Cómo se cierra.** Columna monotónica del motor y ordenar por ella:
-
-```sql
-ALTER TABLE outbox ADD COLUMN seq BIGINT GENERATED ALWAYS AS IDENTITY;
-```
-
-Cambiar `ORDER BY id` → `ORDER BY seq` en los dos relays y el índice parcial
-`idx_outbox_pending` para que lo cubra. Sin migración de datos: las filas ya publicadas no se
-releen.
 
 ---
 

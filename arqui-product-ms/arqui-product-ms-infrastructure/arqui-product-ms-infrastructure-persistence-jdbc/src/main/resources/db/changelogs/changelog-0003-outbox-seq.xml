@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="0006-outbox-seq" author="dev-backend-boot4">
+        <comment>D-11: el orden de publicación no puede depender del formato del id (v4 no
+            ordena, v7 no es monotónico dentro del mismo milisegundo); columna monotónica
+            dedicada y el índice parcial pasa a cubrirla</comment>
+        <sql dbms="postgresql">
+            ALTER TABLE outbox ADD COLUMN seq BIGINT GENERATED ALWAYS AS IDENTITY;
+            DROP INDEX idx_outbox_pending;
+            CREATE INDEX idx_outbox_pending ON outbox(seq) WHERE published_at IS NULL;
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">
+                DROP INDEX IF EXISTS idx_outbox_pending;
+                ALTER TABLE outbox DROP COLUMN IF EXISTS seq;
+                CREATE INDEX idx_outbox_pending ON outbox(id) WHERE published_at IS NULL;
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

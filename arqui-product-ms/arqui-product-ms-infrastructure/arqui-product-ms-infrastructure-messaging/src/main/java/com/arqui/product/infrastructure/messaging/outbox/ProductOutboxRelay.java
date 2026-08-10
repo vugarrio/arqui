@@ -17,7 +17,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Relay del patrón Outbox: poller single-threaded (scheduler por defecto de Boot) que lee
- * las filas pendientes en orden de inserción (id UUID v7), publica en Kafka con
+ * las filas pendientes en orden de publicación (columna monotónica {@code seq}: ni el id ni
+ * una fecha ordenan de forma fiable, ver §7.1 del doc de convenciones), publica en Kafka con
  * key = productId (misma partición → orden por agregado) y marca published_at TRAS el ack
  * del broker (send().get()). Semántica at-least-once: si el proceso cae entre el ack y el
  * UPDATE, la fila se re-publica — los consumidores son idempotentes por driver.
@@ -26,15 +27,15 @@ import java.util.concurrent.TimeUnit;
  * orden por producto que garantiza el diseño.
  */
 @Component
-public class OutboxRelay {
+public class ProductOutboxRelay {
 
-    private static final Logger log = LoggerFactory.getLogger(OutboxRelay.class);
+    private static final Logger log = LoggerFactory.getLogger(ProductOutboxRelay.class);
 
     private static final String PENDING_SQL = """
             SELECT id, aggregate_id, event_type, event_schema_version, payload, occurred_on
             FROM outbox
             WHERE published_at IS NULL
-            ORDER BY id
+            ORDER BY seq
             LIMIT :batchSize
             """;
 
@@ -51,7 +52,7 @@ public class OutboxRelay {
     private final String topic;
     private final int batchSize;
 
-    public OutboxRelay(NamedParameterJdbcTemplate jdbcTemplate,
+    public ProductOutboxRelay(NamedParameterJdbcTemplate jdbcTemplate,
                        KafkaTemplate<String, String> kafkaTemplate,
                        @Value("${product.events.topic}") String topic,
                        @Value("${product.outbox.batch-size:50}") int batchSize) {

@@ -17,9 +17,10 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Relay del patrón Outbox: poller single-threaded que lee las filas pendientes en orden de
- * inserción (id UUID v7), publica en arqui.order.events con key = orderId (misma partición
- * → orden por agregado) y marca published_at TRAS el ack del broker. At-least-once: si el
- * proceso cae entre el ack y el UPDATE, la fila se re-publica — los consumidores son
+ * publicación (columna monotónica {@code seq}: ni el id ni una fecha ordenan de forma fiable,
+ * ver §7.1 del doc de convenciones), publica en arqui.order.events con key = orderId (misma
+ * partición → orden por agregado) y marca published_at TRAS el ack del broker. At-least-once:
+ * si el proceso cae entre el ack y el UPDATE, la fila se re-publica — los consumidores son
  * idempotentes por driver. Ante un fallo se corta el lote SIN saltar filas: publicar la
  * siguiente rompería el orden por pedido (espejo de product-ms).
  */
@@ -32,7 +33,7 @@ public class OrderOutboxRelay {
             SELECT id, aggregate_id, event_type, event_schema_version, payload, occurred_on
             FROM outbox
             WHERE published_at IS NULL
-            ORDER BY id
+            ORDER BY seq
             LIMIT :batchSize
             """;
 

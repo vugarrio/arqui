@@ -730,9 +730,9 @@ Las dos alternativas que parecen equivalentes y no lo son:
   o avance un cursor por fecha se salta filas. Es el fallo clásico de las outbox con polling
   temporal, y no se arregla con `clock_timestamp()`.
 
-> **Estado real (2026-08-09)**: los relays de product-ms y order-ms hacen `ORDER BY id` y se
-> apoyan en que el id es UUIDv7 → [D-11](technical-debt.md#d-11--el-orden-de-la-outbox-depende-de-que-el-id-sea-uuidv7).
-> Un micro nuevo debe nacer con `seq`.
+> **Estado real (2026-08-10)**: `ProductOutboxRelay` y `OrderOutboxRelay` ordenan por `seq`
+> desde `changelog-0003-outbox-seq.xml` (product-ms) y `changelog-0004-outbox-seq.xml`
+> (order-ms). D-11 está cerrada.
 
 Para MongoDB, la atomicidad de documento y outbox exige transacciones sobre un replica set. Si no
 están disponibles, debe decidirse explícitamente entre habilitar replica set, usar Change Streams

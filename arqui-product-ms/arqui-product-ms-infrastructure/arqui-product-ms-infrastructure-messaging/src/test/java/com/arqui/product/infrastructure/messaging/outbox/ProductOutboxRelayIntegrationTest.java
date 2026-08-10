@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * explícitas y el test no arrastra la config del micro.
  */
 @Testcontainers(disabledWithoutDocker = true)
-class OutboxRelayIntegrationTest {
+class ProductOutboxRelayIntegrationTest {
 
     private static final String TOPIC = "arqui.product.events";
 
@@ -57,7 +57,7 @@ class OutboxRelayIntegrationTest {
     void relayPublishesPendingEventsInOrderAndMarksThemAfterAck() {
         var jdbcTemplate = new NamedParameterJdbcTemplate(dataSource());
         var publisher = new OutboxProductEventPublisher(jdbcTemplate);
-        var relay = new OutboxRelay(jdbcTemplate, kafkaTemplate(), TOPIC, 50);
+        var relay = new ProductOutboxRelay(jdbcTemplate, kafkaTemplate(), TOPIC, 50);
 
         // Dos eventos del MISMO agregado: el orden por producto es la garantía a validar
         var productId = ProductId.newId();

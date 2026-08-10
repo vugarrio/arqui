@@ -12,5 +12,6 @@
     <include file="db/changelogs/changelog-0001-schema.xml" relativeToChangelogFile="false"/>
     <include file="db/changelogs/changelog-0002-tax-rate-seed.xml" relativeToChangelogFile="false"/>
     <include file="db/changelogs/changelog-0003-promotions.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelogs/changelog-0004-outbox-seq.xml" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>
