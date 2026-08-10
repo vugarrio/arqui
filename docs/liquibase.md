@@ -9,7 +9,34 @@ Liquibase es la herramienta de **migración versionada de esquemas de base de da
 
 ## 1. Dónde está inyectado y configurado
 
-Los seis micros con BD propia usan Liquibase, cada uno ilustrando una variante (todas válidas, ver §6):
+> **La convención (decisión PO 2026-08-10)** — antes esta sección decía que las variantes de cada
+> micro eran "todas válidas". Ya no: hay **una** forma, fijada en
+> [hexagonal-microservices-conventions.md §9.2](hexagonal-microservices-conventions.md#92-migraciones-el-esquema-es-del-adaptador-la-activación-es-de-boot).
+>
+> | Pieza | Dónde |
+> |---|---|
+> | Changelogs | `<micro>-infrastructure-persistence-jdbc/src/main/resources/db/` |
+> | Dependencia | el mismo módulo, **`spring-boot-starter-liquibase`** (nunca `liquibase-core` solo) |
+> | Activación (`spring.liquibase.*`) | `<micro>-boot/src/main/resources/application*.yml` |
+> | Separación por entorno | **`contexts` declarado en CADA profile**, nunca agregadores por entorno |
+>
+> **Un solo `db.changelog-master.xml` para todos los entornos**: el esquema no varía entre local,
+> pre y producción — ese es el sentido de las migraciones. Lo que varía son los **datos**, y eso
+> se filtra con `context="local"` en el changeset. Tres agregadores paralelos
+> (`changelog-dev/pre/pro.xml`) son tres ficheros que hay que sincronizar a mano y un entorno
+> divergente en cuanto alguien olvide uno; notification-ms los tuvo hasta 2026-08-10, idénticos
+> entre sí.
+>
+> **`contexts` se declara aunque hoy no filtre nada**: vacío significa *ejecutar TODO*, así que
+> sin él la primera semilla `context="local"` que alguien añada acaba en producción (§6.6).
+>
+> **La cumplen product-ms, order-ms, billing-ms y notification-ms** desde 2026-08-10. Fuera:
+> **user-ms**, cuyo layout ya es correcto pero declara `liquibase-core` porque va en Boot 3.5, y
+> ahí el starter no existe ni hace falta; y **catalog-ms**, que es externo y no se toca — su
+> `src/main/liquibase/` obliga además a un bloque `<resources>` en el pom que la ruta estándar no
+> necesita.
+>
+> Lo de abajo describe **el estado de cada micro**, ya no un catálogo de alternativas.
 
 ### arqui-catalog-ms — changelogs en el módulo de persistencia
 
@@ -24,17 +51,19 @@ Los seis micros con BD propia usan Liquibase, cada uno ilustrando una variante (
 
 Convención de catalog: changesets **XML estructurado** (`createTable`, `addForeignKeyConstraint`, `loadData`), separación `ddl/` (numerados 001-0xx) y `dml/` (numerados 101-1xx), `labels="ddl"` / `labels="data,dml"`.
 
-### arqui-notification-ms — changelogs en el módulo boot, agregador por entorno
+### arqui-notification-ms — master único + `contexts`
 
 | Pieza | Fichero | Qué hace |
 |---|---|---|
-| Changelogs | `arqui-notification-ms-boot/src/main/resources/db/changelogs/changelog-0001.xml`, `0002...` | Un fichero por cambio, numeración incremental |
-| Agregadores por entorno | `db/changelog-dev.xml`, `changelog-pre.xml`, `changelog-pro.xml` | Cada entorno incluye los changelogs que le aplican |
-| Config runtime | `application.yml` → `spring.liquibase.change-log: classpath:db/${LIQUIBASE_CHANGELOG:changelog-dev.xml}` | La variable de entorno `LIQUIBASE_CHANGELOG` selecciona el agregador (dev por defecto) |
+| Changelogs | `arqui-notification-ms-infrastructure-persistence-jdbc/src/main/resources/db/changelogs/changelog-0001.xml`, `0002...` | Un fichero por cambio, numeración incremental |
+| Agregador | `db/db.changelog-master.xml` | Único para todos los entornos (2026-08-10: eran tres ficheros idénticos) |
+| Filtro por entorno | `application-local.yml` → `contexts: local` · `application-cloud.yml` → `contexts: ${LIQUIBASE_CONTEXTS:cloud}` | Hoy ningún changeset lleva `context`, así que no filtra nada: está para que la primera semilla que se añada no llegue a cloud |
+| Dependencia runtime | `arqui-notification-ms-infrastructure-persistence-jdbc/pom.xml` → **`spring-boot-starter-liquibase`** | Hasta 2026-08-10 declaraba solo `liquibase-core`: la autoconfiguración no estaba y **Liquibase no corría**. En local se tapaba con `sql.init` + `db/schema.sql`, eliminados al arreglarlo |
+| Config runtime | `application.yml` → `spring.liquibase.change-log: classpath:db/db.changelog-master.xml` | Mismo master en los tres perfiles |
 
 Convención de notification: changesets con `<sql dbms="postgresql">` crudo + `<rollback>` explícito.
 
-### arqui-user-ms — changelogs en el módulo JPA, filtrado por `context`
+### arqui-user-ms — changelogs en el módulo JPA, filtrado por `context` (Boot 3.5)
 
 | Pieza | Fichero | Qué hace |
 |---|---|---|
@@ -51,29 +80,30 @@ Convención de user-ms: igual que catalog (XML estructurado, `ddl/` numerado 001
 > esquema en cloud). Migrado a Liquibase en junio 2026; el `data-postgres.sql` se
 > convirtió en los changesets `101`-`103` y fue eliminado.
 
-### arqui-product-ms — changelogs en boot, `context` para seeds (Boot 4.1)
+### arqui-product-ms — changelogs en el módulo de persistencia, `context` para seeds (Boot 4.1)
 
 | Pieza | Fichero | Qué hace |
 |---|---|---|
-| Dependencia runtime | `arqui-product-ms-boot/pom.xml` → `liquibase-core` **+ `spring-boot-liquibase`** | Ver gotcha abajo |
-| Changelogs | `arqui-product-ms-boot/src/main/resources/db/changelogs/` | `changelog-0001-schema.xml` (product, price_history, outbox, réplicas masterdata) + `changelog-0002-masterdata-seed.xml` |
+| Dependencia runtime | `arqui-product-ms-infrastructure-persistence-jdbc/pom.xml` → **`spring-boot-starter-liquibase`** | Ver gotcha abajo |
+| Changelogs | `arqui-product-ms-infrastructure-persistence-jdbc/src/main/resources/db/changelogs/` | `changelog-0001-schema.xml` (product, price_history, outbox, réplicas masterdata) + `changelog-0002-masterdata-seed.xml` |
 | Config runtime | `application.yml` → `spring.liquibase.change-log: classpath:db/changelog.xml` | Agregador único |
 | Filtro por entorno | `application-local.yml` → `contexts: local` | Las semillas de réplicas de masterdata solo en local (en cloud llegarán por eventos de catalog-ms) |
-| Tests | los ITs de infrastructure usan `schema-test.sql` (espejo del DDL) | infrastructure no puede depender de boot; el espejo está avisado en cabecera |
+| Tests | `…-persistence-jdbc/src/test/resources/application.yml` → `change-log: classpath:db/changelog.xml` | Los ITs ejecutan las **migraciones reales** (§6.8). Se eliminó el `schema-test.sql` espejo, que podía divergir. Excepción: `OutboxRelayIntegrationTest`, que no levanta contexto Spring y usa un `outbox-schema-test.sql` acotado a esa tabla |
 
 > **Gotcha Boot 4 (mismo patrón que el del tracing):** las autoconfiguraciones están
 > modularizadas — `liquibase-core` solo **no** activa nada; sin el módulo
 > `org.springframework.boot:spring-boot-liquibase` en el classpath, `spring.liquibase.*`
 > se ignora **en silencio** y el esquema nunca se crea (descubierto en la verificación
 > E2E de product-ms: la app arranca perfectamente y falla en la primera query). En
-> Boot 3 (user-ms) basta `liquibase-core`.
+> Boot 3 (user-ms) basta `liquibase-core`. **La forma de no tropezar es declarar
+> `spring-boot-starter-liquibase`**, que arrastra ambos: es la convención desde 2026-08-10.
 
 ### arqui-order-ms — mismo patrón que product-ms, 11 tablas + índices parciales
 
 | Pieza | Fichero | Qué hace |
 |---|---|---|
-| Dependencia runtime | `arqui-order-ms-boot/pom.xml` → `liquibase-core` **+ `spring-boot-liquibase`** | El gotcha ya se conocía de product-ms; aplicado desde el primer commit |
-| Changelogs | `arqui-order-ms-boot/src/main/resources/db/changelogs/` | `changelog-0001-schema.xml`: las 11 tablas de `orderdb` (orders, order_line, stock_item, stock_reservation, stock_movement, product_replica, pay_payment_intent, pay_payment_event, outbox, processed_events, md_tax_rate) |
+| Dependencia runtime | `arqui-order-ms-infrastructure-persistence-jdbc/pom.xml` → **`spring-boot-starter-liquibase`** | El gotcha ya se conocía de product-ms; aplicado desde el primer commit |
+| Changelogs | `arqui-order-ms-infrastructure-persistence-jdbc/src/main/resources/db/changelogs/` | `changelog-0001-schema.xml`: las 11 tablas de `orderdb` (orders, order_line, stock_item, stock_reservation, stock_movement, product_replica, pay_payment_intent, pay_payment_event, outbox, processed_events, md_tax_rate) |
 | Índices parciales | mismo changelog | expiración (`WHERE status='PENDING_PAYMENT'`) y "como mucho un intento de pago en vuelo" (`uq_pay_intent_in_flight ... WHERE status IN ('CREATED','SUBMITTED')`, I-12) — ambos exigen `PostgreSQL`, Liquibase los declara con `<sql>` crudo |
 | Config runtime | `application.yml` → `spring.liquibase.change-log: classpath:db/changelog.xml` | Agregador único, mismo patrón que product-ms |
 | Filtro por entorno | `application-local.yml` → `contexts: local` | Siembra de `md_tax_rate` solo en local |
@@ -91,8 +121,8 @@ Convención de user-ms: igual que catalog (XML estructurado, `ddl/` numerado 001
 
 | Pieza | Fichero | Qué hace |
 |---|---|---|
-| Dependencia runtime | `arqui-billing-ms-boot/pom.xml` → `liquibase-core` **+ `spring-boot-liquibase`** | Mismo gotcha de Boot 4 que product/order: sin el segundo, `spring.liquibase.*` se ignora en silencio |
-| Changelogs | `arqui-billing-ms-boot/src/main/resources/db/changelogs/` | `changelog-0001-schema.xml`: las 5 tablas de `billingdb` (invoice, invoice_line, invoice_tax_line, invoice_series, processed_events) |
+| Dependencia runtime | `arqui-billing-ms-infrastructure-persistence-jdbc/pom.xml` → **`spring-boot-starter-liquibase`** | Mismo gotcha de Boot 4 que product/order: sin el segundo, `spring.liquibase.*` se ignora en silencio |
+| Changelogs | `arqui-billing-ms-infrastructure-persistence-jdbc/src/main/resources/db/changelogs/` | `changelog-0001-schema.xml`: las 5 tablas de `billingdb` (invoice, invoice_line, invoice_tax_line, invoice_series, processed_events) |
 | Estilo del DDL | mismo changelog | `<sql dbms="postgresql">` crudo en lugar de `<createTable>` — el esquema usa tipos y restricciones propios de Postgres y el SQL literal se lee mejor que su equivalente en XML |
 | Config runtime | `application.yml` → `spring.liquibase.change-log: classpath:db/changelog.xml` | Agregador único, mismo patrón que product/order. **Sin `contexts`**: billing no siembra datos de demo |
 | Tests | los IT de `boot` arrancan el contexto Spring completo con Liquibase real (patrón de order-ms) | El DDL de producción se ejercita en cada test |
@@ -155,7 +185,7 @@ Los tests de integración (`@DataJpaTest` / Testcontainers) ejecutan el mismo `d
 | Reset total de la BD | `docker compose down -v && docker compose up -d` + arrancar el micro |
 | Ver SQL que se aplicaría (catalog) | `mvn -pl catalog-infrastructure/catalog-infrastructure-persistence-jpa liquibase:updateSQL` |
 | Desactivar temporalmente (catalog) | variable de entorno `LIQUIBASE_ENABLED=false` |
-| Cambiar de entorno (notification) | `LIQUIBASE_CHANGELOG=changelog-pro.xml` |
+| Filtrar seeds por entorno | `LIQUIBASE_CONTEXTS=cloud` (o el `contexts` del profile) |
 
 ---
 
@@ -328,7 +358,7 @@ La `preCondition` con `sqlCheck` protege la integridad referencial: si alguien c
 
 1. **Un changeset aplicado es INMUTABLE.** Liquibase guarda el checksum MD5 de cada changeset en `DATABASECHANGELOG`; si editas uno ya ejecutado, el siguiente arranque falla con `ValidationFailedException` en TODOS los entornos donde ya corrió. ¿Te equivocaste? Nuevo changeset que corrija al anterior.
 
-2. **Todo changeset lleva `<rollback>`.** Catalog y notification ya lo hacen — mantenlo. Sin rollback no hay vuelta atrás automatizable (`liquibase rollback-count 1`) y el plan de marcha atrás de un despliegue se convierte en "SQL a mano a las 3 de la mañana".
+2. **Todo changeset lleva `<rollback>`.** Los 27 changesets de los cuatro micros nuevos lo cumplen, y con `<sql>` crudo no es opcional: no hay rollback automático que te salve. Sin rollback no hay vuelta atrás automatizable (`liquibase rollback-count 1`) y el plan de marcha atrás de un despliegue se convierte en "SQL a mano a las 3 de la mañana".
 
 3. **Un changeset = un cambio atómico.** PostgreSQL soporta DDL transaccional, pero Liquibase marca el progreso por changeset: si metes 5 cambios en uno y falla el 4º, el estado intermedio es más difícil de razonar. Tabla + sus constraints + sus índices sí pueden ir juntos (como hace `002-create-provincia`); tabla A y tabla B no relacionadas, no.
 
@@ -336,22 +366,83 @@ La `preCondition` con `sqlCheck` protege la integridad referencial: si alguien c
 
 5. **`ddl-auto: validate` siempre que haya Liquibase.** Es el cinturón de seguridad: si una `@Entity` y el esquema divergen, la app no arranca. `update` + Liquibase juntos es la receta para esquemas fantasma que ninguna migración documenta.
 
-6. **DDL y DML separados, con `labels`/`context`.** Catalog separa `ddl/` de `dml/` y etiqueta los changesets. User-ms va un paso más allá: sus seeds de desarrollo llevan `context="local"` y cada profile fija `spring.liquibase.contexts`, de modo que los usuarios de prueba **no pueden** llegar a cloud. Notification logra lo mismo con agregadores por entorno (`changelog-dev/pre/pro.xml`). **Los tres patrones son válidos; no los mezcles dentro de un mismo micro.** Ojo: `contexts` vacío significa "ejecutar TODO" — por eso cada profile debe declararlo.
+6. **DDL y DML separados, con `labels`/`context`.** Catalog separa `ddl/` de `dml/` y etiqueta los changesets. User-ms va un paso más allá: sus seeds de desarrollo llevan `context="local"` y cada profile fija `spring.liquibase.contexts`, de modo que los usuarios de prueba **no pueden** llegar a cloud. Notification lo hacía con agregadores por entorno hasta 2026-08-10; hoy usa `contexts` como los demás. **El patrón del monorepo es `contexts`; no lo mezcles con agregadores dentro de un mismo micro.** Ojo: `contexts` vacío significa "ejecutar TODO" — por eso cada profile debe declararlo.
 
 7. **`preConditions` en todo lo destructivo.** `columnExists`, `tableExists`, `sqlCheck` antes de drops y deletes. Convierte fallos crípticos en no-ops controlados (`MARK_RAN`) o errores claros (`HALT`).
 
-8. **Las migraciones se prueban en CI.** Catalog ya lo tiene gratis: sus tests de integración ejecutan el master completo. Si añades un changeset roto, la build muere antes que la BD de nadie.
+8. **Las migraciones se prueban en CI.** Los cinco micros propios tienen un `LiquibaseMigrationsIntegrationTest` en su módulo de persistencia: levanta un PostgreSQL limpio con Testcontainers, aplica el master completo y comprueba las tablas, el recuento de `DATABASECHANGELOG` y que no quede el lock tomado. En user-ms además corre con `ddl-auto: validate`, así que valida que las `@Entity` cuadran con el esquema migrado. Un changeset roto muere en la build, no en la BD de nadie.
 
 9. **`tag` por release.** Tras cada versión desplegada: `liquibase tag v1.2.0`. Habilita `rollback v1.1.0` como operación de un comando. Barato hoy, oro en el incidente.
 
 10. **El SQL generado (`migration.sql`) es un artefacto de revisión, no de ejecución manual.** Si un entorno exige ejecutar SQL a mano (DBAs), que sea ese fichero generado por `updateSQL` — nunca SQL escrito aparte, porque entonces `DATABASECHANGELOG` deja de reflejar la realidad. Para ese flujo existe también `liquibase changelog-sync` (marca como aplicado sin ejecutar).
 
-### Deuda pendiente detectada
+### Formato de los changesets: SQL crudo en los micros nuevos, XML estructurado en los legacy
 
-| Micro | Acción recomendada |
-|---|---|
-| **arqui-notification-ms** | Valorar migrar los `<sql>` crudos a cambios estructurados XML donde sea posible: el XML estructurado da rollback automático para muchos cambios y es agnóstico de BD |
-| **arqui-user-ms** | Los tests usan H2 con Liquibase desactivado: las migraciones no se validan en CI. Mejora: test de integración con Testcontainers (PostgreSQL real) que ejecute el master completo, como hace catalog |
+No es un descuido de un micro: es una divergencia por generaciones, y las dos formas son
+correctas en su contexto.
+
+| Micros | Formato | Changesets con `<rollback>` |
+|---|---|---|
+| product, order, billing, notification | `<sql dbms="postgresql">` | 27 de 27 |
+| catalog, user-ms | XML estructurado (`createTable`, `addForeignKeyConstraint`) | todos |
+
+**Los micros nuevos usan SQL crudo a propósito**, no por pereza:
+
+- **La portabilidad del XML no vale nada aquí**: database-per-service, los seis sobre PostgreSQL.
+  No hay ningún escenario de cambio de motor que justifique el coste.
+- **El SQL crudo expresa lo que el XML no**: `JSONB`, índices parciales
+  (`WHERE published_at IS NULL`), `TIMESTAMPTZ`, `gen_random_uuid()`. Con XML estructurado
+  acabarías metiendo `<sql>` igual para esos casos y tendrías dos formatos mezclados.
+- **El rollback automático se sustituye por uno explícito**, y se cumple al 100 %: es la regla 2,
+  y no admite excepción precisamente porque con `<sql>` no hay red.
+
+**Qué NO hacer**: mezclar los dos formatos dentro de un mismo micro, o escribir un `<sql>` sin
+su `<rollback>`.
+
+### Lo que no funciona: el `updateSQL` offline de catalog-ms
+
+catalog-ms configura el `liquibase-maven-plugin` con `liquibase-offline.properties` para generar
+`target/liquibase/migration.sql` en cada `prepare-package`, pensado como artefacto de revisión
+para DBAs. **Desde junio de 2026 genera un fichero con solo la cabecera y ninguna sentencia.**
+
+La causa: sin conexión, Liquibase sustituye la tabla `DATABASECHANGELOG` por un
+`databasechangelog.csv` en disco. La primera ejecución generó el SQL bueno y de paso marcó los 10
+changesets como aplicados en ese CSV; desde entonces cada ejecución responde *"Database is up to
+date, no changesets to execute"*.
+
+Dos consecuencias, y ninguna se arregla aquí porque **catalog-ms es externo y no se toca**:
+
+1. El `migration.sql` que hay en `target/` **no sirve para revisar nada**. No te apoyes en él.
+2. El CSV se escribe en el directorio desde el que lanzas Maven, así que aparecía en la raíz del
+   monorepo y en la de catalog. Está en `.gitignore` desde 2026-08-10.
+
+Si algún día se retoma: el estado offline debe vivir bajo `target/` para que `mvn clean` lo
+resetee, o el plugin sobra.
+
+### Cuando haya Kubernetes: la migración sale del arranque
+
+Hoy los seis micros migran al arrancar la aplicación, y **está bien**: no hay despliegue en
+cloud, y montar un pipeline de migración sin entorno donde desplegarlo sería coste sin retorno
+([design-drivers.md](design-drivers.md#aplazado-no-ahora--sí-más-adelante-cuando-el-sistema-lo-pida)).
+
+**Disparador: el primer despliegue real en Kubernetes.** Ese día la migración se saca del arranque
+a un Job previo al rollout (o un init container), por tres motivos:
+
+1. **Privilegio mínimo.** Si migra la aplicación, su usuario de runtime necesita `CREATE`/`ALTER`
+   permanentemente. Migrando desde fuera, la credencial con DDL solo existe durante el despliegue.
+2. **El lock huérfano.** Si el pod que tiene `DATABASECHANGELOGLOCK` muere a media migración —OOM,
+   probe timeout, desalojo—, la fila se queda tomada y **todos** los arranques posteriores se
+   bloquean hasta que alguien ejecute `liquibase releaseLocks` a mano.
+3. **Diagnóstico.** Una migración que falla en un Job es un despliegue detenido con su log; la
+   misma fallando al arrancar es un `CrashLoopBackOff` a mitad de rollout.
+
+Lo que **no** es un motivo, aunque se repita mucho: *"las réplicas se pelean y hay deadlock"*.
+No lo hay — para eso existe `DATABASECHANGELOGLOCK`: uno migra y los demás esperan.
+
+> Ojo al apagarlo: con `spring.liquibase.enabled: false` nada comprueba al arrancar que el
+> esquema sea el esperado. En los micros JPA queda la red de `ddl-auto: validate`; en Spring Data
+> JDBC **no hay ninguna**, y te enteras en la primera consulta. El pipeline necesita un smoke test
+> después de migrar.
 
 > ~~arqui-user-ms sin Liquibase~~ — **Resuelto en junio 2026**: migrado con DDL
 > estructurado, seeds por `context` y `preConditions` de adopción. Verificado:

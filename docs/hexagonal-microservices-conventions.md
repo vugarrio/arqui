@@ -317,10 +317,9 @@ Notas sobre esta estructura:
   los adapters. **Si un sub-dominio tiene frontera vigilada por ArchUnit** —como I-18 y I-25 en
   order-ms, que buscan `..payment..` y `..promotion..`— **el sub-paquete debe llamarse igual que
   el paquete de dominio**, o la regla deja de encontrarlo.
-- **Las migraciones Liquibase viven en `boot`**, no en el módulo de persistencia: son del
-  despliegue, no del adapter, y así no dependen de qué alternativa de persistencia esté activa.
-  Es lo que hacen product-ms, order-ms y billing-ms; user-ms y catalog-ms las tienen en su módulo
-  JPA por origen histórico. Política y comandos en [liquibase.md](liquibase.md).
+- **Las migraciones Liquibase viven en el módulo de persistencia relacional**, no en `boot`: el
+  esquema es la definición física de lo que el adaptador mapea, y fuera de él nadie sabe que
+  existen tablas. Detalle en §9.2.
 - **El código generado no se versiona ni se edita**: las interfaces `api/` y los `model/` de
   OpenAPI salen del plugin de build en `target/generated-sources/`. El codegen vive **siempre en
   `-rest`**, junto al contrato del que sale (§8.1).
@@ -1107,10 +1106,52 @@ Reglas que no cambian:
 - Nombre de la factoría: `newId()` en los micros más recientes, `generate()` en user-ms,
   notification-ms y billing-ms. Para código nuevo, **`newId()`**.
 
-### 9.2 Migraciones
+### 9.2 Migraciones: el esquema es del adaptador, la activación es de `boot`
 
-Liquibase en todos los micros, con el changelog en `<micro>-boot/src/main/resources/db/`. Un
-changeset nunca se edita después de aplicarse. Política completa y comandos en
+El reparto, y las tres piezas van cada una en un sitio distinto a propósito:
+
+| Pieza | Dónde | Por qué |
+|---|---|---|
+| **Changelogs** | `<micro>-infrastructure-persistence-jdbc/src/main/resources/db/` | El DDL es la definición física de lo que mapea el adaptador. Fuera de él nadie sabe que existen tablas; ponerlo en `boot` metería conocimiento de columnas en el composition root |
+| **Dependencia** | el mismo módulo: **`spring-boot-starter-liquibase`** | Va con los changelogs, nunca separada |
+| **Activación** | `<micro>-boot/src/main/resources/application*.yml` → `spring.liquibase.*` | Es configuración de despliegue: qué changelog, qué `contexts` por entorno, habilitado o no |
+
+| **Separación por entorno** | `contexts` en cada `application-<profile>.yml` | Un solo master para todos los entornos; lo que cambia son los datos, no el esquema |
+
+`domain` y `application` no se enteran de nada de esto.
+
+**Un `db.changelog-master.xml`, no un agregador por entorno.** El esquema es el mismo en local y
+en producción; mantener `changelog-dev/pre/pro.xml` en paralelo solo añade la posibilidad de
+olvidarse de uno y que dos entornos diverjan sin aviso. Las diferencias son de **datos** y se
+resuelven con `context="local"` en el changeset.
+
+**Declara `contexts` en cada profile aunque hoy no filtre nada.** Vacío significa *ejecutar
+TODO*: sin esa línea, la primera semilla `context="local"` que alguien añada llegará también a
+producción, y el changeset se marcará como aplicado correctamente.
+
+**`spring-boot-starter-liquibase`, nunca `liquibase-core` a secas.** En Boot 4 la
+autoconfiguración se sacó de `spring-boot-autoconfigure` y vive en `spring-boot-liquibase`; con
+solo `liquibase-core`, **`spring.liquibase.*` se ignora en silencio y el esquema nunca se crea**.
+El starter arrastra las dos piezas y hace el fallo imposible. Le pasó a notification-ms hasta
+2026-08-10. En micros Boot 3 (user-ms) el starter no existe y `liquibase-core` es correcto.
+
+**Los ITs ejecutan las migraciones reales**, no una copia del esquema a mano: al vivir el
+changelog en el mismo módulo, basta con apuntar `spring.liquibase.change-log` en el
+`src/test/resources/application.yml` del módulo. Un `schema-test.sql` paralelo es un duplicado que
+diverge — solo se admite en tests que no levantan contexto Spring, y acotado a las tablas que
+tocan.
+
+**Cada micro tiene un `LiquibaseMigrationsIntegrationTest`** en su módulo de persistencia:
+Postgres limpio con Testcontainers, master completo aplicado, y comprobación de tablas, recuento
+de `DATABASECHANGELOG` y lock liberado. Es lo que impide que un changeset roto llegue a una base
+de datos real.
+
+**No renombres las rutas de los `<include>` al mover changelogs entre módulos.** El valor del
+atributo `file` es lo que Liquibase guarda en `DATABASECHANGELOG.FILENAME`; si cambia, considera
+los changesets como nuevos y los reejecuta contra bases que ya los tienen. Mover
+`src/main/resources/db/` de un módulo a otro **no** cambia la ruta de classpath: por eso es seguro.
+
+Un changeset nunca se edita después de aplicarse. Política completa y comandos en
 [liquibase.md](liquibase.md).
 
 ### 9.3 Auditoría — decidido, pendiente de aplicar

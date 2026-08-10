@@ -18,6 +18,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -43,7 +44,9 @@ class OutboxRelayIntegrationTest {
 
     @Container
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine")
-            .withInitScript("db/schema-test.sql");
+            .waitingFor(Wait.forListeningPort())
+            // No hay contexto Spring en este IT: el esquema no puede venir de Liquibase
+            .withInitScript("db/outbox-schema-test.sql");
 
     // 4.0.0 y no 3.9.0 (la del compose): el wrapper docker de 3.9 valida advertised.listeners
     // en el format ANTES de que Testcontainers 2.x pueda parchearlos vía starter script.

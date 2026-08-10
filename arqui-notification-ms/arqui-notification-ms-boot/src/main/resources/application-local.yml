@@ -67,13 +67,15 @@ spring:
   kafka:
     bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
 
+  # El esquema lo crea Liquibase también en local (regla de oro de liquibase.md: una
+  # sola fuente de verdad). Antes iba con sql.init + db/schema.sql porque la
+  # autoconfiguración de Liquibase no estaba en el classpath — Boot 4 la movió a
+  # spring-boot-liquibase y faltaba. Resuelto en persistence-jdbc con el starter.
   liquibase:
-    enabled: false
-
-  sql:
-    init:
-      mode: always
-      schema-locations: classpath:db/schema.sql
+    # Declararlo aunque hoy ningún changeset lleve context: 'contexts' vacío significa
+    # EJECUTAR TODO, así que sin esta línea la primera semilla context="local" que
+    # alguien añada acabaría también en cloud (liquibase.md §6.6).
+    contexts: local
 
 # Telemetría → contenedor lgtm del compose (Grafana en http://localhost:3000). Para
 # desactivar una señal en local basta poner su enabled a false. Solo métricas tiene

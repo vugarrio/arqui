@@ -1,0 +1,11 @@
+# Los ITs de este módulo levantan el esquema con las MIGRACIONES REALES (liquibase.md §6.8).
+# contexts: local ejercita también los seeds, que son la parte específica de user-ms.
+spring:
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    contexts: local
+  jpa:
+    hibernate:
+      # validate, no create-drop: el esquema lo crea Liquibase y Hibernate solo comprueba
+      # que las @Entity cuadran con él. Si divergen, el contexto no arranca.
+      ddl-auto: validate

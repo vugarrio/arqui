@@ -1,0 +1,5 @@
+# Los ITs de este módulo levantan el esquema con las MIGRACIONES REALES (liquibase.md §6.8),
+# no con una copia a mano: el changelog vive en este mismo módulo.
+spring:
+  liquibase:
+    change-log: classpath:db/db.changelog-master.xml

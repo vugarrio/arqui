@@ -16,6 +16,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DuplicateKeyException;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.math.BigDecimal;
@@ -40,7 +41,9 @@ class JdbcInvoiceRepositoryIntegrationTest {
     @Container
     @ServiceConnection
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine")
-            .withInitScript("db/schema-test.sql");
+            // El puerto mapeado tarda en abrirse con Rancher Desktop: esperar al log del
+            // servidor no basta, hay que esperar al puerto del HOST o Liquibase arranca antes.
+            .waitingFor(Wait.forListeningPort());
 
     @Autowired
     JdbcInvoiceRepository repository;

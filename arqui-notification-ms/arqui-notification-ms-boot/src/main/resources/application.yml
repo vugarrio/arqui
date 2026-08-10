@@ -30,7 +30,9 @@ spring:
       pool-name: notification-hikari-pool
 
   liquibase:
-    change-log: classpath:db/${LIQUIBASE_CHANGELOG:changelog-dev.xml}
+    # Master único para todos los entornos: el ESQUEMA no varía. Lo que varía son los
+    # DATOS, y eso lo filtra spring.liquibase.contexts en cada profile.
+    change-log: classpath:db/db.changelog-master.xml
     enabled: true
 
   # Consumer de arqui.order.events (fase 3). Deserialización String: el envelope

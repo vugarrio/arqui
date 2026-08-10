@@ -186,7 +186,7 @@ services:
       - "8082:8082"
     environment:
       # Profile 'cloud': TODO por variables de entorno (BD_URL/BD_USER/BD_PD,
-      # MAIL_*) y ejecuta Liquibase (changelog-dev) al arrancar.
+      # MAIL_*) y ejecuta Liquibase (db.changelog-master.xml) al arrancar.
       SPRING_PROFILES_ACTIVE: cloud
       BD_URL: jdbc:postgresql://postgres:5432/notificationdb
       BD_USER: arqui_owner

@@ -6,8 +6,10 @@
         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
 
     <!-- Fase 3: idempotencia del consumer de arqui.order.events (patron order-ms).
-         OJO: en local el esquema lo crea db/schema.sql (sql.init), no Liquibase —
-         la tabla vive en AMBOS mecanismos, deuda de coherencia conocida del micro. -->
+         La preCondition MARK_RAN es de ADOPCION: hasta 2026-08-10 esta tabla la creaba
+         db/schema.sql via sql.init (parche por no tener la autoconfiguracion de Liquibase
+         en el classpath). Las BDs de esa epoca ya la tienen y el changeset se marca como
+         ejecutado sin tocar nada; en una BD limpia se crea normalmente. -->
     <changeSet id="0002-processed-events" author="fase3">
         <preConditions onFail="MARK_RAN">
             <not><tableExists tableName="processed_events"/></not>

@@ -5,9 +5,13 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
 
-    <!-- Agregador de changelogs para entorno produccion -->
-    <!-- Anadir nuevos changelogs en orden numerico incremental -->
-    <!-- REGLA: solo changelogs validados previamente en pre-produccion -->
+    <!-- Master unico para TODOS los entornos: el esquema no varia entre local, pre y
+         produccion. Hasta 2026-08-10 habia tres agregadores (changelog-dev/pre/pro.xml)
+         con contenido identico, que solo anadian el riesgo de olvidarse de uno.
+         Lo que si puede variar por entorno son los DATOS: para eso va context="local"
+         en el changeset y spring.liquibase.contexts en cada profile.
+
+         Anadir nuevos changelogs en orden numerico incremental. -->
 
     <include file="db/changelogs/changelog-0001.xml" relativeToChangelogFile="false"/>
     <include file="db/changelogs/changelog-0002.xml" relativeToChangelogFile="false"/>

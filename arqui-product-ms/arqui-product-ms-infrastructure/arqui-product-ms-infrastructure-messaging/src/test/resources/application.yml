@@ -1,0 +1,6 @@
+
+# El esquema de los ITs sale de las MIGRACIONES REALES (liquibase.md §6.8), no de una
+# copia a mano: el changelog llega en el classpath desde persistence-jdbc.
+spring:
+  liquibase:
+    change-log: classpath:db/changelog.xml

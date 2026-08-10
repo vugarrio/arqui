@@ -58,3 +58,9 @@ HELP.md
 /_otros_/
 /__estado_final_.txt
 
+
+### Residuo del modo offline de Liquibase (liquibase:updateSQL) ###
+# Es el sustituto en disco de DATABASECHANGELOG cuando no hay conexión. Se escribe en el
+# directorio desde el que lances Maven, así que aparece en la raíz del monorepo o del micro.
+# Es estado de build, no fuente: ver docs/liquibase.md.
+databasechangelog.csv

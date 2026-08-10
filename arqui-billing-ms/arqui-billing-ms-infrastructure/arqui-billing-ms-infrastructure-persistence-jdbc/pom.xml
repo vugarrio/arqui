@@ -58,6 +58,15 @@
             <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
+
+        <!-- Liquibase: el DDL es del adaptador de persistencia, y aquí viven sus changelogs
+             (src/main/resources/db). Se usa el STARTER y no liquibase-core suelto: en Boot 4
+             la autoconfiguración vive en spring-boot-liquibase, que el starter arrastra —
+             con liquibase-core solo, spring.liquibase.* se ignora EN SILENCIO. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-liquibase</artifactId>
+        </dependency>
     </dependencies>
 
     <build>

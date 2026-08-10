@@ -301,15 +301,20 @@ CREATE TABLE processed_events (
 );
 ```
 
-### Dos mecanismos de esquema
+### Esquema: Liquibase en todos los perfiles
 
 | Perfil | Mecanismo |
 |---|---|
-| `local` | `spring.sql.init` con [db/schema.sql](arqui-notification-ms-boot/src/main/resources/db/schema.sql) — Liquibase **desactivado** |
-| `cloud` | Liquibase: [changelog-0001](arqui-notification-ms-boot/src/main/resources/db/changelogs/changelog-0001.xml) (notifications) + [changelog-0002](arqui-notification-ms-boot/src/main/resources/db/changelogs/changelog-0002.xml) (processed_events), agregados por `changelog-${LIQUIBASE_CHANGELOG}` |
+| todos | Liquibase: [changelog-0001](arqui-notification-ms-infrastructure/arqui-notification-ms-infrastructure-persistence-jdbc/src/main/resources/db/changelogs/changelog-0001.xml) (notifications + 4 índices) + [changelog-0002](arqui-notification-ms-infrastructure/arqui-notification-ms-infrastructure-persistence-jdbc/src/main/resources/db/changelogs/changelog-0002.xml) (processed_events), agregados por [db.changelog-master.xml](arqui-notification-ms-infrastructure/arqui-notification-ms-infrastructure-persistence-jdbc/src/main/resources/db/db.changelog-master.xml) |
 
-> ⚠️ El esquema vive duplicado en ambos mecanismos: **deuda de coherencia conocida** del micro.
-> Un cambio de tabla hay que hacerlo en los dos sitios.
+> **Resuelto el 2026-08-10.** Antes había **dos** mecanismos: `sql.init` con `db/schema.sql` en
+> local y Liquibase en cloud, con el esquema duplicado en los dos sitios. La causa real era que
+> el micro declaraba `liquibase-core` sin `spring-boot-liquibase`, así que en Boot 4 la
+> autoconfiguración no estaba y **Liquibase no llegaba a ejecutarse nunca** — el `sql.init` era
+> el parche que lo tapaba en local. Al pasar a `spring-boot-starter-liquibase` en
+> `-persistence-jdbc`, Liquibase corre en todos los perfiles y `db/schema.sql` se eliminó.
+> Convención en
+> [hexagonal-microservices-conventions.md §9.2](../docs/hexagonal-microservices-conventions.md#92-migraciones-el-esquema-es-del-adaptador-la-activación-es-de-boot).
 
 ---
 
@@ -401,7 +406,7 @@ Actuator expuesto: `health`, `info`, `metrics`, `env`, `loggers`.
 | `HIKARI_MAX_POOL_SIZE` | `10` | Tamaño máximo del pool |
 | `HIKARI_MIN_IDLE` | `2` | Conexiones idle mínimas |
 | `HIKARI_CONN_TIMEOUT` | `30000` | Timeout de conexión (ms) |
-| `LIQUIBASE_CHANGELOG` | `changelog-dev.xml` | Changelog agregador a aplicar |
+| `LIQUIBASE_CONTEXTS` | `cloud` | Contextos de Liquibase: filtra las semillas de desarrollo |
 | `KAFKA_BROKERS` | `localhost:9092` | Brokers de Kafka |
 | `JWT_JWKS_URI` | `http://localhost:8081/.well-known/jwks.json` | JWKS de user-ms |
 | `USER_MS_URL` | `http://localhost:8081` | Base URL de user-ms (directo, no por gateway) |

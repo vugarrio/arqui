@@ -30,17 +30,6 @@
             <artifactId>arqui-product-ms-infrastructure-rest</artifactId>
         </dependency>
 
-        <!-- Liquibase en Boot 4: liquibase-core NO basta — la autoconfiguracion vive
-             en el modulo spring-boot-liquibase (autoconfigure modularizado). Sin el,
-             spring.liquibase.* se ignora en silencio y el esquema nunca se crea. -->
-        <dependency>
-            <groupId>org.liquibase</groupId>
-            <artifactId>liquibase-core</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-liquibase</artifactId>
-        </dependency>
 
         <!-- Actuator para health check y metricas -->
         <dependency>
