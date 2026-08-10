@@ -16,8 +16,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * UC-16. La validación usa el total bruto de las líneas COMPRABLES (el mismo que proyecta
@@ -25,9 +24,8 @@ import org.slf4j.LoggerFactory;
  * deja de valer DESPUÉS de anotarlo, la proyección lo señaliza (validación perezosa) —
  * esta comprobación es cortesía de UX, el contrato lo da el canje del checkout.
  */
+@Slf4j
 public class ApplyCartCouponUseCaseImpl implements ApplyCartCouponUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(ApplyCartCouponUseCaseImpl.class);
 
     private static final String CURRENCY = "EUR";
 

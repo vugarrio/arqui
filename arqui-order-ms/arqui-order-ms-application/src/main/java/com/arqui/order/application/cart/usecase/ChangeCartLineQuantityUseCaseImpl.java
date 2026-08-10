@@ -7,12 +7,10 @@ import com.arqui.order.application.port.in.cart.ChangeCartLineQuantityUseCase;
 import com.arqui.order.application.port.out.cart.CartRepository;
 import com.arqui.order.domain.cart.Cart;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class ChangeCartLineQuantityUseCaseImpl implements ChangeCartLineQuantityUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(ChangeCartLineQuantityUseCaseImpl.class);
 
     private final CartRepository cartRepository;
     private final CartViewProjector projector;

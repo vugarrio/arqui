@@ -173,7 +173,8 @@ com.arqui.product.application/
 - La **frontera transaccional es el caso de uso**: guardar agregado + escribir outbox van
   en la misma tx. Como los impl no llevan `@Transactional` (application sin Spring), bootstrap
   los declara como beans envueltos en el proxy transaccional — exactamente como user-ms.
-- application depende **solo de domain** (ni Spring, ni slf4j): el POM es la prueba.
+- application depende **solo de domain**, `org.slf4j` (hitos INFO de negocio) y Lombok
+  `@Slf4j` (decisión 2026-08-10) — nunca Spring ni el resto del framework: el POM es la prueba.
 
 Adapters (territorio dev, en infrastructure): `JdbcProductRepository`,
 `OutboxProductEventPublisher`, `JdbcMasterdataReplicaRepository`. Prohibido `Dao`,

@@ -2,8 +2,7 @@ package com.arqui.order.infrastructure.client.payment;
 
 import com.arqui.order.application.port.out.payment.BankPaymentGateway;
 import com.arqui.order.domain.payment.PaymentIntent;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -22,9 +21,8 @@ import org.springframework.web.client.RestClient;
  * simula un rechazo recuperable — gancho de prueba sin tocar el resto del flujo.
  */
 @Component
+@Slf4j
 public class MockBankPaymentGateway implements BankPaymentGateway {
-
-    private static final Logger log = LoggerFactory.getLogger(MockBankPaymentGateway.class);
 
     private final RestClient restClient;
     private final HmacSigner hmacSigner;

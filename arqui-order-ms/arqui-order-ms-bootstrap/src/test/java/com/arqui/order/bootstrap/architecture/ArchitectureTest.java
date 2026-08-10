@@ -43,9 +43,11 @@ class ArchitectureTest {
         classes().that().resideInAPackage("com.arqui.order.application..")
                 .should().onlyDependOnClassesThat()
                 .resideInAnyPackage("java..", "com.arqui.order.domain..", "com.arqui.order.application..",
-                        "com.github.f4b6a3..", "org.slf4j", "org.slf4j..")
-                .because("application define ports y casos de uso sin framework; los beans los declara bootstrap. " +
-                        "Se permite org.slf4j solo para loggers INFO en use cases (conventions.md §Logging)")
+                        "com.github.f4b6a3..", "org.slf4j", "org.slf4j..", "lombok", "lombok..")
+                .because("application define ports y casos de uso sin framework; los beans los declara bootstrap. "
+                        + "Se permite org.slf4j (via @Slf4j de Lombok) solo para loggers INFO en use cases "
+                        + "(conventions.md §Logging); lombok es procesador de anotaciones en compile-time, "
+                        + "no framework en runtime")
                 .check(orderClasses);
     }
 

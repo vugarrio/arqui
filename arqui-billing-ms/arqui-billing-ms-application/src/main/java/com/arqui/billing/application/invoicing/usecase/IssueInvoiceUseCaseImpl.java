@@ -10,8 +10,7 @@ import com.arqui.billing.domain.model.Invoice;
 import com.arqui.billing.domain.model.InvoiceId;
 import com.arqui.billing.domain.model.InvoiceNumber;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -28,9 +27,9 @@ import java.time.ZoneId;
  * resuelve a favor de la fecha de emisión, no la de pago.
  */
 // Sin @Service/@Transactional: bean y frontera transaccional en bootstrap (patrón user-ms).
+@Slf4j
 public class IssueInvoiceUseCaseImpl implements IssueInvoiceUseCase {
 
-    private static final Logger log = LoggerFactory.getLogger(IssueInvoiceUseCaseImpl.class);
     private static final ZoneId EUROPE_MADRID = ZoneId.of("Europe/Madrid");
 
     private final InvoiceRepository invoiceRepository;

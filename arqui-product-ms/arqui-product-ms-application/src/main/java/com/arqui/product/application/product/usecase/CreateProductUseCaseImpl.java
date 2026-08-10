@@ -12,16 +12,14 @@ import com.arqui.product.domain.model.Money;
 import com.arqui.product.domain.model.Product;
 import com.arqui.product.domain.model.Sku;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.Clock;
 
 // NO usar @Service ni @Transactional aqui: capa de aplicacion pura.
 // El bean y la frontera transaccional se declaran en bootstrap (BeanConfiguration), patron user-ms.
+@Slf4j
 public class CreateProductUseCaseImpl implements CreateProductUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(CreateProductUseCaseImpl.class);
 
     private final ProductRepository productRepository;
     private final MasterdataReplicaRepository masterdataReplicaRepository;

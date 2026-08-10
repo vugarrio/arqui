@@ -1,8 +1,7 @@
 package com.arqui.order.infrastructure.messaging.consumer;
 
 import com.arqui.order.application.port.in.replica.ApplyProductEventUseCase;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
@@ -22,9 +21,8 @@ import org.springframework.stereotype.Component;
  * DLQ: la réplica del resto del catálogo sigue viva.
  */
 @Component
+@Slf4j
 public class ProductEventsConsumer {
-
-    private static final Logger log = LoggerFactory.getLogger(ProductEventsConsumer.class);
 
     private final ApplyProductEventUseCase applyProductEventUseCase;
 

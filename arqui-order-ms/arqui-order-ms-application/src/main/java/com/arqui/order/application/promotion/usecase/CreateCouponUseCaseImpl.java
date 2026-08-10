@@ -14,17 +14,15 @@ import com.arqui.order.domain.shared.Money;
 import java.time.Clock;
 import java.util.Locale;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * UC-13. Traduce el tipo plano del comando a DiscountType; toda la validación I-21 es de
  * la factoría del dominio. El pre-chequeo de código duplicado es cortesía (mensaje limpio);
  * el unique constraint de promo_coupon es la última defensa ante la carrera.
  */
+@Slf4j
 public class CreateCouponUseCaseImpl implements CreateCouponUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(CreateCouponUseCaseImpl.class);
 
     private static final String CURRENCY = "EUR";
 

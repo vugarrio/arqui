@@ -3,8 +3,7 @@ package com.arqui.order.infrastructure.persistence.cart.adapter;
 import com.arqui.order.application.port.out.cart.CartRepository;
 import com.arqui.order.domain.cart.Cart;
 import com.arqui.order.domain.cart.CartLine;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
@@ -31,9 +30,9 @@ import java.util.Optional;
  * alineada con Boot 4.
  */
 @Repository
+@Slf4j
 public class RedisCartRepository implements CartRepository {
 
-    private static final Logger log = LoggerFactory.getLogger(RedisCartRepository.class);
     private static final String KEY_PREFIX = "cart:";
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final TypeReference<List<CartLineDto>> LINES_TYPE = new TypeReference<>() {

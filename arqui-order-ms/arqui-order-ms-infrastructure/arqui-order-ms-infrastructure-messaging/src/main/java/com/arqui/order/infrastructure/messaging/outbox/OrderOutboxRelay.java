@@ -1,7 +1,6 @@
 package com.arqui.order.infrastructure.messaging.outbox;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -25,9 +24,8 @@ import java.util.concurrent.TimeUnit;
  * siguiente rompería el orden por pedido (espejo de product-ms).
  */
 @Component
+@Slf4j
 public class OrderOutboxRelay {
-
-    private static final Logger log = LoggerFactory.getLogger(OrderOutboxRelay.class);
 
     private static final String PENDING_SQL = """
             SELECT id, aggregate_id, event_type, event_schema_version, payload, occurred_on

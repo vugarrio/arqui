@@ -7,8 +7,7 @@ import com.arqui.order.infrastructure.client.payment.HmacSigner;
 import com.arqui.order.infrastructure.rest.api.PaymentsApi;
 import com.arqui.order.infrastructure.rest.model.BankCallbackRequest;
 import jakarta.servlet.http.HttpServletRequest;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,9 +25,8 @@ import java.nio.charset.StandardCharsets;
  * inocuo el reenvío.
  */
 @RestController
+@Slf4j
 public class PaymentsController implements PaymentsApi {
-
-    private static final Logger log = LoggerFactory.getLogger(PaymentsController.class);
 
     private final HandleBankCallbackUseCase handleBankCallbackUseCase;
     private final HmacSigner hmacSigner;

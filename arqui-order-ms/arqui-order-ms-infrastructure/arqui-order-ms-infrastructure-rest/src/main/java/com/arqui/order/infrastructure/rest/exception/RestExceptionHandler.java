@@ -20,8 +20,7 @@ import com.arqui.order.infrastructure.rest.model.ErrorResponse;
 import com.arqui.order.infrastructure.rest.model.InsufficientStockResponse;
 import com.arqui.order.infrastructure.rest.model.UnpurchasableLinesResponse;
 import com.arqui.order.infrastructure.rest.model.UnpurchasableLinesResponseAllOfLines;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -45,9 +44,8 @@ import java.time.ZoneOffset;
  * disponible; carrito vacío o dirección incoherente → 422.
  */
 @RestControllerAdvice
+@Slf4j
 public class RestExceptionHandler {
-
-    private static final Logger log = LoggerFactory.getLogger(RestExceptionHandler.class);
 
     @ExceptionHandler(OrderException.class)
     public ResponseEntity<Object> handleDomainException(OrderException exception) {

@@ -13,8 +13,7 @@ import com.arqui.order.domain.payment.PaymentIntent;
 import java.time.Clock;
 import java.time.Instant;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * UC-07: el callback asíncrono del banco (ya verificado HMAC por el ACL). Coordina el
@@ -27,9 +26,8 @@ import org.slf4j.LoggerFactory;
  * pedido ya expiró, el intent se autoriza y se ordena la devolución automática — el pedido
  * nunca resucita.
  */
+@Slf4j
 public class HandleBankCallbackUseCaseImpl implements HandleBankCallbackUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(HandleBankCallbackUseCaseImpl.class);
 
     private final PaymentIntentRepository paymentIntentRepository;
     private final HandlePaymentOutcomeUseCase handlePaymentOutcome;

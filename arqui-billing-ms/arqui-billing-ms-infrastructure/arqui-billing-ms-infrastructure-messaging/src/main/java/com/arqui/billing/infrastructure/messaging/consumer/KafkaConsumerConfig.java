@@ -2,8 +2,7 @@ package com.arqui.billing.infrastructure.messaging.consumer;
 
 import com.arqui.billing.domain.exception.InvalidInvoiceDataException;
 import org.apache.kafka.common.TopicPartition;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,9 +22,8 @@ import org.springframework.util.backoff.FixedBackOff;
  * DLQ única del consumidor sin sufijo por partición).
  */
 @Configuration
+@Slf4j
 public class KafkaConsumerConfig {
-
-    private static final Logger log = LoggerFactory.getLogger(KafkaConsumerConfig.class);
 
     @Bean
     public DefaultErrorHandler orderEventsErrorHandler(

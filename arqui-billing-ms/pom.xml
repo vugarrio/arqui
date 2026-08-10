@@ -13,7 +13,9 @@
 
     <!--
         STACK: Java 25 + Spring Boot 4.1 (línea adelantada del monorepo, como product/order).
-        SIN Lombok ni MapStruct: records y código explícito (conventions.md).
+        SIN MapStruct: mappers explícitos. Lombok SOLO @Slf4j en application/infrastructure
+        (decisión 2026-08-10, unifica con product-ms y order-ms): domain sigue en Java puro,
+        sin ninguna anotación de Lombok (conventions.md §Logging).
         Raíz de paquete: com.arqui.billing. Puerto :8086. BD lógica billingdb.
         Diseño completo en docs/analysis.md + docs/design.md (D-1…D-8, I-1…I-8).
     -->
@@ -31,6 +33,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <spring-boot.version>4.1.0</spring-boot.version>
+        <lombok.version>1.18.38</lombok.version>
         <uuid-creator.version>6.0.0</uuid-creator.version>
         <openapi-generator.version>7.21.0</openapi-generator.version>
         <springdoc.version>3.0.3</springdoc.version>
@@ -164,9 +167,18 @@
         </dependencies>
     </dependencyManagement>
 
-    <!-- Dependencias comunes a todos los módulos: solo test.
-         domain y application NO llevan framework en main (application solo slf4j). -->
+    <!-- Dependencias comunes a todos los módulos.
+         domain NO lleva ninguna dependencia de framework en main (ArchUnit domainIsPureJava).
+         Lombok (optional=true, solo aporta anotaciones en compile-time) SI se usa desde
+         2026-08-10, para @Slf4j en application/infrastructure. -->
     <dependencies>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>${lombok.version}</version>
+            <optional>true</optional>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -184,6 +196,13 @@
                     <configuration>
                         <release>${maven.compiler.release}</release>
                         <parameters>true</parameters>
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
                     </configuration>
                 </plugin>
 

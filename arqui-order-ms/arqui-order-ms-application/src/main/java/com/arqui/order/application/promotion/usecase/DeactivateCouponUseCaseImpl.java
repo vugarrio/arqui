@@ -8,13 +8,11 @@ import com.arqui.order.domain.exception.CouponNotFoundException;
 
 import java.util.Locale;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 /** UC-14: kill switch idempotente. Canjes en vuelo y pedidos existentes, intactos. */
+@Slf4j
 public class DeactivateCouponUseCaseImpl implements DeactivateCouponUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(DeactivateCouponUseCaseImpl.class);
 
     private final CouponRepository couponRepository;
     private final CouponRedemptionRepository redemptionRepository;

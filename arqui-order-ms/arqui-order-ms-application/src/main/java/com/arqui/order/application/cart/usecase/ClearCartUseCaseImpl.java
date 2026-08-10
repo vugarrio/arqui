@@ -3,12 +3,10 @@ package com.arqui.order.application.cart.usecase;
 import com.arqui.order.application.port.in.cart.ClearCartUseCase;
 import com.arqui.order.application.port.out.cart.CartRepository;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class ClearCartUseCaseImpl implements ClearCartUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(ClearCartUseCaseImpl.class);
 
     private final CartRepository cartRepository;
 

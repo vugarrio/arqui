@@ -18,8 +18,7 @@ import java.time.Clock;
 import java.util.Locale;
 import java.util.UUID;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * UC-18, dentro de LA transacción del checkout (I-19): FOR UPDATE sobre el cupón
@@ -27,9 +26,8 @@ import org.slf4j.LoggerFactory;
  * Coupon.quote que la consulta del carrito, canje PENDING si concedido. Cualquier
  * rechazo lanza → rollback total (ni pedido, ni reserva, ni canje).
  */
+@Slf4j
 public class RedeemCouponUseCaseImpl implements RedeemCouponUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(RedeemCouponUseCaseImpl.class);
 
     private final CouponRepository couponRepository;
     private final CouponRedemptionRepository redemptionRepository;

@@ -27,7 +27,9 @@ repiten aquí).
 - El módulo `domain` es territorio de arch21: agentes de implementación no lo tocan.
 - **Sin Mediator/bus de comandos-queries y sin ports en `domain`** — rechazados
   explícitamente al comparar con catalog-ms (ver [docs/design.md](docs/design.md#41-ports-naming-estricto-de-conventionsmd--viven-en-el-módulo-application)).
-- **Spring Data JDBC, no JPA**; **sin Lombok** — decisión del PO para los micros nuevos.
+- **Spring Data JDBC, no JPA**. Lombok **solo `@Slf4j`** en `application`/`infrastructure`
+  (decisión 2026-08-10, supersede el "sin Lombok" del PO 2026-07-06/11 citado aquí antes);
+  `domain` sigue sin ninguna anotación de Lombok — lo vigila `domainIsPureJava` en ArchUnit.
 - Publicación de eventos siempre vía **outbox** (misma transacción que el agregado); nunca
   publicar directo a Kafka desde un caso de uso.
 - Masterdata (categoría/marca/IVA) se referencia **solo por id + réplica local**, nunca con

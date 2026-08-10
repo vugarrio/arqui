@@ -1,8 +1,7 @@
 package com.arqui.billing.infrastructure.messaging.consumer;
 
 import com.arqui.billing.application.port.in.IssueInvoiceUseCase;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
@@ -21,9 +20,8 @@ import org.springframework.stereotype.Component;
  * a intentar la emisión (el evento nunca se pierde y el dedupe evita duplicados).
  */
 @Component
+@Slf4j
 public class OrderEventsConsumer {
-
-    private static final Logger log = LoggerFactory.getLogger(OrderEventsConsumer.class);
 
     private final IssueInvoiceUseCase issueInvoiceUseCase;
 

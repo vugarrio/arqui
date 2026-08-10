@@ -8,8 +8,7 @@ import com.arqui.product.domain.exception.ProductNotFoundException;
 import com.arqui.product.domain.exception.ProductNotPublishableException;
 import com.arqui.product.infrastructure.rest.model.ErrorResponse;
 import com.arqui.product.infrastructure.rest.model.ProductNotPublishableResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,9 +27,8 @@ import java.time.ZoneOffset;
  * {@link ProductException}: añadir una excepción nueva rompe esta compilación — a propósito.
  */
 @RestControllerAdvice
+@Slf4j
 public class RestExceptionHandler {
-
-    private static final Logger log = LoggerFactory.getLogger(RestExceptionHandler.class);
 
     @ExceptionHandler(ProductException.class)
     public ResponseEntity<Object> handleDomainException(ProductException exception) {

@@ -656,20 +656,31 @@ rename sin cambio de comportamiento es ruido en el diff, no deuda).
 
 | Módulo | Puede depender de | No puede depender de |
 |---|---|---|
-| `<micro>-domain` | **Solo el JDK** | Cualquier librería externa, `application`, `infrastructure`, `bootstrap`, Spring, JPA, MongoDB, Kafka, gRPC, slf4j |
-| `<micro>-application` | `<micro>-domain` y la API de slf4j (para el log de hitos de negocio) | `infrastructure`, `bootstrap`, Spring, JPA, MongoDB, Kafka, HTTP, gRPC |
-| `<micro>-infrastructure-*` | `domain`, `application` y sus tecnologías | `<micro>-bootstrap` |
+| `<micro>-domain` | **Solo el JDK** | Cualquier librería externa, `application`, `infrastructure`, `bootstrap`, Spring, JPA, MongoDB, Kafka, gRPC, slf4j, **Lombok** |
+| `<micro>-application` | `<micro>-domain`, la API de slf4j y Lombok `@Slf4j` (para el log de hitos de negocio) | `infrastructure`, `bootstrap`, Spring, JPA, MongoDB, Kafka, HTTP, gRPC, cualquier anotación de Lombok que no sea `@Slf4j` |
+| `<micro>-infrastructure-*` | `domain`, `application` y sus tecnologías (incluido Lombok `@Slf4j`) | `<micro>-bootstrap` |
 | `<micro>-bootstrap` | Todos los módulos internos necesarios y Spring Boot | Ningún módulo debe depender de él |
 
 Sobre `domain` sin librerías: los 6 micros existentes tienen `com.github.f4b6a3:uuid-creator` en el
 `pom.xml` de su dominio, porque generan identidad con UUIDv7. Desde la decisión de §9.1 un micro
-nuevo no la necesita, y su regla ArchUnit debe exigir `only java..` sin excepciones.
+nuevo no la necesita, y su regla ArchUnit debe exigir `only java..` sin excepciones. Lombok
+**nunca** entra en `domain`, tenga o no la anotación de logging: aunque el `pom.xml` raíz lo
+declare como dependencia común (heredada por todos los módulos vía Maven), `domainIsPureJava` no
+admite el paquete `lombok` ni `lombok..`, así que una anotación cualquiera de Lombok en dominio
+rompe el build igual que Spring o JPA.
 
-Sobre el logging en `application`: la API de slf4j (`Logger`/`LoggerFactory`) **es la vía
-correcta**, no una excepción tolerada — el INFO de hitos de negocio vive precisamente en los casos
-de uso ([conventions.md, qué se loguea](conventions.md#qué-se-loguea-y-a-qué-nivel)). Lo que no se
-admite es Lombok `@Slf4j` en los casos de uso de product-ms y order-ms: su `ArchitectureTest` solo
-permite `org.slf4j`, y `lombok.Generated` lo rompe.
+**Sobre el logging en `application` e `infrastructure` (decisión 2026-08-10, unifica los 5 micros
+propios):** el mecanismo es Lombok `@Slf4j`, no `Logger`/`LoggerFactory` a mano. Genera
+exactamente el mismo campo (`private static final Logger log =
+LoggerFactory.getLogger(Clase.class)`, con `@lombok.Generated`) que el código manual escribía
+antes — el criterio de *qué* y *cuándo* loguear no cambia
+([conventions.md, qué se loguea](conventions.md#qué-se-loguea-y-a-qué-nivel)). Hasta esta
+decisión, `product-ms`, `order-ms` y `billing-ms` bloqueaban `@Slf4j` en `application` porque su
+`ArchitectureTest` solo permitía `org.slf4j` y `lombok.Generated` no estaba en la lista; las tres
+reglas se actualizaron para admitir también `lombok`/`lombok..` — billing-ms, que no tenía Lombok
+en ningún `pom.xml`, lo incorpora igual que product-ms y order-ms (dependencia `optional=true` +
+`annotationProcessorPaths`, heredada desde el pom raíz). `user-ms` y `notification-ms` ya usaban
+`@Slf4j` desde antes y no cambian.
 
 ### 6.2 Reglas de código
 

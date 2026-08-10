@@ -15,8 +15,7 @@ import com.github.f4b6a3.uuid.UuidCreator;
 
 import java.time.Clock;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * UC-06/UC-12 (mismo caso de uso). Vive DENTRO del módulo payment (I-18): habla con el
@@ -28,9 +27,8 @@ import org.slf4j.LoggerFactory;
  * en CREATED: si el envío falla, queda un intento CREATED que el timer abandonará — nunca
  * un cobro fantasma sin registro.
  */
+@Slf4j
 public class StartPaymentUseCaseImpl implements StartPaymentUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(StartPaymentUseCaseImpl.class);
 
     private final OrderRepository orderRepository;
     private final PaymentIntentRepository paymentIntentRepository;

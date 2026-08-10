@@ -34,8 +34,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * UC-05, la transacción central. TODO ESTO en una sola transacción local (bootstrap la abre):
@@ -46,9 +45,8 @@ import org.slf4j.LoggerFactory;
  * I-14 (idempotencia): si (userId, idempotencyKey) ya tiene pedido, se devuelve ESE — no
  * se crea otro. El unique constraint en BD es la última línea de defensa ante la carrera.
  */
+@Slf4j
 public class CheckoutUseCaseImpl implements CheckoutUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(CheckoutUseCaseImpl.class);
 
     private static final String CURRENCY = "EUR";
 

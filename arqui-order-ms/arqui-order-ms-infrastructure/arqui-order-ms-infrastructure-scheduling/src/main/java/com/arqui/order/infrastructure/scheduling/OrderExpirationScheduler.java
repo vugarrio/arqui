@@ -3,8 +3,7 @@ package com.arqui.order.infrastructure.scheduling;
 import com.arqui.order.application.port.in.order.ExpireOrderUseCase;
 import com.arqui.order.application.port.in.order.FindOrdersDueForExpirationUseCase;
 import com.arqui.order.domain.shared.OrderId;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -23,9 +22,8 @@ import java.util.List;
  * Un fallo puntual sobre un pedido no corta el barrido de los demás.
  */
 @Component
+@Slf4j
 public class OrderExpirationScheduler {
-
-    private static final Logger log = LoggerFactory.getLogger(OrderExpirationScheduler.class);
 
     private final FindOrdersDueForExpirationUseCase findDue;
     private final ExpireOrderUseCase expireOrder;

@@ -6,17 +6,15 @@ import com.arqui.order.domain.shared.OrderId;
 
 import java.time.Clock;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Frontera order → payment (UC-08 paso 4): el pedido expiró, payment abandona su intento
  * en vuelo. No-op si no hay intento en vuelo (I-8: la carrera timer/callback no debe
  * tumbar la transacción de expiración). Vive dentro del módulo payment (I-18).
  */
+@Slf4j
 public class AbandonInFlightPaymentUseCaseImpl implements AbandonInFlightPaymentUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(AbandonInFlightPaymentUseCaseImpl.class);
 
     private final PaymentIntentRepository paymentIntentRepository;
     private final Clock clock;

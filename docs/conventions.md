@@ -154,18 +154,28 @@ Cada micro estructura su configuración en tres capas de Spring profiles:
 
 ### Qué se loguea y a qué nivel
 
-| Nivel | Criterio | Dónde vive |
-|---|---|---|
-| **INFO** | **Hito de negocio**: una línea por hecho funcional relevante, con IDs de negocio (orderId, eventId, sku, código de cupón…). Legible por soporte/PO. | use cases (**application**) y pasos del pipeline de eventos (outbox guardado/publicado, evento consumido/procesado) |
-| **DEBUG** | **Cómo técnico**: ramas internas, decisiones, datos no sensibles. Solo visible en local. | adapters (**infrastructure**) |
-| **WARN** | **Anomalía técnica recuperable / degradación**: evento a DLQ, retry, conflicto optimista reintentado. | adapters |
-| **ERROR** | Requiere intervención; **siempre** con la excepción como último argumento (`log.error("msg", e)`). | exception handlers / adapters |
+| Nivel | Criterio | Dónde vive | Local/DEV | PROD (`cloud`) |
+|---|---|---|---|---|
+| **DEBUG/TRACE** | **Cómo técnico**: ramas internas, decisiones, datos no sensibles, parámetros de método, SQL puntual. | adapters (**infrastructure**) | Habilitado — es el nivel por defecto de `com.<raíz-del-micro>` | Deshabilitado — salvo diagnóstico temporal en caliente (ver abajo) |
+| **INFO** | **Hito de negocio**: una línea por hecho funcional relevante, con IDs de negocio (orderId, eventId, sku, código de cupón…). Legible por soporte/PO. | use cases (**application**) y pasos del pipeline de eventos (outbox guardado/publicado, evento consumido/procesado) | Habilitado | Habilitado — es el nivel por defecto en `cloud`; con moderación: hitos, nunca por-request |
+| **WARN** | **Anomalía técnica recuperable / degradación**: evento a DLQ, retry, conflicto optimista reintentado. | adapters | Habilitado | Habilitado |
+| **ERROR** | Requiere intervención; **siempre** con la excepción como último argumento (`log.error("msg", e)`). | exception handlers / adapters | Habilitado | Habilitado — dispara alerta |
+
+**En local, `com.<raíz-del-micro>` va a DEBUG por defecto** en cada `application-local.yml`
+(así en los 6 servicios); en `cloud` el default es INFO. No es una elección por micro: es la
+regla, y cada `application-local.yml`/`application-cloud.yml` solo la aplica.
+
+**El mecanismo es Lombok `@Slf4j`** en `application` e `infrastructure` (decisión 2026-08-10,
+unifica los 5 micros propios): genera exactamente `private static final Logger log =
+LoggerFactory.getLogger(Clase.class)` en compile-time — el criterio de qué y cuándo loguear
+de esta tabla no cambia por usar la anotación en vez de escribirlo a mano. `bootstrap` puede
+usarla igual si necesita loguear (hoy no lo hace en ningún micro).
 
 Reglas adicionales:
 - **El MDC ya lleva traza**: el patrón `[app,traceId,spanId,...]` imprime el traceId automáticamente. El **mensaje** lleva IDs de **negocio**, nunca el traceId otra vez.
 - **Sin PII en los logs** (misma regla que "sin PII en el bus"): ni emails, ni direcciones, ni payloads volcados. IDs y magnitudes ("3 líneas, total 42.50 EUR"), no dumps.
 - **No loguear lo que el framework ya sabe**: para SQL de forma puntual, activa `org.springframework.jdbc.core: DEBUG` en `application-local.yml`; no escribas "ejecutando query…" a mano.
-- **El módulo `domain` jamás tiene logger**: es código puro, sin dependencias (ni slf4j). Guardarraíl: regla ArchUnit en los micros con suite (ver abajo).
+- **El módulo `domain` jamás tiene logger, con o sin Lombok**: es código puro, sin dependencias (ni slf4j, ni ninguna anotación de Lombok). Guardarraíl: `domainIsPureJava` + `domainHasNoLogger` en ArchUnit (ver abajo) — ninguna de las dos reglas admite `lombok`/`lombok..` en el dominio, a diferencia de `application`.
 - **El gateway tiene cero logs de negocio** (cero lógica; el traceId une los saltos).
 - **Un rechazo de negocio esperado** (cupón caducado, stock insuficiente, 404) NO es WARN: es INFO como mucho. El sistema diciendo "no" correctamente no es una anomalía.
 - **JSON estructurado en consola: NO, nunca** (decisión cerrada 2026-07-12, supersede el "aplazado hasta que exista aggregador" que decía esta línea). Ya hay aggregador — Loki, en el contenedor `lgtm` del compose — pero **los logs viajan a él por OTLP** (appender OTel), ya estructurados y con `trace_id` como metadato. La consola se queda como está, para humanos. Es decir: el disparador se cumplió y la respuesta fue que `logging.structured.format` no hace falta. Ver [observability.md](observability.md).
@@ -219,10 +229,15 @@ order-ms :8084, product-ms :8085.
   es la herramienta: se usa `SELECT … FOR UPDATE`, que **exige transacción activa** para valer
   de algo → **qué hace cada micro** en
   [architecture.md § Optimistic locking por micro](architecture.md#optimistic-locking-por-micro).
-- **Lombok**: catalog-ms, user-ms y notification-ms lo usan. product-ms lo incorporó el
-  2026-07-14 (revierte la decisión 2026-07-06 de "sin Lombok") — uso acotado a `@Slf4j` en
-  la capa de aplicación, records siguen siendo el patrón para Value Objects. order-ms sigue
-  sin Lombok; no lo introduzcas ahí sin la misma revisión.
+- **Lombok**: uso acotado a `@Slf4j` en `application`/`infrastructure`, en los 6 micros
+  (decisión 2026-08-10, unifica product-ms, order-ms y billing-ms con user-ms y
+  notification-ms, que ya lo usaban; billing-ms no tenía Lombok en ningún `pom.xml` y lo
+  incorpora igual que product-ms/order-ms). `domain` nunca lleva Lombok — ni `@Slf4j` ni
+  ninguna otra anotación — aunque el `pom.xml` raíz lo declare como dependencia común
+  heredada por todos los módulos: `domainIsPureJava` en ArchUnit lo bloquea igual que
+  Spring o JPA. Los Value Objects del dominio siguen siendo records, nunca `@Value`/`@Data`
+  de Lombok — eso sería justo la anotación que la regla anterior prohíbe. catalog-ms (fuera
+  de esta convención) usa Lombok más allá de `@Slf4j`; no es plantilla.
 - Frontend oficial: `arqui-web/` (npm workspaces, React 19); su stack y estructura interna
   viven en su propio [AGENTS.md](../arqui-web/AGENTS.md), no aquí.
 - **Diagramas en Mermaid, no ASCII** (bloques ` ```mermaid `): se renderizan en GitHub, VS

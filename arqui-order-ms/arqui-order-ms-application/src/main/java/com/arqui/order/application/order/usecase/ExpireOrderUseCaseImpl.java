@@ -12,8 +12,7 @@ import com.arqui.order.domain.order.OrderStatus;
 import java.time.Clock;
 import java.time.Instant;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * UC-08: pedido → EXPIRED + reserva LIBERADA + OrderExpired a outbox + intento en vuelo →
@@ -23,9 +22,8 @@ import org.slf4j.LoggerFactory;
  * PENDING_PAYMENT (otra instancia lo expiró, o el pago llegó justo antes), devuelve false
  * sin tocar nada — nunca lanza. Así dos instancias del timer coexisten sin claim distribuido.
  */
+@Slf4j
 public class ExpireOrderUseCaseImpl implements ExpireOrderUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(ExpireOrderUseCaseImpl.class);
 
     private final OrderRepository orderRepository;
     private final StockItemRepository stockItemRepository;

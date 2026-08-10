@@ -13,13 +13,11 @@ import com.arqui.order.domain.replica.ProductReplica;
 import java.time.Clock;
 import java.util.List;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 // Sin @Service/@Transactional: bean y frontera (no hay tx SQL; Redis) en bootstrap (patrón user-ms).
+@Slf4j
 public class AddItemToCartUseCaseImpl implements AddItemToCartUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(AddItemToCartUseCaseImpl.class);
 
     private final CartRepository cartRepository;
     private final ProductReplicaRepository productReplicaRepository;

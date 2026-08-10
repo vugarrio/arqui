@@ -29,7 +29,9 @@ repiten aquí).
 - El módulo `domain` es territorio de arch21: agentes de implementación no lo tocan.
 - **Sin Mediator/bus de comandos-queries y sin ports en `domain`** — misma convención que
   product-ms (ver [docs/design.md](docs/design.md#41-ports-por-feature-naming-estricto-viven-en-application)).
-- **Spring Data JDBC, no JPA**; **sin Lombok** — decisión del PO para los micros nuevos.
+- **Spring Data JDBC, no JPA**. Lombok **solo `@Slf4j`** en `application`/`infrastructure`
+  (decisión 2026-08-10, supersede el "sin Lombok" del PO 2026-07-06/11 citado aquí antes);
+  `domain` sigue sin ninguna anotación de Lombok — lo vigila `domainIsPureJava` en ArchUnit.
 - **Frontera de `payment`** (I-18) **y de `promotion`** (I-25): son **fronteras de paquete**, no
   de módulo Maven. Las reglas ArchUnit buscan el segmento `..payment..` / `..promotion..`, así que
   cada adapter las respeta con su sub-paquete: `persistence.payment.*`, `rest.payment.*`,

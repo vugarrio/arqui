@@ -17,15 +17,17 @@
   v2 con `discount`). Crear rama `claude/fase4-billing` desde `main` actualizado.
 - **Agente**: `dev-backend-boot4` para application/infrastructure/bootstrap; el módulo domain
   sigue este diseño al pie de la letra (§3) — está completamente especificado.
-- **Stack**: Java 25 · Spring Boot 4.1 · Spring Data JDBC · sin Lombok · records y código
-  explícito. Raíz de paquetes `com.arqui.billing`. Puerto **:8086**. BD lógica **`billingdb`**.
+- **Stack**: Java 25 · Spring Boot 4.1 · Spring Data JDBC · records y código explícito;
+  Lombok solo `@Slf4j` en `application`/`infrastructure` (decisión 2026-08-10, supersede el
+  "sin Lombok" de esta sección — `domain` sigue sin ninguna anotación de Lombok). Raíz de
+  paquetes `com.arqui.billing`. Puerto **:8086**. BD lógica **`billingdb`**.
 - **Estructura aprobada (PO 2026-07-06/11)**: estilo user-ms — domain solo modelo puro;
   ports en `application/port/in|out`; casos de uso por feature (`usecase` + `command`);
   `XxxUseCaseImpl`; infrastructure SIEMPRE en submódulos Maven. Referencias vivas:
   `arqui-product-ms/docs/design.md` §4.1 y order-ms.
 - **Qué NO hacer** (decisiones ya tomadas, no reabrirlas): ni outbox/producer (nadie
   consume `InvoiceIssued`), ni almacenar PDFs, ni llamadas síncronas a otros micros en la
-  emisión, ni endpoints de mutación de facturas, ni JPA, ni Lombok, ni mediator/CQRS.
+  emisión, ni endpoints de mutación de facturas, ni JPA, ni mediator/CQRS.
 - Orden de trabajo en §10. Cada paso deja el build en verde antes del siguiente.
 
 ## 1. Módulos Maven

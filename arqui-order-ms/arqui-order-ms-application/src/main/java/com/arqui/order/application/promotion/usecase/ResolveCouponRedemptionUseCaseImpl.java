@@ -6,17 +6,15 @@ import com.arqui.order.domain.shared.OrderId;
 
 import java.time.Clock;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * UC-19: no-op si el pedido no llevó cupón (findByOrderId vacío) y no-op si el canje ya
  * está resuelto (idempotencia del dominio) — los llamantes no preguntan antes, y la
  * carrera timer/callback no tumba ninguna de las dos transacciones.
  */
+@Slf4j
 public class ResolveCouponRedemptionUseCaseImpl implements ResolveCouponRedemptionUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(ResolveCouponRedemptionUseCaseImpl.class);
 
     private final CouponRedemptionRepository redemptionRepository;
     private final Clock clock;

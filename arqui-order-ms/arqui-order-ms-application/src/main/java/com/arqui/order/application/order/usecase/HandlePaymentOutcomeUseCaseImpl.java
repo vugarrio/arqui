@@ -15,8 +15,7 @@ import com.arqui.order.domain.exception.OrderNotFoundException;
 import java.time.Clock;
 import java.time.Instant;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * El desenlace del pago aterriza en el pedido (I-10), en la MISMA transacción física que
@@ -24,9 +23,8 @@ import org.slf4j.LoggerFactory;
  * módulo payment. El pedido no conoce el pago; recibe AUTHORIZED/REJECTED_* y responde si
  * el cobro cayó sobre un pedido ya no cobrable (→ payment devolverá el dinero, I-13).
  */
+@Slf4j
 public class HandlePaymentOutcomeUseCaseImpl implements HandlePaymentOutcomeUseCase {
-
-    private static final Logger log = LoggerFactory.getLogger(HandlePaymentOutcomeUseCaseImpl.class);
 
     private final OrderRepository orderRepository;
     private final StockItemRepository stockItemRepository;
