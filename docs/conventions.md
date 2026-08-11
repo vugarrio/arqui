@@ -42,7 +42,7 @@ arqui-<micro>/
 | Por qué los ports van en `application` y no en `domain` | [§4.1](hexagonal-microservices-conventions.md#41-por-qué-los-puertos-viven-en-application) |
 | Naming (`XxxUseCase`, `XxxRepository`, `JdbcXxxRepository`…) | [§5](hexagonal-microservices-conventions.md#5-convenciones-de-nombres) |
 | Composition root: `@Bean` + `ProxyFactory` transaccional | [§10](hexagonal-microservices-conventions.md#10-transacciones-seguridad-y-observabilidad) |
-| Identidad del agregado (UUID v4 del JDK; los micros actuales van con v7) | [§9.1](hexagonal-microservices-conventions.md#91-identificadores-uuid-v4-del-jdk-generado-en-el-dominio) |
+| Identidad del agregado (UUIDv7, RFC 9562, generada en el dominio) | [§9.1](hexagonal-microservices-conventions.md#91-identificadores-uuid-v7-generado-en-el-dominio) |
 | Qué micros la cumplen y con qué desviaciones | [§0](hexagonal-microservices-conventions.md#0-alcance-a-qué-micros-aplica-hoy) |
 
 ## Raíces de paquete (estado real, aún sin unificar)

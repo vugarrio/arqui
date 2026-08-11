@@ -8,11 +8,19 @@ import java.util.UUID;
 /**
  * Asiento del libro de movimientos (I-11): todo cambio de on_hand deja rastro.
  * onHandAfter cuenta la historia completa hasta ese punto — auditar sin reconstruir.
+ *
+ * La identidad la genera el DOMINIO ({@link StockMovementId#newId()}, UUIDv7), no el adapter
+ * (cierra D-10): un movimiento ya es referenciable desde el momento en que el agregado lo
+ * produce, sin esperar a que se persista.
  */
-public record StockMovement(UUID productId, StockMovementType type, int quantityDelta,
-                            int onHandAfter, String reference, String actor, Instant occurredAt) {
+public record StockMovement(StockMovementId id, UUID productId, StockMovementType type,
+                            int quantityDelta, int onHandAfter, String reference, String actor,
+                            Instant occurredAt) {
 
     public StockMovement {
+        if (id == null) {
+            throw new InvalidOrderDataException("Todo movimiento exige identidad (D-10)");
+        }
         if (productId == null || type == null || occurredAt == null) {
             throw new InvalidOrderDataException("Movimiento de stock incompleto");
         }

@@ -56,6 +56,20 @@ class StockItemTest {
             assertThatThrownBy(() -> item.receive(0, "ref", "gestor", NOW))
                     .isInstanceOf(InvalidStockOperationException.class);
         }
+
+        @Test
+        @DisplayName("D-10: el movimiento nace con identidad propia, generada en el dominio")
+        void movementCarriesItsOwnIdentity() {
+            var item = stockWith(10);
+            item.receive(5, "albaran-002", "gestor-1", NOW);
+            item.receive(3, "albaran-003", "gestor-1", NOW);
+
+            var movements = item.pullMovements();
+            assertThat(movements).hasSize(2);
+            assertThat(movements).allSatisfy(m -> assertThat(m.id()).isNotNull());
+            // Dos asientos distintos no comparten identidad: ya son referenciables sin persistir
+            assertThat(movements.getFirst().id()).isNotEqualTo(movements.getLast().id());
+        }
     }
 
     @Nested

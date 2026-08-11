@@ -83,8 +83,8 @@ public class StockItem {
             throw new InvalidStockOperationException("La entrada de stock exige cantidad >= 1: " + quantity);
         }
         this.onHand += quantity;
-        pendingMovements.add(new StockMovement(productId, StockMovementType.RECEIPT, quantity,
-                onHand, reference, actor, now));
+        pendingMovements.add(new StockMovement(StockMovementId.newId(), productId,
+                StockMovementType.RECEIPT, quantity, onHand, reference, actor, now));
     }
 
     /** Checkout (I-6/I-7): nunca por encima del disponible. */
@@ -112,8 +112,9 @@ public class StockItem {
             // No debería ocurrir si I-7 se respetó al reservar; cinturón y tirantes.
             throw new InvalidStockOperationException("Confirmación dejaría on_hand negativo (I-7)");
         }
-        pendingMovements.add(new StockMovement(productId, StockMovementType.SALE,
-                -reservation.quantity(), onHand, orderId.value().toString(), "system", now));
+        pendingMovements.add(new StockMovement(StockMovementId.newId(), productId,
+                StockMovementType.SALE, -reservation.quantity(), onHand,
+                orderId.value().toString(), "system", now));
     }
 
     /**

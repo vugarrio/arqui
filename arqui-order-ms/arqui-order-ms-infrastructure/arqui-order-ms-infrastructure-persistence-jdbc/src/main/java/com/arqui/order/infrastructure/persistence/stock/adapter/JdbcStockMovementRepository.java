@@ -2,7 +2,6 @@ package com.arqui.order.infrastructure.persistence.stock.adapter;
 
 import com.arqui.order.application.port.out.persistence.StockMovementRepository;
 import com.arqui.order.domain.stock.StockMovement;
-import com.github.f4b6a3.uuid.UuidCreator;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -15,6 +14,10 @@ import java.util.List;
  * Libro de movimientos (I-11): solo INSERT, jamás UPDATE. Se escribe en la MISMA
  * transacción que el save del agregado StockItem (la abre el caso de uso). Los tokens de
  * tipo en BD (ENTRADA/VENTA/AJUSTE) traducen el enum del dominio (RECEIPT/SALE/ADJUSTMENT).
+ *
+ * El id viene del dominio ({@code StockMovementId}, UUIDv7) — este adapter ya no lo genera
+ * (D-10, §9.1). Sigue en NamedParameterJdbcTemplate por el batchUpdate: JdbcClient no lo
+ * ofrece y convertirlo en N updates sería peor (excepción documentada en conventions.md).
  */
 @Repository
 public class JdbcStockMovementRepository implements StockMovementRepository {
@@ -37,7 +40,7 @@ public class JdbcStockMovementRepository implements StockMovementRepository {
         }
         SqlParameterSource[] batch = movements.stream()
                 .map(m -> new MapSqlParameterSource()
-                        .addValue("id", UuidCreator.getTimeOrderedEpoch())
+                        .addValue("id", m.id().value())
                         .addValue("productId", m.productId())
                         .addValue("type", dbType(m))
                         .addValue("quantityDelta", m.quantityDelta())

@@ -662,9 +662,10 @@ rename sin cambio de comportamiento es ruido en el diff, no deuda).
 | `<micro>-bootstrap` | Todos los módulos internos necesarios y Spring Boot | Ningún módulo debe depender de él |
 
 Sobre `domain` sin librerías: los 5 micros propios tienen `com.github.f4b6a3:uuid-creator` en el
-`pom.xml` de su dominio, porque generan identidad con UUIDv7 — `catalog-ms` es la excepción, su
-`domain` no declara ninguna dependencia. Desde la decisión de §9.1 un micro nuevo no necesita
-uuid-creator, y su regla ArchUnit debe exigir `only java..` sin excepciones.
+`pom.xml` de su dominio, porque generan identidad con UUIDv7 (§9.1) — `catalog-ms` es la
+excepción, su `domain` no declara ninguna dependencia porque su masterdata usa clave natural. Un
+micro nuevo que genere identidad lleva uuid-creator y su regla ArchUnit admite `com.github.f4b6a3..`
+junto a `java..`; esa es la **única** excepción, y no habilita ninguna otra librería.
 
 Lombok **nunca** entra en `domain` (decisión 2026-08-10, cierra el punto 10 de la revisión), y la
 garantía es estructural, no solo de ArchUnit: Lombok se declara en `dependencyManagement` de cada
@@ -1098,10 +1099,10 @@ La elección se registra en ADR. Un microservicio no adopta varias tecnologías 
 anticipación (§3.2); las alternativas se aíslan en adaptadores para que un cambio de tecnología no
 afecte al dominio ni a los casos de uso.
 
-### 9.1 Identificadores: UUID v4 del JDK, generado en el dominio
+### 9.1 Identificadores: UUID v7, generado en el dominio
 
 La identidad se genera en dominio, no en la base de datos. El agregado o su factoría crea `UserId`
-antes de persistirse, con **`UUID.randomUUID()` del JDK**:
+antes de persistirse, con **`UuidCreator.getTimeOrderedEpoch()`**:
 
 ```java
 public record UserId(UUID value) {
@@ -1111,38 +1112,53 @@ public record UserId(UUID value) {
     }
 
     public static UserId newId() {
-        return new UserId(UUID.randomUUID());       // v4, JDK puro
+        return new UserId(UuidCreator.getTimeOrderedEpoch());   // v7, RFC 9562
     }
 
     public static UserId of(String raw) { /* … */ }
 }
 ```
 
-**Por qué v4 del JDK y no v7** (decisión 2026-08-09, supersede la convención anterior):
+**Por qué v7** (decisión 2026-08-11, revoca la del 2026-08-09 que había optado por v4 del JDK):
 
-- **`domain` queda 100% JDK.** v7 no existe en la API estándar ni en Java 25, así que exigía
-  `com.github.f4b6a3:uuid-creator` dentro del módulo de dominio: la única grieta en la regla "el
-  dominio no depende de nada". Con v4 la regla ArchUnit de un micro nuevo es `only java..`, sin
-  asterisco.
-- **v4 no publica cuándo se creó el registro.** Los 48 primeros bits de un v7 son el epoch en
-  milisegundos, legibles por cualquiera que reciba el id. El caso que lo decide: el `sub` del JWT
-  es el `userId`, así que con v7 el token revela la fecha de alta de la cuenta.
-- **v4 no depende del reloj**: un salto de NTP o una VM reanudada no afectan a nada.
-- **El coste que se acepta**: los ids aleatorios dispersan las inserciones en el índice B-tree en
-  vez de caer al final. A la escala de este producto no es medible, y **no se compensa con el id**
-  → si necesitas orden, usa una columna, no el formato de la clave (§7.1).
+- **Es el estándar vigente.** UUIDv7 se formalizó en la **RFC 9562** (mayo 2024); v4 dejó de ser
+  el default razonable para claves primarias nuevas.
+- **Localidad en el índice.** Los 48 bits altos son el epoch en milisegundos, así que las
+  inserciones caen al final del B-tree en vez de dispersarse. **No está medido en este producto** y
+  a esta escala probablemente no sea observable: se adopta como default sensato, no como
+  optimización con un número detrás. No lo cites como justificación de nada.
+- **Una sola regla.** Los 6 micros y sus 9 VOs de identidad ya son v7. Mantener v4 para lo nuevo
+  significaba dos generaciones de ids conviviendo según la fecha en que se creó el agregado, y una
+  convención sin un solo ejemplo en el repo.
 
-**Los micros existentes se quedan con v7 y eso no es deuda.** user-ms, catalog-ms,
-notification-ms, product-ms, order-ms y billing-ms generan sus ids con
-`UuidCreator.getTimeOrderedEpoch()`. Un identificador ya emitido no se migra: la columna sigue
-siendo `UUID` y ambas versiones conviven sin ningún problema. Lo que no debe hacerse es introducir
-v7 en un micro nuevo ni en un agregado nuevo.
+**Lo que v7 NO te da, y conviene tener claro: un orden fiable.**
+`getTimeOrderedEpoch()` **no es monotónico dentro del mismo milisegundo** —la parte aleatoria se
+regenera en cada llamada—, así que dos ids emitidos en el mismo ms ordenan al azar. **Nunca
+ordenes por el id**: si necesitas orden, usa una columna dedicada (`seq`), como hacen los relays
+de outbox desde D-11 → [§7.1](#71-publicación-saliente-transactional-outbox).
+
+**Costes que se aceptan a sabiendas:**
+
+- **`domain` no queda 100% JDK.** v7 no existe en la API estándar ni en Java 25, así que el módulo
+  de dominio depende de `com.github.f4b6a3:uuid-creator` y su regla ArchUnit lleva la excepción
+  `com.github.f4b6a3..` junto a `java..`. Es la única dependencia de terceros admitida en
+  `domain` — no abre la puerta a ninguna otra (Lombok, en concreto, sigue prohibido ahí).
+- **El id publica cuándo se creó el registro.** El `sub` del JWT es el `userId`, así que la fecha
+  de alta de una cuenta viaja legible en cada access token. Se acepta: en este producto no es un
+  dato sensible. Si algún día lo fuera, la solución es dejar de usar el `userId` como `sub`, no
+  cambiar el formato del id.
+- **Depende del reloj**: un salto de NTP hacia atrás desordena (no rompe: la unicidad la sostiene
+  la parte aleatoria, no el timestamp).
+
+**`catalog-ms` es la excepción** y no es deuda: su dominio no genera identidad (masterdata de clave
+natural, ver más abajo), así que no lleva `uuid-creator` y su regla ArchUnit sí puede exigir
+`only java..` sin asteriscos.
 
 Reglas que no cambian:
 
 - **Prohibido**: secuencias, claves autoincrementales (`@GeneratedValue`, `SERIAL`) o ids
-  asignados por el adapter **como identidad de un agregado** — salvo
-  [D-10](technical-debt.md#d-10--la-identidad-de-stockmovement-la-asigna-el-adapter).
+  asignados por el adapter **como identidad de un agregado o de cualquier clase de dominio**.
+  Sin excepciones desde que D-10 se cerró (`StockMovementId`, 2026-08-11).
 - **Efecto de segundo orden**: como el `@Id` lo asigna el dominio, Spring Data JDBC no puede
   deducir INSERT vs UPDATE por "id nulo" — lo decide por `@Version`. En los agregados mutables el
   `@Version` no es opcional.
@@ -1350,7 +1366,7 @@ Al crear o modificar un microservicio:
 1. Identifica el bounded context y el Aggregate Root antes de crear paquetes o clases.
 2. Crea o modifica primero el modelo de dominio y sus pruebas: Value Objects inmutables como
    records con validación en el compact constructor, `DomainPolicy` puras e identificadores
-   identificadores **`UUID.randomUUID()`** generados en dominio (§9.1).
+   **UUIDv7 (`UuidCreator.getTimeOrderedEpoch()`)** generados en dominio (§9.1).
 3. Define puertos por capacidad de negocio en `application/port/in` y `application/port/out`.
    Nunca en `domain`.
 4. Valida sintaxis y contratos en REST, gRPC o Kafka; protege invariantes en dominio; resuelve en
