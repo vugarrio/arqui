@@ -4,9 +4,8 @@ import com.arqui.order.application.port.out.persistence.ProductReplicaRepository
 import com.arqui.order.domain.replica.ProductReplica;
 import com.arqui.order.domain.shared.Money;
 import com.arqui.order.domain.shared.ProductType;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
@@ -50,17 +49,18 @@ public class JdbcProductReplicaRepository implements ProductReplicaRepository {
             WHERE product_replica.last_event_at IS NULL OR product_replica.last_event_at <= EXCLUDED.last_event_at
             """;
 
-    private final NamedParameterJdbcTemplate jdbcTemplate;
+    private final JdbcClient jdbcClient;
 
-    public JdbcProductReplicaRepository(NamedParameterJdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public JdbcProductReplicaRepository(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
     }
 
     @Override
     public Optional<ProductReplica> findById(UUID productId) {
-        var rows = jdbcTemplate.query(SELECT_BASE + " WHERE r.product_id = :id",
-                new MapSqlParameterSource("id", productId), rowMapper());
-        return rows.stream().findFirst();
+        return jdbcClient.sql(SELECT_BASE + " WHERE r.product_id = :id")
+                .param("id", productId)
+                .query(rowMapper())
+                .optional();
     }
 
     @Override
@@ -68,48 +68,53 @@ public class JdbcProductReplicaRepository implements ProductReplicaRepository {
         if (productIds.isEmpty()) {
             return List.of();
         }
-        return jdbcTemplate.query(SELECT_BASE + " WHERE r.product_id IN (:ids)",
-                new MapSqlParameterSource("ids", productIds), rowMapper());
+        return jdbcClient.sql(SELECT_BASE + " WHERE r.product_id IN (:ids)")
+                .param("ids", productIds)
+                .query(rowMapper())
+                .list();
     }
 
     @Override
     public void upsert(ProductReplica replica, Instant lastEventAt) {
-        jdbcTemplate.update(UPSERT_SQL, new MapSqlParameterSource()
-                .addValue("productId", replica.productId())
-                .addValue("sku", replica.sku())
-                .addValue("name", replica.name())
-                .addValue("type", replica.type().name())
-                .addValue("priceAmount", replica.price().amount())
-                .addValue("priceCurrency", replica.price().currency())
-                .addValue("taxRateId", replica.taxRateId())
-                .addValue("mainImageUrl", replica.mainImageUrl())
-                .addValue("digitalAssetRef", replica.digitalAssetRef())
-                .addValue("purchasable", replica.purchasable())
-                .addValue("lastEventAt", Timestamp.from(lastEventAt)));
+        jdbcClient.sql(UPSERT_SQL)
+                .param("productId", replica.productId())
+                .param("sku", replica.sku())
+                .param("name", replica.name())
+                .param("type", replica.type().name())
+                .param("priceAmount", replica.price().amount())
+                .param("priceCurrency", replica.price().currency())
+                .param("taxRateId", replica.taxRateId())
+                .param("mainImageUrl", replica.mainImageUrl())
+                .param("digitalAssetRef", replica.digitalAssetRef())
+                .param("purchasable", replica.purchasable())
+                .param("lastEventAt", Timestamp.from(lastEventAt))
+                .update();
     }
 
     @Override
     public void updatePrice(UUID productId, Money newPrice, Instant lastEventAt) {
-        jdbcTemplate.update("""
+        jdbcClient.sql("""
                 UPDATE product_replica
                 SET price_amount = :amount, price_currency = :currency, last_event_at = :lastEventAt
                 WHERE product_id = :id AND (last_event_at IS NULL OR last_event_at <= :lastEventAt)
-                """, new MapSqlParameterSource()
-                .addValue("amount", newPrice.amount())
-                .addValue("currency", newPrice.currency())
-                .addValue("lastEventAt", Timestamp.from(lastEventAt))
-                .addValue("id", productId));
+                """)
+                .param("amount", newPrice.amount())
+                .param("currency", newPrice.currency())
+                .param("lastEventAt", Timestamp.from(lastEventAt))
+                .param("id", productId)
+                .update();
     }
 
     @Override
     public void markDiscontinued(UUID productId, Instant lastEventAt) {
-        jdbcTemplate.update("""
+        jdbcClient.sql("""
                 UPDATE product_replica
                 SET purchasable = false, discontinued_at = :lastEventAt, last_event_at = :lastEventAt
                 WHERE product_id = :id AND (last_event_at IS NULL OR last_event_at <= :lastEventAt)
-                """, new MapSqlParameterSource()
-                .addValue("lastEventAt", Timestamp.from(lastEventAt))
-                .addValue("id", productId));
+                """)
+                .param("lastEventAt", Timestamp.from(lastEventAt))
+                .param("id", productId)
+                .update();
     }
 
     private RowMapper<ProductReplica> rowMapper() {

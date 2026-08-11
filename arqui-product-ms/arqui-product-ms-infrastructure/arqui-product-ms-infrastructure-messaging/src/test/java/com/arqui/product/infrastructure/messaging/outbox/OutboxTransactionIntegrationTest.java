@@ -14,8 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jdbc.test.autoconfigure.DataJdbcTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,15 +56,15 @@ class OutboxTransactionIntegrationTest {
     PlatformTransactionManager transactionManager;
 
     @Autowired
-    NamedParameterJdbcTemplate jdbcTemplate;
+    JdbcClient jdbcClient;
 
     private static final Instant NOW = Instant.parse("2026-07-06T10:00:00Z");
 
     @AfterEach
     void cleanUp() {
-        jdbcTemplate.getJdbcTemplate().update("DELETE FROM outbox");
-        jdbcTemplate.getJdbcTemplate().update("DELETE FROM product_price_history");
-        jdbcTemplate.getJdbcTemplate().update("DELETE FROM product");
+        jdbcClient.sql("DELETE FROM outbox").update();
+        jdbcClient.sql("DELETE FROM product_price_history").update();
+        jdbcClient.sql("DELETE FROM product").update();
     }
 
     @Test
@@ -81,10 +80,12 @@ class OutboxTransactionIntegrationTest {
 
         assertThat(countProducts()).isEqualTo(1);
         assertThat(countOutbox()).isEqualTo(1);
-        var row = jdbcTemplate.queryForMap("""
+        var row = jdbcClient.sql("""
                 SELECT aggregate_type, aggregate_id, event_type, event_schema_version,
                        payload::text AS payload, published_at
-                FROM outbox""", new MapSqlParameterSource());
+                FROM outbox""")
+                .query()
+                .singleRow();
         assertThat(row.get("aggregate_type")).isEqualTo("Product");
         assertThat(row.get("aggregate_id")).isEqualTo(product.id().value());
         assertThat(row.get("event_type")).isEqualTo("ProductPublished");
@@ -113,11 +114,11 @@ class OutboxTransactionIntegrationTest {
     // ------------------------------------------------------------------ helpers
 
     private long countProducts() {
-        return jdbcTemplate.getJdbcTemplate().queryForObject("SELECT count(*) FROM product", Long.class);
+        return jdbcClient.sql("SELECT count(*) FROM product").query(Long.class).single();
     }
 
     private long countOutbox() {
-        return jdbcTemplate.getJdbcTemplate().queryForObject("SELECT count(*) FROM outbox", Long.class);
+        return jdbcClient.sql("SELECT count(*) FROM outbox").query(Long.class).single();
     }
 
     private static Product draft(String sku) {

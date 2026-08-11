@@ -216,11 +216,18 @@ order-ms :8084, product-ms :8085.
 - **Persistencia**: los micros legacy (user-ms, catalog-ms) usan JPA; **los nuevos usan
   Spring Data JDBC** (decisión 2026-07-06, empezando por product-ms) — persistencia orientada
   al agregado, sin proxies ni lazy-loading entre agregados. No mezcles JPA y JDBC dentro de un
-  mismo micro. Bajar a SQL a mano (`JdbcClient` / `NamedParameterJdbcTemplate`) es legítimo en
-  tres casos y solo tres → **tabla por micro y criterio completo** en
-  [architecture.md § Persistencia](architecture.md#persistencia); comparativa JPA / Spring Data
-  JDBC / Spring JDBC y cómo se aísla en el adaptador, en
+  mismo micro. Bajar a SQL a mano es legítimo en tres casos y solo tres → **tabla por micro y
+  criterio completo** en [architecture.md § Persistencia](architecture.md#persistencia);
+  comparativa JPA / Spring Data JDBC / Spring JDBC y cómo se aísla en el adaptador, en
   [§9](hexagonal-microservices-conventions.md#9-persistencia-selección-de-tecnología).
+- **`JdbcClient` preferente para SQL a mano** (decisión 2026-08-11, cierra D-9): API moderna
+  y más legible que `NamedParameterJdbcTemplate` para el caso común (una fila, un
+  `query`/`update`). **Excepción explícita: escritura por lotes.**
+  `JdbcClient.StatementSpec` no tiene `batchUpdate` (verificado contra `spring-jdbc` 7.0.8) —
+  un adapter que escribe N filas en una sola sentencia (`stock_movement`, upsert de
+  `stock_reservation`) se queda en `NamedParameterJdbcTemplate.batchUpdate`, no se fuerza a
+  JdbcClient a costa de convertir un batch en N round-trips. Nombra la excepción en vez de
+  dejarla implícita: es la única razón legítima para no usar JdbcClient en un adapter nuevo.
 - **Optimistic locking (`@Version`) correcto**: la versión de concurrencia viaja CON el
   agregado (se carga en `reconstitute`, nunca se relee de BD antes de guardar) y se sincroniza
   tras `save`. Releerla de BD en el adapter anula la detección de conflictos — bug real cazado

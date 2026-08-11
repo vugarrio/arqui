@@ -2,8 +2,7 @@ package com.empresa.notification.persistence.output;
 
 import com.empresa.notification.output.ProcessedEventOutPort;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
@@ -17,20 +16,21 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ProcessedEventOutAdapter implements ProcessedEventOutPort {
 
-    private final NamedParameterJdbcTemplate jdbcTemplate;
+    private final JdbcClient jdbcClient;
 
     @Override
     public boolean alreadyProcessed(UUID eventId) {
-        Boolean exists = jdbcTemplate.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM processed_events WHERE event_id = :id)",
-                new MapSqlParameterSource("id", eventId), Boolean.class);
+        Boolean exists = jdbcClient.sql("SELECT EXISTS(SELECT 1 FROM processed_events WHERE event_id = :id)")
+                .param("id", eventId)
+                .query(Boolean.class)
+                .single();
         return Boolean.TRUE.equals(exists);
     }
 
     @Override
     public void markProcessed(UUID eventId) {
-        jdbcTemplate.update(
-                "INSERT INTO processed_events (event_id, processed_at) VALUES (:id, now()) ON CONFLICT DO NOTHING",
-                new MapSqlParameterSource("id", eventId));
+        jdbcClient.sql("INSERT INTO processed_events (event_id, processed_at) VALUES (:id, now()) ON CONFLICT DO NOTHING")
+                .param("id", eventId)
+                .update();
     }
 }

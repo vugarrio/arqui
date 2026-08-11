@@ -5,7 +5,9 @@ se cierra**. No es un backlog de mejoras ni una lista de deseos: aquí solo entr
 tiene un coste real o lo tendrá bajo carga.
 
 - **Última revisión:** 2026-08-11 (D-5 cerrada: `StockItem` pasa a raíz plana, reservas por
-  INSERT/UPDATE directo).
+  INSERT/UPDATE directo. D-9 cerrada: `JdbcClient` preferente documentado y adoptado en los
+  11 adapters mecánicos; los 2 que escriben por lotes se quedan en
+  `NamedParameterJdbcTemplate.batchUpdate`, excepción nombrada en conventions.md).
 - **Regla:** una deuda que se cierra **se borra de aquí**, no se marca como hecha. El
   histórico lo da git. Los identificadores **no se reutilizan ni se renumeran**: un hueco en
   la serie (hoy falta D-8) significa que esa deuda se cerró.
@@ -20,7 +22,6 @@ tiene un coste real o lo tendrá bajo carga.
 | [D-3](#d-3--el-invariante-de-stock-i-7-no-está-probado-bajo-concurrencia) | I-7 sin test de contención real | order-ms | **Alta** |
 | [D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) | Sin BOM, sin security-starter, sin observabilidad | catalog-ms | Media |
 | [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico) | Sin `ArchitectureTest` (ArchUnit) | user-ms, notification-ms | Media |
-| [D-9](#d-9--dos-apis-distintas-para-el-mismo-sql-a-mano) | `JdbcClient` vs `NamedParameterJdbcTemplate` | billing-ms | Baja |
 | [D-10](#d-10--la-identidad-de-stockmovement-la-asigna-el-adapter) | Identidad de `StockMovement` asignada en infraestructura | order-ms | Baja |
 
 ---
@@ -139,25 +140,6 @@ y que en su lugar lleva meses en `main`. Sin el test, la convención es folclore
 [order-ms](../arqui-order-ms/arqui-order-ms-bootstrap/src/test/java/com/arqui/order/bootstrap/architecture/ArchitectureTest.java)
 y ajustar paquetes. En notification-ms el test **fallará** hasta que D-1 esté resuelto — ese
 es el orden correcto: primero el test que documenta la regla, luego el arreglo.
-
----
-
-## D-9 — Dos APIs distintas para el mismo SQL a mano
-
-**Severidad: baja** · `arqui-billing-ms`
-
-billing-ms usa **`JdbcClient`** (`JdbcInvoiceNumberSequence`, `JdbcProcessedEventRepository`);
-los otros 13 adapters del monorepo usan `NamedParameterJdbcTemplate`.
-
-**Por qué importa.** Poco, en honestidad: `JdbcClient` es la API moderna y objetivamente más
-legible: es hacia donde debería converger el monorepo, no al revés. El coste real es que hoy
-hay dos formas de hacer lo mismo y ninguna documentada como preferente, así que el próximo
-adapter elige a cara o cruz.
-
-**Cómo se cierra.** Decidir `JdbcClient` como preferente para adapters **nuevos**, anotarlo en
-[conventions.md](conventions.md) junto al resto del criterio de persistencia, y **no** migrar
-los 13 existentes — una migración masiva sin cambio de comportamiento es riesgo puro a cambio
-de estética.
 
 ---
 

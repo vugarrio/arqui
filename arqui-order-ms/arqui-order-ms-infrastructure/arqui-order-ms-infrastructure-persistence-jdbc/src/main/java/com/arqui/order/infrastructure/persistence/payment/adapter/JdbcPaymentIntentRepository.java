@@ -10,8 +10,7 @@ import com.arqui.order.domain.payment.PaymentIntent;
 import com.arqui.order.domain.payment.PaymentIntentId;
 import com.arqui.order.domain.shared.OrderId;
 import com.github.f4b6a3.uuid.UuidCreator;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,12 +35,12 @@ public class JdbcPaymentIntentRepository implements PaymentIntentRepository {
             """;
 
     private final SpringDataPaymentIntentRepository springDataRepository;
-    private final NamedParameterJdbcTemplate jdbcTemplate;
+    private final JdbcClient jdbcClient;
 
     public JdbcPaymentIntentRepository(SpringDataPaymentIntentRepository springDataRepository,
-                                       NamedParameterJdbcTemplate jdbcTemplate) {
+                                       JdbcClient jdbcClient) {
         this.springDataRepository = springDataRepository;
-        this.jdbcTemplate = jdbcTemplate;
+        this.jdbcClient = jdbcClient;
     }
 
     /**
@@ -63,12 +62,13 @@ public class JdbcPaymentIntentRepository implements PaymentIntentRepository {
         intent.applyPersistedVersion(saved.version());
         List<PaymentAuditEntry> entries = intent.pullAuditEntries();
         for (PaymentAuditEntry entry : entries) {
-            jdbcTemplate.update(INSERT_EVENT_SQL, new MapSqlParameterSource()
-                    .addValue("id", UuidCreator.getTimeOrderedEpoch())
-                    .addValue("intentId", intent.id().value())
-                    .addValue("type", entry.type().name())
-                    .addValue("rawPayload", entry.rawPayload() == null ? null : quoted(entry.rawPayload()))
-                    .addValue("createdAt", Timestamp.from(entry.occurredAt())));
+            jdbcClient.sql(INSERT_EVENT_SQL)
+                    .param("id", UuidCreator.getTimeOrderedEpoch())
+                    .param("intentId", intent.id().value())
+                    .param("type", entry.type().name())
+                    .param("rawPayload", entry.rawPayload() == null ? null : quoted(entry.rawPayload()))
+                    .param("createdAt", Timestamp.from(entry.occurredAt()))
+                    .update();
         }
         return PaymentIntentPersistenceMapper.toDomain(saved);
     }

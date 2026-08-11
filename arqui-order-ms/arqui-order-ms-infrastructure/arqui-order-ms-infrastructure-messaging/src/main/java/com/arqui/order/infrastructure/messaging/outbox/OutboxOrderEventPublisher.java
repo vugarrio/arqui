@@ -7,8 +7,7 @@ import com.arqui.order.domain.order.event.OrderExpired;
 import com.arqui.order.domain.order.event.OrderPaid;
 import com.arqui.order.domain.order.event.OrderShipped;
 import com.github.f4b6a3.uuid.UuidCreator;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 import java.sql.Timestamp;
@@ -30,24 +29,24 @@ public class OutboxOrderEventPublisher implements OrderEventPublisher {
             VALUES (:id, 'Order', :aggregateId, :eventType, :schemaVersion, :payload::jsonb, :occurredOn)
             """;
 
-    private final NamedParameterJdbcTemplate jdbcTemplate;
+    private final JdbcClient jdbcClient;
 
-    public OutboxOrderEventPublisher(NamedParameterJdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public OutboxOrderEventPublisher(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
     }
 
     @Override
     public void publish(List<OrderEvent> events) {
         for (OrderEvent event : events) {
             var mapped = OrderEventJsonMapper.map(event);
-            var params = new MapSqlParameterSource()
-                    .addValue("id", UuidCreator.getTimeOrderedEpoch())
-                    .addValue("aggregateId", aggregateId(event))
-                    .addValue("eventType", mapped.eventType())
-                    .addValue("schemaVersion", mapped.schemaVersion())
-                    .addValue("payload", mapped.payloadJson())
-                    .addValue("occurredOn", Timestamp.from(occurredOn(event)));
-            jdbcTemplate.update(INSERT_SQL, params);
+            jdbcClient.sql(INSERT_SQL)
+                    .param("id", UuidCreator.getTimeOrderedEpoch())
+                    .param("aggregateId", aggregateId(event))
+                    .param("eventType", mapped.eventType())
+                    .param("schemaVersion", mapped.schemaVersion())
+                    .param("payload", mapped.payloadJson())
+                    .param("occurredOn", Timestamp.from(occurredOn(event)))
+                    .update();
         }
     }
 

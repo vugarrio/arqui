@@ -4,8 +4,7 @@ import com.arqui.order.application.port.out.promotion.CouponRepository;
 import com.arqui.order.domain.promotion.Coupon;
 import com.arqui.order.infrastructure.persistence.promotion.mapper.PromotionPersistenceMapper;
 import com.arqui.order.infrastructure.persistence.promotion.repository.SpringDataCouponRepository;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -25,12 +24,12 @@ import java.util.UUID;
 public class JdbcCouponRepository implements CouponRepository {
 
     private final SpringDataCouponRepository springDataRepository;
-    private final NamedParameterJdbcTemplate jdbcTemplate;
+    private final JdbcClient jdbcClient;
 
     public JdbcCouponRepository(SpringDataCouponRepository springDataRepository,
-                                NamedParameterJdbcTemplate jdbcTemplate) {
+                                JdbcClient jdbcClient) {
         this.springDataRepository = springDataRepository;
-        this.jdbcTemplate = jdbcTemplate;
+        this.jdbcClient = jdbcClient;
     }
 
     @Override
@@ -51,9 +50,10 @@ public class JdbcCouponRepository implements CouponRepository {
             throw new IllegalStateException(
                     "findByCodeLocking exige una transacción activa: el FOR UPDATE no serializa nada sin ella");
         }
-        var locked = jdbcTemplate.queryForList(
-                "SELECT id FROM promo_coupon WHERE code = :code FOR UPDATE",
-                new MapSqlParameterSource("code", code), UUID.class);
+        var locked = jdbcClient.sql("SELECT id FROM promo_coupon WHERE code = :code FOR UPDATE")
+                .param("code", code)
+                .query(UUID.class)
+                .list();
         if (locked.isEmpty()) {
             return Optional.empty();
         }

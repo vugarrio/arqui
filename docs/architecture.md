@@ -162,10 +162,10 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
 |---|---|---|---|
 | **user-ms** | `userdb` | **JPA / Hibernate** — `JpaRepository` + `Specification` | — |
 | **catalog-ms** | `catalogdb` (+ Redis caché) | **JPA / Hibernate** | — |
-| **product-ms** | `productdb` | **Spring Data JDBC** — `CrudRepository` | `NamedParameterJdbcTemplate` |
-| **order-ms** | `orderdb` (+ Redis carrito) | **Spring Data JDBC** — `CrudRepository`, `@MappedCollection` | `NamedParameterJdbcTemplate` |
-| **billing-ms** | `billingdb` | **Spring Data JDBC** — `CrudRepository` | **`JdbcClient`** (desviación, ver deuda) |
-| **notification-ms** | `notificationdb` | **Spring Data JDBC** — `CrudRepository` + `@Query` | `NamedParameterJdbcTemplate` |
+| **product-ms** | `productdb` | **Spring Data JDBC** — `CrudRepository` | **`JdbcClient`** |
+| **order-ms** | `orderdb` (+ Redis carrito) | **Spring Data JDBC** — `CrudRepository`, `@MappedCollection` | **`JdbcClient`**; `NamedParameterJdbcTemplate` solo en los 2 adapters con `batchUpdate` (`stock_movement`, upsert de `stock_reservation`) |
+| **billing-ms** | `billingdb` | **Spring Data JDBC** — `CrudRepository` | **`JdbcClient`** |
+| **notification-ms** | `notificationdb` | **Spring Data JDBC** — `CrudRepository` + `@Query` | **`JdbcClient`** |
 | **gateway** | — | sin persistencia | — |
 
 **Cuándo se baja a SQL a mano** (y solo en estos tres casos — fuera de ellos, Spring Data):
@@ -178,6 +178,11 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
    versión; un `CrudRepository` ahí es ceremonia.
 3. **Búsqueda paginada con filtros dinámicos**: el número de condiciones varía por request —
    ni derived query ni `@Query` estático lo cubren.
+
+**Qué API para SQL a mano**: `JdbcClient` es el preferente (decisión 2026-08-11, cierra D-9,
+criterio en [conventions.md](conventions.md#otras-convenciones-transversales)).
+`NamedParameterJdbcTemplate` se conserva únicamente donde el adapter escribe por lotes
+(`batchUpdate`) — `JdbcClient.StatementSpec` no expone esa operación.
 
 ### Optimistic locking por micro
 

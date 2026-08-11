@@ -3,8 +3,7 @@ package com.arqui.product.infrastructure.persistence.adapter;
 import com.arqui.product.application.port.out.persistence.MasterdataReplicaRepository;
 import com.arqui.product.domain.model.MasterdataRefs;
 import com.arqui.product.domain.model.MasterdataVerification;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -25,21 +24,22 @@ public class JdbcMasterdataReplicaRepository implements MasterdataReplicaReposit
                    EXISTS(SELECT 1 FROM md_tipo_iva  WHERE id = :taxRateId)  AS tax_rate_known
             """;
 
-    private final NamedParameterJdbcTemplate jdbcTemplate;
+    private final JdbcClient jdbcClient;
 
-    public JdbcMasterdataReplicaRepository(NamedParameterJdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public JdbcMasterdataReplicaRepository(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
     }
 
     @Override
     public MasterdataVerification verify(MasterdataRefs refs) {
-        var params = new MapSqlParameterSource()
-                .addValue("categoryId", refs.categoryId())
-                .addValue("brandId", refs.brandId())
-                .addValue("taxRateId", refs.taxRateId());
-        return jdbcTemplate.queryForObject(VERIFY_SQL, params, (rs, _) -> new MasterdataVerification(
-                rs.getBoolean("category_known"),
-                rs.getBoolean("brand_known"),
-                rs.getBoolean("tax_rate_known")));
+        return jdbcClient.sql(VERIFY_SQL)
+                .param("categoryId", refs.categoryId())
+                .param("brandId", refs.brandId())
+                .param("taxRateId", refs.taxRateId())
+                .query((rs, _) -> new MasterdataVerification(
+                        rs.getBoolean("category_known"),
+                        rs.getBoolean("brand_known"),
+                        rs.getBoolean("tax_rate_known")))
+                .single();
     }
 }

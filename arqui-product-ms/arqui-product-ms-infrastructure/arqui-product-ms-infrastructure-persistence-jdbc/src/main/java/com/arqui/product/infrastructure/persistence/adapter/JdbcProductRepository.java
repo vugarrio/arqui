@@ -10,7 +10,7 @@ import com.arqui.product.infrastructure.persistence.entity.ProductEntity;
 import com.arqui.product.infrastructure.persistence.mapper.ProductPersistenceMapper;
 import com.arqui.product.infrastructure.persistence.repository.SpringDataProductRepository;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.time.Clock;
@@ -32,14 +32,14 @@ import java.util.stream.StreamSupport;
 public class JdbcProductRepository implements ProductRepository {
 
     private final SpringDataProductRepository springDataRepository;
-    private final NamedParameterJdbcTemplate jdbcTemplate;
+    private final JdbcClient jdbcClient;
     private final Clock clock;
 
     public JdbcProductRepository(SpringDataProductRepository springDataRepository,
-                                 NamedParameterJdbcTemplate jdbcTemplate,
+                                 JdbcClient jdbcClient,
                                  Clock clock) {
         this.springDataRepository = springDataRepository;
-        this.jdbcTemplate = jdbcTemplate;
+        this.jdbcClient = jdbcClient;
         this.clock = clock;
     }
 
@@ -82,7 +82,7 @@ public class JdbcProductRepository implements ProductRepository {
             params.addValue("texto", "%" + criteria.text() + "%");
         }
 
-        Long total = jdbcTemplate.queryForObject("SELECT count(*)" + where, params, Long.class);
+        Long total = jdbcClient.sql("SELECT count(*)" + where).paramSource(params).query(Long.class).single();
         if (total == null || total == 0) {
             return new PageResult<>(List.of(), criteria.page(), criteria.size(), 0);
         }
@@ -90,8 +90,10 @@ public class JdbcProductRepository implements ProductRepository {
         // UUID v7: el orden bytewise es el orden temporal → DESC = más reciente primero
         params.addValue("limit", criteria.size());
         params.addValue("offset", (long) criteria.page() * criteria.size());
-        List<UUID> ids = jdbcTemplate.queryForList(
-                "SELECT id" + where + " ORDER BY id DESC LIMIT :limit OFFSET :offset", params, UUID.class);
+        List<UUID> ids = jdbcClient.sql("SELECT id" + where + " ORDER BY id DESC LIMIT :limit OFFSET :offset")
+                .paramSource(params)
+                .query(UUID.class)
+                .list();
 
         // Carga de agregados completos preservando el orden de la página
         Map<UUID, ProductEntity> byId = StreamSupport

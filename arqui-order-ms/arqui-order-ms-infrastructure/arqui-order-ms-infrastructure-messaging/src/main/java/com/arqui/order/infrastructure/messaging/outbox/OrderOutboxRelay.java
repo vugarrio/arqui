@@ -2,8 +2,7 @@ package com.arqui.order.infrastructure.messaging.outbox;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -42,16 +41,16 @@ public class OrderOutboxRelay {
                         String payload, Instant occurredOn) {
     }
 
-    private final NamedParameterJdbcTemplate jdbcTemplate;
+    private final JdbcClient jdbcClient;
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final String topic;
     private final int batchSize;
 
-    public OrderOutboxRelay(NamedParameterJdbcTemplate jdbcTemplate,
+    public OrderOutboxRelay(JdbcClient jdbcClient,
                             KafkaTemplate<String, String> kafkaTemplate,
                             @Value("${order.events.topic}") String topic,
                             @Value("${order.outbox.batch-size:50}") int batchSize) {
-        this.jdbcTemplate = jdbcTemplate;
+        this.jdbcClient = jdbcClient;
         this.kafkaTemplate = kafkaTemplate;
         this.topic = topic;
         this.batchSize = batchSize;
@@ -59,15 +58,16 @@ public class OrderOutboxRelay {
 
     @Scheduled(fixedDelayString = "${order.outbox.relay-delay-ms:1000}")
     public void relayPending() {
-        List<PendingEvent> pending = jdbcTemplate.query(PENDING_SQL,
-                new MapSqlParameterSource("batchSize", batchSize),
-                (rs, _) -> new PendingEvent(
+        List<PendingEvent> pending = jdbcClient.sql(PENDING_SQL)
+                .param("batchSize", batchSize)
+                .query((rs, _) -> new PendingEvent(
                         rs.getObject("id", UUID.class),
                         rs.getObject("aggregate_id", UUID.class),
                         rs.getString("event_type"),
                         rs.getInt("event_schema_version"),
                         rs.getString("payload"),
-                        rs.getTimestamp("occurred_on").toInstant()));
+                        rs.getTimestamp("occurred_on").toInstant()))
+                .list();
 
         for (PendingEvent event : pending) {
             var message = OrderEventJsonMapper.envelope(event.id(), event.eventType(),
@@ -84,9 +84,10 @@ public class OrderOutboxRelay {
                         event.id(), event.eventType(), topic, e);
                 return;
             }
-            jdbcTemplate.update(MARK_PUBLISHED_SQL, new MapSqlParameterSource()
-                    .addValue("publishedAt", Timestamp.from(Instant.now()))
-                    .addValue("id", event.id()));
+            jdbcClient.sql(MARK_PUBLISHED_SQL)
+                    .param("publishedAt", Timestamp.from(Instant.now()))
+                    .param("id", event.id())
+                    .update();
             log.debug("Evento {} ({}) publicado en '{}' con key {}",
                     event.id(), event.eventType(), topic, event.aggregateId());
         }

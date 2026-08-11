@@ -12,7 +12,7 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.testcontainers.junit.jupiter.Container;
@@ -55,9 +55,9 @@ class ProductOutboxRelayIntegrationTest {
 
     @Test
     void relayPublishesPendingEventsInOrderAndMarksThemAfterAck() {
-        var jdbcTemplate = new NamedParameterJdbcTemplate(dataSource());
-        var publisher = new OutboxProductEventPublisher(jdbcTemplate);
-        var relay = new ProductOutboxRelay(jdbcTemplate, kafkaTemplate(), TOPIC, 50);
+        var jdbcClient = JdbcClient.create(dataSource());
+        var publisher = new OutboxProductEventPublisher(jdbcClient);
+        var relay = new ProductOutboxRelay(jdbcClient, kafkaTemplate(), TOPIC, 50);
 
         // Dos eventos del MISMO agregado: el orden por producto es la garantía a validar
         var productId = ProductId.newId();
@@ -95,8 +95,9 @@ class ProductOutboxRelayIntegrationTest {
         }
 
         // 2) Marcado tras el ack: nada queda pendiente
-        Long pending = jdbcTemplate.getJdbcTemplate()
-                .queryForObject("SELECT count(*) FROM outbox WHERE published_at IS NULL", Long.class);
+        Long pending = jdbcClient.sql("SELECT count(*) FROM outbox WHERE published_at IS NULL")
+                .query(Long.class)
+                .single();
         assertThat(pending).isZero();
     }
 

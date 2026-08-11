@@ -1,8 +1,7 @@
 package com.arqui.order.infrastructure.persistence.event.adapter;
 
 import com.arqui.order.application.port.out.persistence.ProcessedEventRepository;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -22,18 +21,19 @@ public class JdbcProcessedEventRepository implements ProcessedEventRepository {
             ON CONFLICT (event_id) DO NOTHING
             """;
 
-    private final NamedParameterJdbcTemplate jdbcTemplate;
+    private final JdbcClient jdbcClient;
 
-    public JdbcProcessedEventRepository(NamedParameterJdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public JdbcProcessedEventRepository(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
     }
 
     @Override
     public boolean markProcessedIfNew(UUID eventId, String eventType) {
-        int inserted = jdbcTemplate.update(INSERT_SQL, new MapSqlParameterSource()
-                .addValue("eventId", eventId)
-                .addValue("eventType", eventType)
-                .addValue("processedAt", java.sql.Timestamp.from(Instant.now())));
+        int inserted = jdbcClient.sql(INSERT_SQL)
+                .param("eventId", eventId)
+                .param("eventType", eventType)
+                .param("processedAt", java.sql.Timestamp.from(Instant.now()))
+                .update();
         return inserted > 0;
     }
 }
