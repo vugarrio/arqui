@@ -2,7 +2,7 @@ package com.empresa.notification.messaging.userdirectory;
 
 import com.empresa.notification.domain.model.RecipientContact;
 import com.empresa.notification.domain.model.UserId;
-import com.empresa.notification.output.UserDirectoryOutPort;
+import com.empresa.notification.output.UserDirectory;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @Slf4j
 @Component
-public class UserDirectoryOutAdapter implements UserDirectoryOutPort {
+public class RestUserDirectory implements UserDirectory {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
@@ -38,7 +38,7 @@ public class UserDirectoryOutAdapter implements UserDirectoryOutPort {
     private final String serviceAccountPassword;
     private final AtomicReference<String> cachedToken = new AtomicReference<>();
 
-    public UserDirectoryOutAdapter(
+    public RestUserDirectory(
             RestClient.Builder restClientBuilder,
             @Value("${notification.user-directory.base-url:http://localhost:8081}") String baseUrl,
             @Value("${notification.user-directory.service-account.email}") String serviceAccountEmail,

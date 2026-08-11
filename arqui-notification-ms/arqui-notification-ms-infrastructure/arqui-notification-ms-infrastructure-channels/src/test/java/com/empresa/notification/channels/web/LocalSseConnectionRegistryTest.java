@@ -8,6 +8,7 @@ import com.empresa.notification.domain.model.NotificationPriority;
 import com.empresa.notification.domain.model.NotificationStatus;
 import com.empresa.notification.domain.model.RecipientContact;
 import com.empresa.notification.domain.model.UserId;
+import com.empresa.notification.output.SseConnection;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,54 +22,55 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Tests del registro LOCAL de emitters SSE (fase 5, sse-multipod-fanout §7-§8).
+ * Tests del registro LOCAL de conexiones SSE (fase 5, sse-multipod-fanout §7-§8).
  *
- * Usa SseEmitter reales: un emitter recien creado (sin response asociada) bufferiza
- * los send() sin fallar, lo que permite probar la entrega "viva" sin servlet container.
- * Las conexiones muertas se simulan con una subclase cuyo send() lanza IOException.
+ * Usa SseEmitter reales envueltos en SseConnection: un emitter recien creado (sin
+ * response asociada) bufferiza los send() sin fallar, lo que permite probar la
+ * entrega "viva" sin servlet container. Las conexiones muertas se simulan con una
+ * subclase cuyo send() lanza IOException.
  */
-class LocalSseEmitterRegistryTest {
+class LocalSseConnectionRegistryTest {
 
-    private LocalSseEmitterRegistry registry;
+    private LocalSseConnectionRegistry registry;
 
     @BeforeEach
     void setUp() {
-        registry = new LocalSseEmitterRegistry();
+        registry = new LocalSseConnectionRegistry();
     }
 
     @Test
-    @DisplayName("deliver sin emitter registrado devuelve false (este pod no tiene al usuario)")
+    @DisplayName("deliver sin conexion registrada devuelve false (este pod no tiene al usuario)")
     void deliverSinEmitterDevuelveFalse() {
         assertThat(registry.deliver("user-1", "id-1", "{}")).isFalse();
     }
 
     @Test
-    @DisplayName("deliver con emitter vivo envia el evento y devuelve true")
+    @DisplayName("deliver con conexion viva envia el evento y devuelve true")
     void deliverConEmitterVivoDevuelveTrue() {
-        registry.registerEmitter("user-1", new SseEmitter());
+        registry.register("user-1", connection(new SseEmitter()));
 
         assertThat(registry.deliver("user-1", "id-1", "{\"k\":\"v\"}")).isTrue();
     }
 
     @Test
-    @DisplayName("deliver a conexion muerta devuelve false y retira el emitter del registro")
+    @DisplayName("deliver a conexion muerta devuelve false y retira la conexion del registro")
     void deliverAConexionMuertaDevuelveFalseYRetiraElEmitter() {
         FailingSseEmitter dead = new FailingSseEmitter();
-        registry.registerEmitter("user-1", dead);
+        registry.register("user-1", connection(dead));
 
         assertThat(registry.deliver("user-1", "id-1", "{}")).isFalse();
         assertThat(dead.sendAttempts).isEqualTo(1);
 
-        // Segundo intento: el emitter ya no esta en el mapa, ni siquiera se intenta el send
+        // Segundo intento: la conexion ya no esta en el mapa, ni siquiera se intenta el send
         assertThat(registry.deliver("user-1", "id-2", "{}")).isFalse();
         assertThat(dead.sendAttempts).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("deliver a un emitter ya completado devuelve false y lo retira (no propaga IllegalStateException)")
+    @DisplayName("deliver a una conexion ya completada devuelve false y la retira (no propaga IllegalStateException)")
     void deliverAEmitterCompletadoDevuelveFalseYLoRetira() {
         SseEmitter emitter = new SseEmitter();
-        registry.registerEmitter("user-1", emitter);
+        registry.register("user-1", connection(emitter));
         emitter.complete(); // p. ej. el cliente cerro la pestana antes del onCompletion
 
         assertThat(registry.deliver("user-1", "id-1", "{}")).isFalse();
@@ -76,13 +78,13 @@ class LocalSseEmitterRegistryTest {
     }
 
     @Test
-    @DisplayName("registrar un segundo emitter para el mismo usuario completa el anterior")
+    @DisplayName("registrar una segunda conexion para el mismo usuario completa la anterior")
     void registrarSegundoEmitterCompletaElAnterior() {
         TrackingSseEmitter first = new TrackingSseEmitter();
         SseEmitter second = new SseEmitter();
 
-        registry.registerEmitter("user-1", first);
-        registry.registerEmitter("user-1", second);
+        registry.register("user-1", connection(first));
+        registry.register("user-1", connection(second));
 
         assertThat(first.completed).isTrue();
         // El activo es el segundo: la entrega sigue funcionando
@@ -90,36 +92,38 @@ class LocalSseEmitterRegistryTest {
     }
 
     @Test
-    @DisplayName("removeEmitter elimina la conexion del registro cuando el emitter es el activo")
+    @DisplayName("remove elimina la conexion del registro cuando es la activa")
     void removeEmitterEliminaDelRegistro() {
         SseEmitter emitter = new SseEmitter();
-        registry.registerEmitter("user-1", emitter);
-        registry.removeEmitter("user-1", emitter);
+        SseConnection connection = connection(emitter);
+        registry.register("user-1", connection);
+        registry.remove("user-1", connection);
 
         assertThat(registry.deliver("user-1", "id-1", "{}")).isFalse();
     }
 
     @Test
-    @DisplayName("el callback tardio del emitter reemplazado NO borra al emitter nuevo (carrera de reconexion)")
+    @DisplayName("el callback tardio de la conexion reemplazada NO borra la conexion nueva (carrera de reconexion)")
     void callbackTardioDelEmitterReemplazadoNoBorraElNuevo() {
         TrackingSseEmitter first = new TrackingSseEmitter();
+        SseConnection firstConnection = connection(first);
         SseEmitter second = new SseEmitter();
-        registry.registerEmitter("user-1", first);
-        registry.registerEmitter("user-1", second); // reemplazo: dispara complete() de first
+        registry.register("user-1", firstConnection);
+        registry.register("user-1", connection(second)); // reemplazo: dispara complete() de first
 
-        // onCompletion tardio del emitter VIEJO: pide retirarse a si mismo
-        registry.removeEmitter("user-1", first);
+        // onCompletion tardio de la conexion VIEJA: pide retirarse a si misma
+        registry.remove("user-1", firstConnection);
 
         // La conexion nueva sigue viva y entregando
         assertThat(registry.deliver("user-1", "id-1", "{}")).isTrue();
     }
 
     @Test
-    @DisplayName("el heartbeat retira los emitters muertos y conserva los vivos")
+    @DisplayName("el heartbeat retira las conexiones muertas y conserva las vivas")
     void heartbeatEliminaEmittersMuertos() {
         FailingSseEmitter dead = new FailingSseEmitter();
-        registry.registerEmitter("user-dead", dead);
-        registry.registerEmitter("user-alive", new SseEmitter());
+        registry.register("user-dead", connection(dead));
+        registry.register("user-alive", connection(new SseEmitter()));
 
         registry.heartbeat();
 
@@ -135,7 +139,7 @@ class LocalSseEmitterRegistryTest {
     @Test
     @DisplayName("catchUp con conexion viva entrega todas las pendientes y devuelve cuantas")
     void catchUpEntregaTodasLasPendientes() {
-        registry.registerEmitter("user-1", new SseEmitter());
+        registry.register("user-1", connection(new SseEmitter()));
         List<Notification> pending = List.of(webSentNotification(), webSentNotification());
 
         assertThat(registry.catchUp("user-1", pending)).isEqualTo(2);
@@ -145,20 +149,24 @@ class LocalSseEmitterRegistryTest {
     @DisplayName("catchUp se interrumpe al morir la conexion: devuelve las entregadas y no insiste con el resto")
     void catchUpSeInterrumpeSiLaConexionMuere() {
         FailingSseEmitter dead = new FailingSseEmitter();
-        registry.registerEmitter("user-1", dead);
+        registry.register("user-1", connection(dead));
         List<Notification> pending = List.of(
                 webSentNotification(), webSentNotification(), webSentNotification());
 
         assertThat(registry.catchUp("user-1", pending)).isZero();
-        // Un unico intento fisico: al primer fallo el emitter se retira del
+        // Un unico intento fisico: al primer fallo la conexion se retira del
         // registro y el resto ni se intenta (queda para el proximo catch-up)
         assertThat(dead.sendAttempts).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("catchUp sin emitter registrado no entrega nada")
+    @DisplayName("catchUp sin conexion registrada no entrega nada")
     void catchUpSinEmitterNoEntregaNada() {
         assertThat(registry.catchUp("user-1", List.of(webSentNotification()))).isZero();
+    }
+
+    private static SseConnection connection(SseEmitter emitter) {
+        return new SseConnection(emitter);
     }
 
     private Notification webSentNotification() {

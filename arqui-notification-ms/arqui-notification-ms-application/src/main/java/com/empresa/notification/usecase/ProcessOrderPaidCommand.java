@@ -16,7 +16,7 @@ import java.util.UUID;
  *
  * Lo construye el adapter de messaging a partir del envelope Kafka. El eventId es la
  * clave de idempotencia (exactamente-un-email por pedido, modulo la ventana SMTP
- * documentada en ProcessedEventOutPort).
+ * documentada en ProcessedEventRepository).
  */
 public record ProcessOrderPaidCommand(
         UUID eventId,

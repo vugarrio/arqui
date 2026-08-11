@@ -6,7 +6,7 @@ import com.empresa.notification.domain.model.Notification;
  * Puerto de salida para notificaciones WEB en tiempo real via Server-Sent Events.
  * La implementacion concreta vive en infra-output-channels.
  */
-public interface WebNotificationOutPort {
+public interface WebNotification {
 
     /**
      * Intenta entregar la notificacion al usuario conectado via SSE.

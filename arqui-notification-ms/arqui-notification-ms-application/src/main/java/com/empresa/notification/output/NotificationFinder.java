@@ -11,7 +11,7 @@ import java.util.Optional;
  * Puerto de salida (driven port) para consultar notificaciones.
  * La implementacion concreta vive en infra-output-persistence.
  */
-public interface FindNotificationOutPort {
+public interface NotificationFinder {
 
     Optional<Notification> findById(NotificationId id);
 

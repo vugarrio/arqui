@@ -8,7 +8,7 @@ import com.empresa.notification.domain.model.NotificationPriority;
 import com.empresa.notification.domain.model.NotificationStatus;
 import com.empresa.notification.domain.model.RecipientContact;
 import com.empresa.notification.domain.model.UserId;
-import com.empresa.notification.output.EmailSenderOutPort;
+import com.empresa.notification.output.EmailSender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * El @Retryable de EmailOutAdapter es AOP por proxy: si faltara @EnableResilientMethods o el
+ * El @Retryable de SmtpEmailSender es AOP por proxy: si faltara @EnableResilientMethods o el
  * bean no fuese proxyable, la anotacion quedaria de adorno y NADIE se enteraria (el email
  * simplemente no se reintentaria). Este test levanta el contexto minimo que lo activa y
  * comprueba el numero real de intentos contra el SMTP.
@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Doble a mano (estilo del micro, sin Mockito): un JavaMailSender que cuenta invocaciones y
  * falla las N primeras.
  */
-class EmailOutAdapterRetryTest {
+class SmtpEmailSenderRetryTest {
 
     private AnnotationConfigApplicationContext context;
 
@@ -49,7 +49,7 @@ class EmailOutAdapterRetryTest {
     @DisplayName("un SMTP con un fallo transitorio se reintenta hasta que responde: 3 intentos, sin excepcion")
     void reintentaLosFallosTransitoriosDelSmtp() {
         CountingMailSender mailSender = new CountingMailSender(2, new MailSendException("SMTP no disponible"));
-        EmailSenderOutPort adapter = adapterWith(mailSender);
+        EmailSender adapter = adapterWith(mailSender);
 
         adapter.send(emailNotification());
 
@@ -61,7 +61,7 @@ class EmailOutAdapterRetryTest {
     @DisplayName("agotados los reintentos, el fallo propaga: el consumer de Kafka debe poder verlo y acabar en DLQ")
     void agotadosLosReintentosElFalloPropaga() {
         CountingMailSender mailSender = new CountingMailSender(Integer.MAX_VALUE, new MailSendException("SMTP caido"));
-        EmailSenderOutPort adapter = adapterWith(mailSender);
+        EmailSender adapter = adapterWith(mailSender);
 
         assertThatThrownBy(() -> adapter.send(emailNotification()))
                 .isInstanceOf(MailSendException.class);
@@ -74,7 +74,7 @@ class EmailOutAdapterRetryTest {
     void noReintentaLosFallosDeAutenticacion() {
         CountingMailSender mailSender =
                 new CountingMailSender(Integer.MAX_VALUE, new MailAuthenticationException("credenciales invalidas"));
-        EmailSenderOutPort adapter = adapterWith(mailSender);
+        EmailSender adapter = adapterWith(mailSender);
 
         assertThatThrownBy(() -> adapter.send(emailNotification()))
                 .isInstanceOf(MailAuthenticationException.class);
@@ -83,14 +83,14 @@ class EmailOutAdapterRetryTest {
     }
 
     /** Contexto minimo: lo unico que hace falta para que el proxy de @Retryable exista. */
-    private EmailSenderOutPort adapterWith(JavaMailSenderImpl mailSender) {
+    private EmailSender adapterWith(JavaMailSenderImpl mailSender) {
         context = new AnnotationConfigApplicationContext();
         context.registerBean(JavaMailSenderImpl.class, () -> mailSender);
-        context.registerBean(EmailOutAdapter.class,
-                () -> new EmailOutAdapter(mailSender, "tienda@arqui.local"));
+        context.registerBean(SmtpEmailSender.class,
+                () -> new SmtpEmailSender(mailSender, "tienda@arqui.local"));
         context.register(ResilienceConfig.class);
         context.refresh();
-        return context.getBean(EmailSenderOutPort.class);
+        return context.getBean(EmailSender.class);
     }
 
     @EnableResilientMethods

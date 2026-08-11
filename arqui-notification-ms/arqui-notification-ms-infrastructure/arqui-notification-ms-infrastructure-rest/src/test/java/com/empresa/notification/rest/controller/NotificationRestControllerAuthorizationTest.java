@@ -9,7 +9,7 @@ import com.empresa.notification.domain.model.NotificationPriority;
 import com.empresa.notification.domain.model.NotificationStatus;
 import com.empresa.notification.domain.model.RecipientContact;
 import com.empresa.notification.domain.model.UserId;
-import com.empresa.notification.output.SseEmitterRegistryPort;
+import com.empresa.notification.output.SseConnectionRegistry;
 import com.empresa.notification.rest.mapper.NotificationRestMapper;
 import com.empresa.notification.usecase.GetNotificationUseCase;
 import com.empresa.notification.usecase.ListNotificationsUseCase;
@@ -71,7 +71,7 @@ class NotificationRestControllerAuthorizationTest {
                 listNotificationsUseCase,
                 markNotificationAsReadUseCase,
                 mapper,
-                mock(SseEmitterRegistryPort.class));
+                mock(SseConnectionRegistry.class));
     }
 
     @AfterEach

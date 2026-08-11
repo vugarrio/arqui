@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
  * TODOS los mensajes y delega en su registro LOCAL — entrega solo el pod que tenga
  * la conexion del usuario (deliver devuelve false en los demas, sin efecto).
  *
- * Dobles a mano (estilo del micro, sin Mockito): un LocalSseEmitterRegistry que
+ * Dobles a mano (estilo del micro, sin Mockito): un LocalSseConnectionRegistry que
  * registra las entregas pedidas.
  */
 class RedisWebNotificationListenerTest {
@@ -61,10 +61,10 @@ class RedisWebNotificationListenerTest {
     void roundtripPublicaEscuchaYEntrega() {
         Notification notification = webNotification(
                 "Pedido \"urgente\" enviado", "Cuerpo con tildes áéíóú\ny salto de linea");
-        RedisPublishingWebAdapterTest.RecordingRedisTemplate redisTemplate =
-                new RedisPublishingWebAdapterTest.RecordingRedisTemplate();
-        RedisPublishingWebAdapter publisher =
-                new RedisPublishingWebAdapter(redisTemplate, "web-notifications");
+        RedisWebNotificationTest.RecordingRedisTemplate redisTemplate =
+                new RedisWebNotificationTest.RecordingRedisTemplate();
+        RedisWebNotification publisher =
+                new RedisWebNotification(redisTemplate, "web-notifications");
 
         publisher.push(notification);
         listener.onMessage(new DefaultMessage(CHANNEL,
@@ -96,7 +96,7 @@ class RedisWebNotificationListenerTest {
     }
 
     /** Registra las entregas pedidas sin emitters reales. */
-    private static final class RecordingRegistry extends LocalSseEmitterRegistry {
+    private static final class RecordingRegistry extends LocalSseConnectionRegistry {
         private final List<Delivery> deliveries = new ArrayList<>();
 
         @Override

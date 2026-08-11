@@ -4,8 +4,8 @@ import com.empresa.notification.domain.model.NotificationChannel;
 import com.empresa.notification.domain.model.NotificationPriority;
 import com.empresa.notification.domain.model.NotificationStatus;
 import com.empresa.notification.domain.model.RecipientContact;
-import com.empresa.notification.output.ProcessedEventOutPort;
-import com.empresa.notification.output.UserDirectoryOutPort;
+import com.empresa.notification.output.ProcessedEventRepository;
+import com.empresa.notification.output.UserDirectory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ProcessOrderPaidUseCaseImplTest {
 
     private final Set<UUID> processed = new HashSet<>();
-    private final ProcessedEventOutPort processedPort = new ProcessedEventOutPort() {
+    private final ProcessedEventRepository processedPort = new ProcessedEventRepository() {
         @Override
         public boolean alreadyProcessed(UUID eventId) {
             return processed.contains(eventId);
@@ -48,11 +48,11 @@ class ProcessOrderPaidUseCaseImplTest {
                 List.of(new ProcessOrderPaidCommand.Line("SKU", "Ebook", "DIGITAL", 1, eur, "ref")));
     }
 
-    private ProcessOrderPaidUseCaseImpl useCase(UserDirectoryOutPort directory) {
+    private ProcessOrderPaidUseCaseImpl useCase(UserDirectory directory) {
         return useCase(directory, sendUseCase);
     }
 
-    private ProcessOrderPaidUseCaseImpl useCase(UserDirectoryOutPort directory,
+    private ProcessOrderPaidUseCaseImpl useCase(UserDirectory directory,
                                                 SendNotificationUseCase sender) {
         return new ProcessOrderPaidUseCaseImpl(processedPort, directory, sender);
     }

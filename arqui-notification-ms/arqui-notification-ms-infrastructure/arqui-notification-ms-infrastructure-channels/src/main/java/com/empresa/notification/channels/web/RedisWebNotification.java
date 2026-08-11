@@ -2,7 +2,7 @@ package com.empresa.notification.channels.web;
 
 import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.domain.model.NotificationChannel;
-import com.empresa.notification.output.WebNotificationOutPort;
+import com.empresa.notification.output.WebNotification;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -12,7 +12,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * WebNotificationOutPort para multi-pod (fase 5, sse-multipod-fanout §5): el push NO
+ * WebNotification para multi-pod (fase 5, sse-multipod-fanout §5): el push NO
  * busca la conexion local — publica en Redis Pub/Sub y TODOS los pods lo reciben;
  * entrega el que tenga la conexion (via RedisWebNotificationListener → registro local).
  * true = publicado (fire-and-forget: la durabilidad la pone Postgres, no este canal).
@@ -23,14 +23,14 @@ import tools.jackson.databind.node.ObjectNode;
 @Slf4j
 @Component
 @ConditionalOnProperty(name = "notification.web.fanout", havingValue = "redis")
-public class RedisPublishingWebAdapter implements WebNotificationOutPort {
+public class RedisWebNotification implements WebNotification {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private final StringRedisTemplate redisTemplate;
     private final String channel;
 
-    public RedisPublishingWebAdapter(StringRedisTemplate redisTemplate,
+    public RedisWebNotification(StringRedisTemplate redisTemplate,
                                      @Value("${notification.web.redis-channel:web-notifications}") String channel) {
         this.redisTemplate = redisTemplate;
         this.channel = channel;

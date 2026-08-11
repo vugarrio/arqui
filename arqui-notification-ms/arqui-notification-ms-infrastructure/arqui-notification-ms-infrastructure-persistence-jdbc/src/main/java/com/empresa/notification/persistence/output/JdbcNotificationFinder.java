@@ -3,7 +3,7 @@ package com.empresa.notification.persistence.output;
 import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.domain.model.NotificationId;
 import com.empresa.notification.domain.model.UserId;
-import com.empresa.notification.output.FindNotificationOutPort;
+import com.empresa.notification.output.NotificationFinder;
 import com.empresa.notification.persistence.mapper.NotificationPersistenceMapper;
 import com.empresa.notification.persistence.repository.NotificationPersistenceRepository;
 import lombok.RequiredArgsConstructor;
@@ -14,12 +14,12 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Adaptador de salida que implementa el puerto FindNotificationOutPort.
+ * Adaptador de salida que implementa el puerto NotificationFinder.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class FindNotificationOutAdapter implements FindNotificationOutPort {
+public class JdbcNotificationFinder implements NotificationFinder {
 
     private final NotificationPersistenceRepository repository;
     private final NotificationPersistenceMapper mapper;

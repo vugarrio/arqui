@@ -2,19 +2,19 @@ package com.empresa.notification.usecase;
 
 import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.domain.model.UserId;
-import com.empresa.notification.output.FindNotificationOutPort;
-import lombok.RequiredArgsConstructor;
+import com.empresa.notification.output.NotificationFinder;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 @Slf4j
-@Service
-@RequiredArgsConstructor
 public class ListNotificationsUseCaseImpl implements ListNotificationsUseCase {
 
-    private final FindNotificationOutPort findPort;
+    private final NotificationFinder findPort;
+
+    public ListNotificationsUseCaseImpl(NotificationFinder findPort) {
+        this.findPort = findPort;
+    }
 
     @Override
     public NotificationPage list(ListNotificationsQuery query) {

@@ -2,7 +2,7 @@ package com.empresa.notification.persistence.output;
 
 import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.domain.model.NotificationId;
-import com.empresa.notification.output.SaveNotificationOutPort;
+import com.empresa.notification.output.NotificationSaver;
 import com.empresa.notification.persistence.entity.NotificationEntity;
 import com.empresa.notification.persistence.mapper.NotificationPersistenceMapper;
 import com.empresa.notification.persistence.repository.NotificationPersistenceRepository;
@@ -11,7 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * Adaptador de salida que implementa el puerto SaveNotificationOutPort.
+ * Adaptador de salida que implementa el puerto NotificationSaver.
  * Traduce entre el aggregate de dominio y la entidad Spring Data JDBC.
  *
  * Generación de UUID v7:
@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class SaveNotificationOutAdapter implements SaveNotificationOutPort {
+public class JdbcNotificationSaver implements NotificationSaver {
 
     private final NotificationPersistenceRepository repository;
     private final NotificationPersistenceMapper mapper;

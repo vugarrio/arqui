@@ -1,9 +1,7 @@
 package com.empresa.notification.usecase;
 
 import com.empresa.notification.domain.model.Notification;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 import java.util.List;
 
@@ -16,11 +14,13 @@ import java.util.List;
  * y se retornan los resultados incluyendo los fallidos.
  */
 @Slf4j
-@Service
-@RequiredArgsConstructor
 public class SendBulkNotificationUseCaseImpl implements SendBulkNotificationUseCase {
 
     private final SendNotificationUseCase sendNotificationUseCase;
+
+    public SendBulkNotificationUseCaseImpl(SendNotificationUseCase sendNotificationUseCase) {
+        this.sendNotificationUseCase = sendNotificationUseCase;
+    }
 
     @Override
     public List<Notification> sendBulk(List<SendNotificationCommand> commands) {

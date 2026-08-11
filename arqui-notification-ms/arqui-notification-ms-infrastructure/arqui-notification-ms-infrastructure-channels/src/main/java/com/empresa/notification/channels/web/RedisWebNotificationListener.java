@@ -28,7 +28,7 @@ public class RedisWebNotificationListener implements MessageListener {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
-    private final LocalSseEmitterRegistry registry;
+    private final LocalSseConnectionRegistry registry;
 
     @Override
     public void onMessage(Message message, byte[] pattern) {

@@ -11,7 +11,7 @@ import java.util.UUID;
  * email en el reprocesado — ventana asumida; la alternativa (mark → send) pierde
  * emails, que es peor.
  */
-public interface ProcessedEventOutPort {
+public interface ProcessedEventRepository {
 
     boolean alreadyProcessed(UUID eventId);
 

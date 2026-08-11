@@ -2,13 +2,11 @@ package com.empresa.notification.usecase;
 
 import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.domain.model.NotificationChannel;
-import com.empresa.notification.output.EmailSenderOutPort;
-import com.empresa.notification.output.SaveNotificationOutPort;
-import com.empresa.notification.output.SmsSenderOutPort;
-import com.empresa.notification.output.WebNotificationOutPort;
-import lombok.RequiredArgsConstructor;
+import com.empresa.notification.output.EmailSender;
+import com.empresa.notification.output.NotificationSaver;
+import com.empresa.notification.output.SmsSender;
+import com.empresa.notification.output.WebNotification;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 
@@ -23,14 +21,20 @@ import java.time.Instant;
  * 5. Persistencia del estado final
  */
 @Slf4j
-@Service
-@RequiredArgsConstructor
 public class SendNotificationUseCaseImpl implements SendNotificationUseCase {
 
-    private final SaveNotificationOutPort savePort;
-    private final EmailSenderOutPort emailSenderPort;
-    private final SmsSenderOutPort smsSenderPort;
-    private final WebNotificationOutPort webNotificationPort;
+    private final NotificationSaver savePort;
+    private final EmailSender emailSenderPort;
+    private final SmsSender smsSenderPort;
+    private final WebNotification webNotificationPort;
+
+    public SendNotificationUseCaseImpl(NotificationSaver savePort, EmailSender emailSenderPort,
+                                       SmsSender smsSenderPort, WebNotification webNotificationPort) {
+        this.savePort = savePort;
+        this.emailSenderPort = emailSenderPort;
+        this.smsSenderPort = smsSenderPort;
+        this.webNotificationPort = webNotificationPort;
+    }
 
     @Override
     public Notification send(SendNotificationCommand command) {

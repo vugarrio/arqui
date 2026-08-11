@@ -8,12 +8,17 @@
 > los logs de Loki de ambos servicios ([plan](plans/2026-07-12-observabilidad-lgtm.md)).
 > **Plantillas: gateway/order-ms/notification-ms para Boot 4; user-ms para Boot 3.5.**
 >
-> **El que falta**: **catalog-ms** es Boot **4.0.6** (SDK OTel 1.55) y el appender alineado a
-> ese SDK no es el 2.28.x de Boot 4.1 — conviene instrumentarlo al subirlo a 4.1 para no
-> arrastrar un pin como el de product-ms. **Esa misma versión lo deja también fuera del
-> `arqui-security-starter`**, así que el trabajo se agrupa: subir a Boot 4.1 → adoptar el
-> starter de seguridad → instrumentar. Deuda y criterio en
-> [conventions.md](conventions.md#plataforma-compartida-arqui-platform--bom--security-starter-fase-6).
+> **El que falta, y se queda así**: **catalog-ms** es un **micro externo** y **de momento no se
+> adapta al estándar de arqui** (decisión 2026-08-11) — no se instrumenta. Asumimos el hueco:
+> **cualquier flujo que lo atraviese pierde la correlación en Tempo**, y eso es un límite
+> conocido del diagnóstico, no un fallo que investigar cuando aparezca. Estado y coste en
+> [D-6](technical-debt.md#d-6--catalog-ms-fuera-de-la-plataforma-común).
+>
+> Si algún día se reabre, el trabajo se agrupa por una razón técnica: es Boot **4.0.6** (SDK
+> OTel 1.55) y el appender alineado a ese SDK no es el 2.28.x de Boot 4.1, así que conviene
+> instrumentarlo **al subirlo a 4.1** para no arrastrar un pin como el de product-ms. Esa misma
+> versión lo deja fuera del `arqui-security-starter`, de modo que el orden sería: subir a Boot
+> 4.1 → adoptar el starter de seguridad → instrumentar.
 >
 > **billing-ms instrumentado el 2026-08-01** aplicando el patrón de abajo (sustituido el par
 > micrometer-tracing por el starter). Verificado en vivo: una compra real produjo una **traza

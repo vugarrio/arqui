@@ -4,81 +4,35 @@ Registro único de lo que sabemos que está mal o incompleto, con **por qué imp
 se cierra**. No es un backlog de mejoras ni una lista de deseos: aquí solo entra lo que ya
 tiene un coste real o lo tendrá bajo carga.
 
-- **Última revisión:** 2026-08-11 (D-5 cerrada: `StockItem` pasa a raíz plana, reservas por
+- **Última revisión:** 2026-08-12 (D-5 cerrada: `StockItem` pasa a raíz plana, reservas por
   INSERT/UPDATE directo. D-9 cerrada: `JdbcClient` preferente documentado y adoptado en los
   11 adapters mecánicos; los 2 que escriben por lotes se quedan en
   `NamedParameterJdbcTemplate.batchUpdate`, excepción nombrada en conventions.md. D-10 cerrada:
-  `StockMovementId` en el dominio, y §9.1 vuelve a UUIDv7 como regla única del monorepo).
-- **Regla:** una deuda que se cierra **se borra de aquí**, no se marca como hecha. El
-  histórico lo da git. Los identificadores **no se reutilizan ni se renumeran**: un hueco en
-  la serie (hoy falta D-8) significa que esa deuda se cerró.
+  `StockMovementId` en el dominio, y §9.1 vuelve a UUIDv7 como regla única del monorepo. D-1
+  cerrada: notification-ms sin Spring ni Lombok más allá de `@Slf4j` en `application`, los 7
+  use cases pasan a `@Bean` en `bootstrap` sin `transactional(...)` — hay I/O externo entre
+  saves, envolverlo sería el antipatrón —, `SseConnection` propio sin `SseEmitter` en el
+  puerto, y los 8 puertos + 9 adaptadores renombrados a la convención `<Tecnología><Puerto>`).
+- **Regla:** una deuda que se **cierra** (el problema deja de existir) **se borra de aquí**, no
+  se marca como hecha. El histórico lo da git. Los identificadores **no se reutilizan ni se
+  renumeran**: un hueco en la serie (hoy falta D-8) significa que esa deuda se cerró.
+- **Aparcada ≠ cerrada.** Una deuda cuyo arreglo se descarta conscientemente **sigue aquí**,
+  marcada como aparcada y con el coste que se asume escrito: el problema no ha desaparecido,
+  solo hemos decidido convivir con él. Borrarla haría creer que se resolvió. Hoy: D-6.
+- **Toda entrada declara por qué sigue abierta** (columna del índice), y la respuesta honesta
+  suele ser una de tres: *alcance* (es grande), *bloqueo* (depende de otra), o *decisión* (no
+  se va a hacer). "Falta tiempo" no es un motivo — si nadie lo ha escrito todavía y no hay
+  bloqueo, eso es lo que hay que poner.
 - Lo que ya está decidido y documentado **no** es deuda: el criterio vive en
   [conventions.md](conventions.md) y [architecture.md](architecture.md).
 
 ## Índice por severidad
 
-| # | Deuda | Micro(s) | Severidad |
-|---|---|---|---|
-| [D-1](#d-1--notification-ms-no-cumple-la-convención-de-capa-de-aplicación) | Anotaciones Spring en la capa de aplicación | notification-ms | **Alta** |
-| [D-3](#d-3--el-invariante-de-stock-i-7-no-está-probado-bajo-concurrencia) | I-7 sin test de contención real | order-ms | **Alta** |
-| [D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) | Sin BOM, sin security-starter, sin observabilidad | catalog-ms | Media |
-| [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico) | Sin `ArchitectureTest` (ArchUnit) | user-ms, notification-ms | Media |
-
----
-
-## D-1 — notification-ms no cumple la convención de capa de aplicación
-
-**Severidad: alta** · `arqui-notification-ms`
-
-La capa de aplicación de notification-ms depende de Spring, contra la convención que siguen
-product-ms, order-ms y billing-ms (use cases sin framework, beans y frontera transaccional
-declarados en `bootstrap`):
-
-- **7 use cases anotados con `@Service`** — `SendNotificationUseCaseImpl`,
-  `SendBulkNotificationUseCaseImpl`, `ProcessOrderPaidUseCaseImpl`,
-  `ProcessOrderStatusUseCaseImpl`, `ListNotificationsUseCaseImpl`,
-  `GetNotificationUseCaseImpl`, `MarkNotificationAsReadUseCaseImpl`.
-- **Un puerto de salida tipado con una clase de `spring-webmvc`**:
-  `SseEmitterRegistryPort` importa
-  `org.springframework.web.servlet.mvc.method.annotation.SseEmitter`.
-
-**Por qué importa.** El `@Service` es el problema menor — es una anotación, y se quita. El
-que duele es el puerto: `SseEmitter` es el modelo de push de **Servlet**. Un puerto de salida
-tipado con él ata la capa de aplicación a esa tecnología concreta, así que migrar a WebFlux,
-WebSocket o cualquier otro transporte obliga a tocar el **puerto**, no solo el adapter — que
-es exactamente lo que la arquitectura hexagonal existe para evitar. Y como el puerto lo
-implementan los adapters, el acoplamiento se propaga hacia arriba, no hacia abajo.
-
-**Cómo se cierra.**
-
-1. Definir un `SseConnection` propio de la capa de aplicación (id de conexión, usuario,
-   método `send(evento)`, `close()`), y que `SseEmitterRegistryPort` se tipe con él.
-   El adapter REST traduce `SseConnection` ↔ `SseEmitter`. **Este es el trabajo real**;
-   ojo con la fase 5 (fanout multi-pod por Redis Pub/Sub), que es quien lo consume —
-   ver [sse-multipod-fanout.md](../arqui-notification-ms/docs/sse-multipod-fanout.md).
-2. Quitar los 7 `@Service` y declarar los use cases como `@Bean` en el `BeanConfiguration`
-   de `bootstrap`, poniendo ahí la frontera transaccional con el helper `transactional(...)`
-   (mismo patrón que [product-ms](../arqui-product-ms/arqui-product-ms-bootstrap/src/main/java/com/arqui/product/bootstrap/config/BeanConfiguration.java)).
-   Cuidado al mover la frontera: hoy la transacción la abre el proxy de `@Service`, y al
-   pasarla a `bootstrap` hay que verificar que sigue cubriendo el save + `processed_events` en el
-   mismo commit.
-3. **Alinear el naming de puertos y adaptadores en la misma pasada.** notification-ms usa la
-   convención `<Concepto>OutPort` + `<Concepto>OutAdapter`; la del monorepo es capacidad sin
-   sufijo + `<Tecnología><NombrePuerto>`
-   ([§5](hexagonal-microservices-conventions.md#5-convenciones-de-nombres)): `EmailSenderOutPort`
-   → `EmailSender`, `EmailOutAdapter` → `SmtpEmailSender`, y así los 8 puertos y 9 adaptadores.
-   **No es una tarea aparte**: el paso 1 ya obliga a retipar `SseEmitterRegistryPort` y el paso 2
-   a reescribir los 7 use cases que los referencian, así que quien cierre esta deuda tiene esos
-   ficheros abiertos delante. Hacerlo en dos pasadas duplica el diff sin ganar nada.
-4. Añadir el `ArchitectureTest` (ver [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico))
-   para que no vuelva a ocurrir, con el patrón que ya usan product-ms/order-ms/billing-ms:
-   `outputAdaptersAreNamedWithTechnologyFirst` keyea por `implement(resideInAPackage(".."
-   + "application.port.out.."))` —nunca por nombre ni ubicación— y exige el nombre exacto
-   `<Tecnología><NombreDelPuerto>`, no solo un prefijo.
-
-> **Lo que NO es deuda aquí:** la **persistencia de notification-ms ya es Spring Data JDBC**
-> y cumple la convención — `spring-boot-starter-data-jdbc`, `NotificationPersistenceRepository`
-> extiende `CrudRepository`, entidad con `@Table`/`@Id`. No hay nada que migrar en esa capa.
+| # | Deuda | Micro(s) | Severidad | Por qué sigue abierta |
+|---|---|---|---|---|
+| [D-3](#d-3--el-invariante-de-stock-i-7-no-está-probado-bajo-concurrencia) | I-7 sin test de contención real | order-ms | **Alta** | **Nadie lo ha escrito todavía.** Sin bloqueo ni dependencia: es un IT con Testcontainers (N hilos, mismo producto). La garantía sigue descansando en revisión de código |
+| [D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) | Sin BOM, sin security-starter, sin observabilidad | catalog-ms | Media | **APARCADA — decisión, no pendiente.** Es un micro **externo**, no lo mantenemos nosotros y de momento no se adapta al estándar de arqui (2026-08-11). El coste se asume, no se resuelve |
+| [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico) | Sin `ArchitectureTest` (ArchUnit) | user-ms, notification-ms | Media | **Nadie lo ha escrito todavía.** Sin bloqueo en ninguno de los dos micros (D-1 se cerró): copiar el de order-ms y ajustar paquetes |
 
 ---
 
@@ -105,7 +59,16 @@ que el orden ascendente de `productId` evita el deadlock, con dos productos cruz
 
 ## D-6 — catalog-ms fuera de la plataforma común
 
-**Severidad: media** · `arqui-catalog-ms`
+**Severidad: media** · `arqui-catalog-ms` · **APARCADA (2026-08-11): no se va a adaptar**
+
+> **Decisión.** catalog-ms es un **microservicio externo**: no es de los 5 propios, no lo
+> mantenemos nosotros y **de momento no se adapta al estándar de arqui**. No se toca — ni el
+> BOM, ni el starter, ni la instrumentación. Esta entrada se queda aquí, y no se borra como
+> las deudas cerradas, porque **el coste sigue existiendo**: lo que cambia es que se asume, no
+> que se haya resuelto. Mismo criterio que ya aplican
+> [liquibase.md](liquibase.md) y [architecture.md](architecture.md#optimistic-locking-por-micro).
+
+Lo que queda fuera de la plataforma:
 
 - No adopta el **BOM** de `arqui-platform` (declara `spring-boot.version` 4.0.6 por su cuenta,
   mientras el resto va por el BOM).
@@ -113,14 +76,18 @@ que el orden ascendente de `productId` evita el deadlock, con dos productos cruz
 - **Sin observabilidad**: es el único de los 6 servicios sin las 3 señales LGTM
   (ver [observability.md](observability.md)).
 
-**Por qué importa.** Es el agujero del waterfall de trazas: cualquier flujo que lo atraviese
-pierde la correlación. Y una versión de Boot divergente significa que una subida del BOM no
-lo cubre — se descubre cuando algo se rompe, no cuando se decide.
+**Qué nos cuesta mientras siga así** (esto no desaparece por haberlo decidido):
 
-**Cómo se cierra.** Adoptar el BOM y el starter siguiendo
-[arqui-platform/README.md](../arqui-platform/README.md), y luego la instrumentación según
-[observability.md](observability.md). El orden importa: primero el BOM (alinea versiones),
-después el starter, después las señales.
+- Es el agujero del waterfall de trazas: cualquier flujo que lo atraviese pierde la
+  correlación. Es un límite conocido del diagnóstico, no una sorpresa que descubrir en una
+  incidencia.
+- Una subida del BOM **no lo cubre**. Cuando se toque la versión de Boot del monorepo, hay que
+  comprobar a mano que catalog-ms sigue interoperando; no lo avisa la build.
+
+**Si algún día se reabre**, el orden es: primero el BOM (alinea versiones), después el starter,
+después las señales según [observability.md](observability.md), siguiendo
+[arqui-platform/README.md](../arqui-platform/README.md). Y antes de nada, confirmar que la
+propiedad del micro ha cambiado — mientras siga siendo externo, esto no se ejecuta.
 
 ---
 
@@ -132,12 +99,14 @@ product-ms, order-ms, billing-ms y catalog-ms tienen `ArchitectureTest` con Arch
 (dominio Java puro, application sin framework, fronteras de paquete). **user-ms y
 notification-ms no tienen ninguno.**
 
-**Por qué importa.** No es teórico: [D-1](#d-1--notification-ms-no-cumple-la-convención-de-capa-de-aplicación)
-es exactamente la desviación que un `ArchitectureTest` habría bloqueado en el primer commit,
-y que en su lugar lleva meses en `main`. Sin el test, la convención es folclore.
+**Por qué importa.** No es teórico: notification-ms tuvo capa de aplicación con `@Service` y
+un puerto tipado con `SseEmitter` de Spring Web MVC durante meses en `main` (cerrado
+2026-08-12) — exactamente la desviación que un `ArchitectureTest` habría bloqueado en el
+primer commit. Sin el test, la convención es folclore: nada impide que vuelva a colarse.
 
 **Cómo se cierra.** Copiar el de
 [order-ms](../arqui-order-ms/arqui-order-ms-bootstrap/src/test/java/com/arqui/order/bootstrap/architecture/ArchitectureTest.java)
-y ajustar paquetes. En notification-ms el test **fallará** hasta que D-1 esté resuelto — ese
-es el orden correcto: primero el test que documenta la regla, luego el arreglo.
+y ajustar paquetes, en ambos micros. Ya no hay bloqueo en notification-ms: la capa de
+aplicación es Spring-free y el naming de puertos/adapters está alineado, así que el test
+debería pasar en verde desde el primer commit — lo que queda es escribirlo.
 

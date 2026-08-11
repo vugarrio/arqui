@@ -3,21 +3,22 @@ package com.empresa.notification.usecase;
 import com.empresa.notification.domain.exception.NotificationNotFoundException;
 import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.domain.model.NotificationId;
-import com.empresa.notification.output.FindNotificationOutPort;
-import com.empresa.notification.output.SaveNotificationOutPort;
-import lombok.RequiredArgsConstructor;
+import com.empresa.notification.output.NotificationFinder;
+import com.empresa.notification.output.NotificationSaver;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 
 @Slf4j
-@Service
-@RequiredArgsConstructor
 public class MarkNotificationAsReadUseCaseImpl implements MarkNotificationAsReadUseCase {
 
-    private final FindNotificationOutPort findPort;
-    private final SaveNotificationOutPort savePort;
+    private final NotificationFinder findPort;
+    private final NotificationSaver savePort;
+
+    public MarkNotificationAsReadUseCaseImpl(NotificationFinder findPort, NotificationSaver savePort) {
+        this.findPort = findPort;
+        this.savePort = savePort;
+    }
 
     @Override
     public Notification markAsRead(NotificationId id) {

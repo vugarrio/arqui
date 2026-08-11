@@ -2,7 +2,7 @@ package com.empresa.notification.channels.email;
 
 import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.domain.model.NotificationChannel;
-import com.empresa.notification.output.EmailSenderOutPort;
+import com.empresa.notification.output.EmailSender;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Proxyable;
@@ -28,16 +28,16 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 // CGLIB para ESTE bean, no en global. Con el proxy JDK por defecto (basado en la interfaz
-// EmailSenderOutPort) el @Retryable de abajo se ignora en silencio: la anotacion vive en la
+// EmailSender) el @Retryable de abajo se ignora en silencio: la anotacion vive en la
 // implementacion, no en el port — y el port no puede llevarla, es del modulo application, que
-// ArchUnit mantiene libre de framework. Verificado por EmailOutAdapterRetryTest.
+// ArchUnit mantiene libre de framework. Verificado por SmtpEmailSenderRetryTest.
 @Proxyable(ProxyType.TARGET_CLASS)
-public class EmailOutAdapter implements EmailSenderOutPort {
+public class SmtpEmailSender implements EmailSender {
 
     private final JavaMailSender mailSender;
     private final String fromAddress;
 
-    public EmailOutAdapter(JavaMailSender mailSender,
+    public SmtpEmailSender(JavaMailSender mailSender,
                            @Value("${notification.email.from:tienda@arqui.local}") String fromAddress) {
         this.mailSender = mailSender;
         this.fromAddress = fromAddress;

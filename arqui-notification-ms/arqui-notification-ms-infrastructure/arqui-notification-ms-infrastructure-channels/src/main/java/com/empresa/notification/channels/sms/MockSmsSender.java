@@ -2,7 +2,7 @@ package com.empresa.notification.channels.sms;
 
 import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.domain.model.NotificationChannel;
-import com.empresa.notification.output.SmsSenderOutPort;
+import com.empresa.notification.output.SmsSender;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -15,11 +15,11 @@ import org.springframework.stereotype.Component;
  * 2. Configuracion: twilio.account-sid, twilio.auth-token, twilio.from-number
  * 3. Sustituir el log por: Message.creator(new PhoneNumber(to), new PhoneNumber(from), body).create()
  *
- * El contrato del puerto SmsSenderOutPort no cambia al integrar Twilio.
+ * El contrato del puerto SmsSender no cambia al integrar Twilio.
  */
 @Slf4j
 @Component
-public class SmsOutAdapter implements SmsSenderOutPort {
+public class MockSmsSender implements SmsSender {
 
     @Override
     public void send(Notification notification) {

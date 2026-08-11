@@ -5,25 +5,27 @@ import com.empresa.notification.domain.model.NotificationPriority;
 import com.empresa.notification.domain.model.NotificationStatus;
 import com.empresa.notification.domain.model.RecipientContact;
 import com.empresa.notification.domain.model.UserId;
-import com.empresa.notification.output.ProcessedEventOutPort;
-import lombok.RequiredArgsConstructor;
+import com.empresa.notification.output.ProcessedEventRepository;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 /**
  * Hito de estado del pedido (fase 5): idempotencia → componer → push web → marcar.
  * Sin resolucion de destinatario: el canal Web entrega por userId (no hay email),
- * asi que no depende de UserDirectoryOutPort.
+ * asi que no depende de UserDirectory.
  * Un Failed del canal (p. ej. Redis caido) sale como excepcion SIN marcar el evento:
  * el consumer reintenta con backoff y, agotado, DLQ — misma semantica que OrderPaid.
  */
 @Slf4j
-@Service
-@RequiredArgsConstructor
 public class ProcessOrderStatusUseCaseImpl implements ProcessOrderStatusUseCase {
 
-    private final ProcessedEventOutPort processedEventPort;
+    private final ProcessedEventRepository processedEventPort;
     private final SendNotificationUseCase sendNotificationUseCase;
+
+    public ProcessOrderStatusUseCaseImpl(ProcessedEventRepository processedEventPort,
+                                         SendNotificationUseCase sendNotificationUseCase) {
+        this.processedEventPort = processedEventPort;
+        this.sendNotificationUseCase = sendNotificationUseCase;
+    }
 
     @Override
     public Result process(ProcessOrderStatusCommand command) {

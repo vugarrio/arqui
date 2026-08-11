@@ -1,7 +1,8 @@
 package com.empresa.notification.channels.web;
 
 import com.empresa.notification.domain.model.Notification;
-import com.empresa.notification.output.SseEmitterRegistryPort;
+import com.empresa.notification.output.SseConnection;
+import com.empresa.notification.output.SseConnectionRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -16,6 +17,12 @@ import java.util.concurrent.ConcurrentMap;
  * Registro LOCAL de conexiones SSE de este pod (fase 5, sse-multipod-fanout §7).
  * La distribucion entre pods es cosa del fanout (Redis Pub/Sub); aqui solo vive
  * el mapa userId → emitter y la entrega fisica por la conexion de este proceso.
+ *
+ * Implementa {@link SseConnectionRegistry} (D-1): el puerto solo conoce
+ * {@link SseConnection}, opaco; este adapter es el único que sabe que por dentro
+ * lleva un {@code SseEmitter} de Spring MVC, y lo desenvuelve en el borde
+ * (register/remove). deliver()/heartbeat() son internos, nunca cruzan el puerto,
+ * así que siguen operando sobre SseEmitter directamente.
  *
  * Gestion de emitters:
  * - ConcurrentHashMap garantiza acceso thread-safe sin sincronizacion explicita.
@@ -33,12 +40,13 @@ import java.util.concurrent.ConcurrentMap;
  */
 @Slf4j
 @Component
-public class LocalSseEmitterRegistry implements SseEmitterRegistryPort {
+public class LocalSseConnectionRegistry implements SseConnectionRegistry {
 
     private final ConcurrentMap<String, SseEmitter> activeEmitters = new ConcurrentHashMap<>();
 
     @Override
-    public void registerEmitter(String userId, SseEmitter emitter) {
+    public void register(String userId, SseConnection connection) {
+        SseEmitter emitter = asEmitter(connection);
         SseEmitter previous = activeEmitters.put(userId, emitter);
         if (previous != null) {
             log.info("Reemplazando emitter SSE anterior para userId={}", userId);
@@ -48,7 +56,11 @@ public class LocalSseEmitterRegistry implements SseEmitterRegistryPort {
     }
 
     @Override
-    public void removeEmitter(String userId, SseEmitter emitter) {
+    public void remove(String userId, SseConnection connection) {
+        removeIfCurrent(userId, asEmitter(connection));
+    }
+
+    private void removeIfCurrent(String userId, SseEmitter emitter) {
         if (activeEmitters.remove(userId, emitter)) {
             log.info("Emitter SSE eliminado para userId={}. Total activos: {}", userId, activeEmitters.size());
         } else {
@@ -80,7 +92,7 @@ public class LocalSseEmitterRegistry implements SseEmitterRegistryPort {
             // conexion esta muerta para este pod. Retirada por identidad: solo si
             // el emitter que fallo sigue siendo el activo.
             log.warn("Conexion SSE muerta para userId={}: {}", userId, ex.getMessage());
-            removeEmitter(userId, emitter);
+            removeIfCurrent(userId, emitter);
             return false;
         }
     }
@@ -125,7 +137,7 @@ public class LocalSseEmitterRegistry implements SseEmitterRegistryPort {
                 emitter.send(SseEmitter.event().comment("ping"));
             } catch (IOException | IllegalStateException ex) {
                 log.info("Heartbeat fallido para userId={}: conexion retirada", userId);
-                removeEmitter(userId, emitter);
+                removeIfCurrent(userId, emitter);
                 try {
                     // Libera la request async del emitter muerto. Seguro frente a la
                     // carrera de reconexion: la retirada anterior es por identidad.
@@ -135,5 +147,9 @@ public class LocalSseEmitterRegistry implements SseEmitterRegistryPort {
                 }
             }
         });
+    }
+
+    private static SseEmitter asEmitter(SseConnection connection) {
+        return (SseEmitter) connection.handle();
     }
 }

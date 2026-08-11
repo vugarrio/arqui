@@ -17,7 +17,7 @@ import org.springframework.resilience.annotation.EnableResilientMethods;
  *   bootstrap -> infra-output-channels -> application -> domain
  */
 @SpringBootApplication
-@EnableResilientMethods   // activa @Retryable del core (Framework 7): lo usa EmailOutAdapter
+@EnableResilientMethods   // activa @Retryable del core (Framework 7): lo usa SmtpEmailSender
 public class NotificationApplication {
 
     public static void main(String[] args) {

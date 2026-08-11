@@ -2,7 +2,7 @@ package com.empresa.notification.channels.web;
 
 import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.domain.model.NotificationChannel;
-import com.empresa.notification.output.WebNotificationOutPort;
+import com.empresa.notification.output.WebNotification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -11,13 +11,13 @@ import org.springframework.stereotype.Component;
 /**
  * Adaptador de salida para notificaciones Web en tiempo real via Server-Sent Events.
  *
- * Entrega LOCAL: delega en LocalSseEmitterRegistry, que mantiene las conexiones
+ * Entrega LOCAL: delega en LocalSseConnectionRegistry, que mantiene las conexiones
  * SSE de este proceso (fase 5, sse-multipod-fanout §7). En despliegue multi-pod
  * este adapter solo entrega si ESTE pod tiene la conexion del usuario; la
  * distribucion entre pods (Redis Pub/Sub) es un adapter aparte.
  *
  * Toma el port SOLO con notification.web.fanout=local (o sin la property):
- * con fanout=redis se apaga y el port lo implementa RedisPublishingWebAdapter (§5).
+ * con fanout=redis se apaga y el port lo implementa RedisWebNotification (§5).
  *
  * Si el usuario no esta conectado, la notificacion ya quedo persistida en
  * Postgres y se entregara en el catch-up de no leidas al reconectar (§6).
@@ -26,9 +26,9 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "notification.web.fanout", havingValue = "local", matchIfMissing = true)
-public class WebSseNotificationOutAdapter implements WebNotificationOutPort {
+public class SseWebNotification implements WebNotification {
 
-    private final LocalSseEmitterRegistry registry;
+    private final LocalSseConnectionRegistry registry;
 
     @Override
     public boolean push(Notification notification) {

@@ -24,8 +24,14 @@ saberlo antes de tomar uno como ejemplo:
 | `arqui-order-ms` | ✅ Referencia | — |
 | `arqui-billing-ms` | ✅ Referencia | — |
 | `arqui-user-ms` | ⚠️ Parcial | Boot 3.5 + JPA; declara beans sin proxy transaccional; raíz `com.empresa.user`; sin suite ArchUnit ([D-7](technical-debt.md#d-7--dos-micros-sin-enforcement-arquitectónico)) |
-| `arqui-notification-ms` | ⚠️ Parcial | `@Service` en `application` ([D-1](technical-debt.md#d-1--notification-ms-no-cumple-la-convención-de-capa-de-aplicación)); sin suite ArchUnit |
+| `arqui-notification-ms` | ⚠️ Parcial | Sin suite ArchUnit ([D-7](technical-debt.md#d-7--dos-micros-sin-enforcement-arquitectónico)) — la capa de aplicación ya es Spring-free y el naming de puertos/adapters está alineado (D-1, cerrada 2026-08-12) |
 | `arqui-catalog-ms` | ❌ No la sigue | Puertos y `*UseCase` en `domain`; mediator (`SpringMediator`, `PipelineBehavior`) en `application`; `@Transactional` en los adaptadores; sin traducción de errores gRPC ([D-6](technical-debt.md#d-6--catalog-ms-fuera-de-la-plataforma-común)) |
+
+**catalog-ms es un micro externo.** No es de los 5 propios, no lo mantenemos nosotros y **de
+momento no se adapta al estándar de arqui** (decisión 2026-08-11): no se toca ni para el BOM, ni
+para el security-starter, ni para observabilidad — el coste que eso deja abierto está escrito en
+[D-6](technical-debt.md#d-6--catalog-ms-fuera-de-la-plataforma-común). Es la razón por la que
+aparece como ❌ y no como deuda a ejecutar.
 
 **No copies de catalog-ms.** Es el micro más antiguo y el único con gRPC, lo que lo convierte en
 una trampa: su estructura de módulos es correcta, su reparto de responsabilidades no.
@@ -38,11 +44,10 @@ ese tipo es puro ruido en el diff. El criterio es:
 - **user-ms**: tres clases (`UserPersistenceAdapter`, `RolePersistenceAdapter`,
   `BcryptPasswordEncoderAdapter`) y un puerto (`PasswordEncoderPort`). Se renombran **la próxima
   vez que alguien toque ese micro**, no antes y no como tarea propia.
-- **notification-ms**: renombrar solo los adaptadores dejaría `SmtpEmailSender implements
-  EmailSenderOutPort`, medio migrado y peor que consistente. El alcance real son 8 puertos, 9
-  adaptadores y los use cases que los referencian — es decir, el mismo trabajo que ya exige
-  [D-1](technical-debt.md#d-1--notification-ms-no-cumple-la-convención-de-capa-de-aplicación).
-  Va dentro de D-1, en la misma pasada.
+- **notification-ms** ya no es ejemplo de esto: sus 8 puertos y 9 adaptadores se renombraron
+  completos, en la misma pasada que quitó `@Service` de `application` (D-1, cerrada
+  2026-08-12) — renombrar solo los adaptadores habría dejado `SmtpEmailSender implements
+  EmailSenderOutPort`, medio migrado y peor que consistente, así que no se hizo a medias.
 
 ## 1. Objetivo y principios
 
@@ -1328,8 +1333,12 @@ Consecuencias al añadir un caso de uso:
   `transactional()`, no un mecanismo nuevo.
 
 Quién lo cumple hoy: product-ms, order-ms y billing-ms. user-ms declara los beans en `bootstrap` pero
-sin proxy transaccional. notification-ms **no** sigue el patrón: usa `@Service` en `application`
-→ [D-1](technical-debt.md#d-1--notification-ms-no-cumple-la-convención-de-capa-de-aplicación).
+sin proxy transaccional. notification-ms declara los beans en `bootstrap` (sin `@Service`, D-1
+cerrada) y **tampoco** lleva proxy transaccional — pero por diseño, no por desviación: sus casos
+de uso intercalan I/O externo real (proveedor de email/SMS, REST a user-ms) entre los `save()`,
+y envolver eso en una transacción de BD retendría una conexión del pool mientras se espera a un
+tercero. `transactional(...)` solo tiene sentido cuando todo el trabajo del caso de uso es
+repositorio puro, que es justo lo que notification-ms no es.
 
 Seguridad y observabilidad:
 

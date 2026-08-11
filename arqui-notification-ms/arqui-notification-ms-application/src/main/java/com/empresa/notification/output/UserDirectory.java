@@ -16,7 +16,7 @@ import java.util.Optional;
  * tocar este contrato. Optional.empty() = usuario inexistente (no-entregable
  * definitivo), NUNCA un fallo transitorio (eso es excepcion y se reintenta).
  */
-public interface UserDirectoryOutPort {
+public interface UserDirectory {
 
     Optional<RecipientContact> emailOf(UserId userId);
 }

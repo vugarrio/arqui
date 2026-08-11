@@ -4,7 +4,8 @@ import com.arqui.platform.security.CurrentUser;
 import com.empresa.notification.domain.exception.NotificationNotFoundException;
 import com.empresa.notification.domain.model.Notification;
 import com.empresa.notification.domain.model.NotificationId;
-import com.empresa.notification.output.SseEmitterRegistryPort;
+import com.empresa.notification.output.SseConnection;
+import com.empresa.notification.output.SseConnectionRegistry;
 import com.empresa.notification.rest.api.NotificationsApi;
 import com.empresa.notification.rest.mapper.NotificationRestMapper;
 import com.empresa.notification.rest.model.BulkNotificationRequest;
@@ -36,11 +37,11 @@ import java.util.UUID;
  * Adaptador REST de entrada. Implementa la interfaz generada por OpenAPI Generator.
  * NUNCA modifica la interfaz generada: el contrato es el YAML.
  *
- * El metodo streamNotifications() abre la conexion SSE del usuario y registra el
- * emitter en el SseEmitterRegistryPort (implementado por LocalSseEmitterRegistry
- * en infra-channels) y hace catch-up: empuja las notificaciones WEB no leidas
- * (status SENT) por el emitter recien abierto via SseEmitterRegistryPort.catchUp
- * — entrega LOCAL directa, nunca a traves del fanout entre pods
+ * El metodo streamNotifications() abre la conexion SSE del usuario, la envuelve en
+ * un SseConnection y la registra en el SseConnectionRegistry (implementado por
+ * LocalSseConnectionRegistry en infra-channels) y hace catch-up: empuja las
+ * notificaciones WEB no leidas (status SENT) por la conexion recien abierta via
+ * SseConnectionRegistry.catchUp — entrega LOCAL directa, nunca a traves del fanout entre pods
  * (sse-multipod-fanout §6). El stream no tiene timeout de servidor (SSE_TIMEOUT_MS = 0):
  * las conexiones muertas las retira el heartbeat del registro y el cliente
  * EventSource reconecta solo (fase 5, sse-multipod-fanout §8).
@@ -69,7 +70,7 @@ public class NotificationRestController implements NotificationsApi {
     private final ListNotificationsUseCase listNotificationsUseCase;
     private final MarkNotificationAsReadUseCase markNotificationAsReadUseCase;
     private final NotificationRestMapper mapper;
-    private final SseEmitterRegistryPort sseEmitterRegistry;
+    private final SseConnectionRegistry sseConnectionRegistry;
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
@@ -174,29 +175,30 @@ public class NotificationRestController implements NotificationsApi {
         String userId = subUserId.toString();
 
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
-        sseEmitterRegistry.registerEmitter(userId, emitter);
+        SseConnection connection = new SseConnection(emitter);
+        sseConnectionRegistry.register(userId, connection);
 
-        // Cada callback pasa SU emitter: la retirada es condicional por identidad,
+        // Cada callback pasa SU conexion: la retirada es condicional por identidad,
         // asi el onCompletion tardio de un emitter reemplazado no borra al nuevo.
         emitter.onCompletion(() -> {
             log.info("Conexion SSE completada para userId={}", userId);
-            sseEmitterRegistry.removeEmitter(userId, emitter);
+            sseConnectionRegistry.remove(userId, connection);
         });
         // Con SSE_TIMEOUT_MS = 0 este callback nunca dispara (codigo muerto deliberado).
         emitter.onTimeout(() -> {
             log.info("Timeout SSE para userId={}", userId);
-            sseEmitterRegistry.removeEmitter(userId, emitter);
+            sseConnectionRegistry.remove(userId, connection);
             emitter.complete();
         });
         emitter.onError(ex -> {
             log.error("Error en conexion SSE para userId={}: {}", userId, ex.getMessage());
-            sseEmitterRegistry.removeEmitter(userId, emitter);
+            sseConnectionRegistry.remove(userId, connection);
         });
 
         // Catch-up (fase 5, sse-multipod-fanout §6): lo generado mientras el usuario
         // estaba desconectado ya vive en Postgres como SENT (no leidas); se encola
         // por el emitter recien registrado via el propio registro — entrega LOCAL
-        // directa, NUNCA por el fanout entre pods (WebNotificationOutPort): lo
+        // directa, NUNCA por el fanout entre pods (WebNotification): lo
         // pendiente solo interesa a la conexion que acaba de abrirse en este pod.
         // Como mucho una pagina: las catchup-size no leidas MAS RECIENTES; el resto
         // sigue accesible por el GET /notifications paginado. La query devuelve
@@ -214,7 +216,7 @@ public class NotificationRestController implements NotificationsApi {
         try {
             NotificationPage pending = listNotificationsUseCase.list(
                     new ListNotificationsQuery(subUserId, "WEB", "SENT", 0, catchupSize));
-            int caughtUp = sseEmitterRegistry.catchUp(userId, pending.content().reversed());
+            int caughtUp = sseConnectionRegistry.catchUp(userId, pending.content().reversed());
             if (caughtUp > 0) {
                 log.info("Catch-up SSE: {} notificaciones no leidas encoladas para userId={}",
                         caughtUp, userId);

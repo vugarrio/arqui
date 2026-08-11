@@ -7,7 +7,7 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * Construccion del payload JSON de los eventos SSE de notificaciones.
  *
- * Extraido de WebSseNotificationOutAdapter (fase 5, sse-multipod-fanout §7) para
+ * Extraido de SseWebNotification (fase 5, sse-multipod-fanout §7) para
  * que tanto la entrega local como el publisher de fanout Redis compartan el mismo
  * formato de evento: {id, userId, channel, priority, subject, body}.
  *

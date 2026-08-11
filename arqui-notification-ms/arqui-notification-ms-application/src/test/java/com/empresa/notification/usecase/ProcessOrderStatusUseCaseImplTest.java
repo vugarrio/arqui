@@ -3,7 +3,7 @@ package com.empresa.notification.usecase;
 import com.empresa.notification.domain.model.NotificationChannel;
 import com.empresa.notification.domain.model.NotificationPriority;
 import com.empresa.notification.domain.model.NotificationStatus;
-import com.empresa.notification.output.ProcessedEventOutPort;
+import com.empresa.notification.output.ProcessedEventRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ProcessOrderStatusUseCaseImplTest {
 
     private final Set<UUID> processed = new HashSet<>();
-    private final ProcessedEventOutPort processedPort = new ProcessedEventOutPort() {
+    private final ProcessedEventRepository processedPort = new ProcessedEventRepository() {
         @Override
         public boolean alreadyProcessed(UUID eventId) {
             return processed.contains(eventId);

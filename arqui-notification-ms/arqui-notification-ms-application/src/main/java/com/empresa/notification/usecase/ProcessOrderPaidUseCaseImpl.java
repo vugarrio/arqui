@@ -5,11 +5,9 @@ import com.empresa.notification.domain.model.NotificationPriority;
 import com.empresa.notification.domain.model.NotificationStatus;
 import com.empresa.notification.domain.model.RecipientContact;
 import com.empresa.notification.domain.model.UserId;
-import com.empresa.notification.output.ProcessedEventOutPort;
-import com.empresa.notification.output.UserDirectoryOutPort;
-import lombok.RequiredArgsConstructor;
+import com.empresa.notification.output.ProcessedEventRepository;
+import com.empresa.notification.output.UserDirectory;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 /**
  * Orquestacion de la fase 3 (design-fase3 D-F3-4):
@@ -23,13 +21,19 @@ import org.springframework.stereotype.Service;
  * (reintentarlo no hara aparecer al usuario).
  */
 @Slf4j
-@Service
-@RequiredArgsConstructor
 public class ProcessOrderPaidUseCaseImpl implements ProcessOrderPaidUseCase {
 
-    private final ProcessedEventOutPort processedEventPort;
-    private final UserDirectoryOutPort userDirectoryPort;
+    private final ProcessedEventRepository processedEventPort;
+    private final UserDirectory userDirectoryPort;
     private final SendNotificationUseCase sendNotificationUseCase;
+
+    public ProcessOrderPaidUseCaseImpl(ProcessedEventRepository processedEventPort,
+                                       UserDirectory userDirectoryPort,
+                                       SendNotificationUseCase sendNotificationUseCase) {
+        this.processedEventPort = processedEventPort;
+        this.userDirectoryPort = userDirectoryPort;
+        this.sendNotificationUseCase = sendNotificationUseCase;
+    }
 
     @Override
     public Result process(ProcessOrderPaidCommand command) {

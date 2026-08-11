@@ -8,7 +8,8 @@ import com.empresa.notification.domain.model.NotificationPriority;
 import com.empresa.notification.domain.model.NotificationStatus;
 import com.empresa.notification.domain.model.RecipientContact;
 import com.empresa.notification.domain.model.UserId;
-import com.empresa.notification.output.SseEmitterRegistryPort;
+import com.empresa.notification.output.SseConnection;
+import com.empresa.notification.output.SseConnectionRegistry;
 import com.empresa.notification.rest.mapper.NotificationRestMapper;
 import com.empresa.notification.usecase.GetNotificationUseCase;
 import com.empresa.notification.usecase.ListNotificationsQuery;
@@ -25,7 +26,6 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.Instant;
 import java.util.List;
@@ -43,14 +43,14 @@ import static org.mockito.Mockito.when;
 /**
  * Test unitario del catch-up SSE (fase 5, sse-multipod-fanout §6): al abrir el
  * stream, el controller consulta las notificaciones WEB no leidas (SENT) del
- * usuario y las delega al registro LOCAL via SseEmitterRegistryPort.catchUp en
+ * usuario y las delega al registro LOCAL via SseConnectionRegistry.catchUp en
  * orden cronologico (la query devuelve DESC y el controller la invierte).
  * Entrega local directa: el catch-up nunca pasa por el fanout entre pods.
  */
 class NotificationRestControllerSseCatchUpTest {
 
     private ListNotificationsUseCase listNotificationsUseCase;
-    private SseEmitterRegistryPort sseEmitterRegistry;
+    private SseConnectionRegistry sseConnectionRegistry;
     private NotificationRestController controller;
 
     private final UUID userId = UUID.randomUUID();
@@ -58,7 +58,7 @@ class NotificationRestControllerSseCatchUpTest {
     @BeforeEach
     void setUp() {
         listNotificationsUseCase = mock(ListNotificationsUseCase.class);
-        sseEmitterRegistry = mock(SseEmitterRegistryPort.class);
+        sseConnectionRegistry = mock(SseConnectionRegistry.class);
         controller = new NotificationRestController(
                 mock(SendNotificationUseCase.class),
                 mock(SendBulkNotificationUseCase.class),
@@ -66,7 +66,7 @@ class NotificationRestControllerSseCatchUpTest {
                 listNotificationsUseCase,
                 mock(MarkNotificationAsReadUseCase.class),
                 mock(NotificationRestMapper.class),
-                sseEmitterRegistry);
+                sseConnectionRegistry);
         // Fase 6: la identidad del stream sale del sub del JWT validado, no de cabeceras
         Jwt jwt = Jwt.withTokenValue("t")
                 .header("alg", "RS256")
@@ -108,10 +108,10 @@ class NotificationRestControllerSseCatchUpTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Notification>> pendingCaptor =
                 ArgumentCaptor.forClass((Class<List<Notification>>) (Class<?>) List.class);
-        var order = inOrder(sseEmitterRegistry);
-        order.verify(sseEmitterRegistry).registerEmitter(
-                eq(userId.toString()), any(SseEmitter.class));
-        order.verify(sseEmitterRegistry).catchUp(
+        var order = inOrder(sseConnectionRegistry);
+        order.verify(sseConnectionRegistry).register(
+                eq(userId.toString()), any(SseConnection.class));
+        order.verify(sseConnectionRegistry).catchUp(
                 eq(userId.toString()), pendingCaptor.capture());
         assertThat(pendingCaptor.getValue()).containsExactly(older, newer);
     }
@@ -127,7 +127,7 @@ class NotificationRestControllerSseCatchUpTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Notification>> pendingCaptor =
                 ArgumentCaptor.forClass((Class<List<Notification>>) (Class<?>) List.class);
-        verify(sseEmitterRegistry).catchUp(eq(userId.toString()), pendingCaptor.capture());
+        verify(sseConnectionRegistry).catchUp(eq(userId.toString()), pendingCaptor.capture());
         assertThat(pendingCaptor.getValue()).isEmpty();
     }
 
@@ -142,7 +142,7 @@ class NotificationRestControllerSseCatchUpTest {
         assertThatCode(() -> controller.streamNotifications())
                 .doesNotThrowAnyException();
 
-        verify(sseEmitterRegistry).registerEmitter(eq(userId.toString()), any(SseEmitter.class));
+        verify(sseConnectionRegistry).register(eq(userId.toString()), any(SseConnection.class));
     }
 
     private Notification webSentNotification(String subject) {

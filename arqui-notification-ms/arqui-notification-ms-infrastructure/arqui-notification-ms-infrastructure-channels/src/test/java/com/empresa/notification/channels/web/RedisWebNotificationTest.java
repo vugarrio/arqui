@@ -29,13 +29,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Dobles a mano (estilo del micro, sin Mockito): un StringRedisTemplate que
  * registra los convertAndSend sin tocar ninguna conexion Redis.
  */
-class RedisPublishingWebAdapterTest {
+class RedisWebNotificationTest {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private final RecordingRedisTemplate redisTemplate = new RecordingRedisTemplate();
-    private final RedisPublishingWebAdapter adapter =
-            new RedisPublishingWebAdapter(redisTemplate, "web-notifications");
+    private final RedisWebNotification adapter =
+            new RedisWebNotification(redisTemplate, "web-notifications");
 
     @Test
     @DisplayName("push publica en el canal Redis y devuelve true (publicado, no entregado)")

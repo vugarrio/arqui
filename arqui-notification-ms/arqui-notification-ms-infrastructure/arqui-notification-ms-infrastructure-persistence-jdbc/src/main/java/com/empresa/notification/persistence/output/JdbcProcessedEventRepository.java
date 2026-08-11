@@ -1,6 +1,6 @@
 package com.empresa.notification.persistence.output;
 
-import com.empresa.notification.output.ProcessedEventOutPort;
+import com.empresa.notification.output.ProcessedEventRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -14,7 +14,7 @@ import java.util.UUID;
  */
 @Component
 @RequiredArgsConstructor
-public class ProcessedEventOutAdapter implements ProcessedEventOutPort {
+public class JdbcProcessedEventRepository implements ProcessedEventRepository {
 
     private final JdbcClient jdbcClient;
 
