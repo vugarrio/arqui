@@ -12,7 +12,10 @@ tiene un coste real o lo tendrá bajo carga.
   cerrada: notification-ms sin Spring ni Lombok más allá de `@Slf4j` en `application`, los 7
   use cases pasan a `@Bean` en `bootstrap` sin `transactional(...)` — hay I/O externo entre
   saves, envolverlo sería el antipatrón —, `SseConnection` propio sin `SseEmitter` en el
-  puerto, y los 8 puertos + 9 adaptadores renombrados a la convención `<Tecnología><Puerto>`).
+  puerto, y los 8 puertos + 9 adaptadores renombrados a la convención `<Tecnología><Puerto>`.
+  D-3 cerrada: `StockInvariantConcurrencyIT` — N checkouts concurrentes contra el mismo
+  producto nunca sobrevenden y los perdedores reciben `InsufficientStockException`, no un
+  error de lock; y dos productos cruzados bajo checkouts concurrentes no producen deadlock).
 - **Regla:** una deuda que se **cierra** (el problema deja de existir) **se borra de aquí**, no
   se marca como hecha. El histórico lo da git. Los identificadores **no se reutilizan ni se
   renumeran**: un hueco en la serie (hoy falta D-8) significa que esa deuda se cerró.
@@ -30,30 +33,8 @@ tiene un coste real o lo tendrá bajo carga.
 
 | # | Deuda | Micro(s) | Severidad | Por qué sigue abierta |
 |---|---|---|---|---|
-| [D-3](#d-3--el-invariante-de-stock-i-7-no-está-probado-bajo-concurrencia) | I-7 sin test de contención real | order-ms | **Alta** | **Nadie lo ha escrito todavía.** Sin bloqueo ni dependencia: es un IT con Testcontainers (N hilos, mismo producto). La garantía sigue descansando en revisión de código |
 | [D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) | Sin BOM, sin security-starter, sin observabilidad | catalog-ms | Media | **APARCADA — decisión, no pendiente.** Es un micro **externo**, no lo mantenemos nosotros y de momento no se adapta al estándar de arqui (2026-08-11). El coste se asume, no se resuelve |
 | [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico) | Sin `ArchitectureTest` (ArchUnit) | user-ms, notification-ms | Media | **Nadie lo ha escrito todavía.** Sin bloqueo en ninguno de los dos micros (D-1 se cerró): copiar el de order-ms y ajustar paquetes |
-
----
-
-## D-3 — El invariante de stock (I-7) no está probado bajo concurrencia
-
-**Severidad: alta** · `arqui-order-ms`
-
-`disponible = on_hand − Σ reservas ACTIVE ≥ 0` es el invariante que motivó toda la decisión 5
-(lock pesimista), y **no hay ningún test que lo ejercite con concurrencia real**. Existen
-`ExpirationConcurrencyIT` y `CouponRedemptionIT`, pero ninguno lanza N checkouts en paralelo
-sobre el mismo producto.
-
-**Por qué importa.** Es el único invariante del micro que **no se puede probar con un test de
-dominio puro**: depende del lock, del orden de adquisición y de la frontera transaccional —
-tres cosas que viven fuera del dominio. Hoy la garantía descansa en revisión de código. Y es
-justamente el invariante cuyo fallo se traduce en vender stock que no existe.
-
-**Cómo se cierra.** Un IT con Testcontainers: N hilos haciendo checkout del mismo producto
-con `on_hand` conocido, y assert de que las reservas confirmadas nunca superan `on_hand` y de
-que los perdedores reciben `InsufficientStockException` (no un error de lock). Cubre de paso
-que el orden ascendente de `productId` evita el deadlock, con dos productos cruzados.
 
 ---
 
