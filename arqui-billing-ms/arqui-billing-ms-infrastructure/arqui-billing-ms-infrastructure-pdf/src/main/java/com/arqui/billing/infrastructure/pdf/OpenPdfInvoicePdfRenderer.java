@@ -27,7 +27,7 @@ import java.time.format.DateTimeFormatter;
  * persiste binario jamás.
  */
 @Component
-public class OpenPdfInvoiceRenderer implements InvoicePdfRenderer {
+public class OpenPdfInvoicePdfRenderer implements InvoicePdfRenderer {
 
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.of("Europe/Madrid"));

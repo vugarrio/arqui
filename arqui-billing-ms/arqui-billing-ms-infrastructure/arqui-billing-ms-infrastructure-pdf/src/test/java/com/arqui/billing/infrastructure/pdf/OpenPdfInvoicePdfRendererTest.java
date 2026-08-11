@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * número, el emisor, el descuento y el total. No se valida maquetación — el PDF es
  * proyección determinista de datos (I-6), lo que importa es que los datos estén.
  */
-class OpenPdfInvoiceRendererTest {
+class OpenPdfInvoicePdfRendererTest {
 
     private static Money eur(String amount) {
         return Money.of(new BigDecimal(amount), "EUR");
@@ -44,7 +44,7 @@ class OpenPdfInvoiceRendererTest {
                         new BigDecimal("10"), eur("12.10")),
                 new SellerSnapshot("Arqui Tienda Demo S.L.", "B00000000", "Calle Falsa 123, Madrid"));
 
-        byte[] pdf = new OpenPdfInvoiceRenderer().render(invoice);
+        byte[] pdf = new OpenPdfInvoicePdfRenderer().render(invoice);
 
         assertThat(new String(pdf, 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
 
@@ -69,7 +69,7 @@ class OpenPdfInvoiceRendererTest {
                 null,
                 new SellerSnapshot("Arqui Tienda Demo S.L.", "B00000000", "Calle Falsa 123, Madrid"));
 
-        var renderer = new OpenPdfInvoiceRenderer();
+        var renderer = new OpenPdfInvoicePdfRenderer();
         String first = new PdfTextExtractor(new PdfReader(renderer.render(invoice))).getTextFromPage(1);
         String second = new PdfTextExtractor(new PdfReader(renderer.render(invoice))).getTextFromPage(1);
 

@@ -1,11 +1,19 @@
 package com.arqui.billing.bootstrap.architecture;
 
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
@@ -85,11 +93,56 @@ class ArchitectureTest {
 
     // ---------------------------------------------------------------- naming
 
+    private static final String PORT_OUT_PACKAGE = "com.arqui.billing.application.port.out..";
+
+    /** Prefijos de tecnología admitidos para adapters de salida en este micro (§5). */
+    private static final List<String> APPROVED_ADAPTER_PREFIXES = List.of("Jdbc", "OpenPdf");
+
+    /**
+     * D-12: la versión anterior acotaba por PAQUETE (infrastructure.persistence.adapter..), así
+     * que un adaptador fuera de ahí escapaba — es justo lo que le pasaba al renderer de PDF, que
+     * vive en el submódulo -pdf: al aplicar esta regla apareció con el nombre real
+     * "OpenPdfInvoiceRenderer" en vez de "OpenPdfInvoicePdfRenderer" (le faltaba "Pdf" del
+     * nombre del puerto InvoicePdfRenderer); renombrado en el mismo cambio. Esta regla
+     * selecciona por LO QUE IMPLEMENTA (cualquier interfaz de application.port.out..), no por la
+     * ubicación, y exige el nombre exacto <Tecnología><Puerto>, no solo un prefijo.
+     */
     @Test
-    void persistenceAdaptersAreNamedWithTechnologyFirst() {
-        classes().that().resideInAPackage("com.arqui.billing.infrastructure.persistence.adapter..")
-                .should().haveSimpleNameStartingWith("Jdbc")
-                .because("adapter de persistencia = Jdbc<Feature><Port> (conventions.md)")
+    void outputAdaptersAreNamedWithTechnologyFirst() {
+        classes().that().resideInAPackage("com.arqui.billing.infrastructure..")
+                .and().areNotInterfaces()
+                .and().implement(resideInAPackage(PORT_OUT_PACKAGE))
+                .should(nameExactlyMatchTechnologyPlusPort())
+                .check(billingClasses);
+    }
+
+    private static ArchCondition<JavaClass> nameExactlyMatchTechnologyPlusPort() {
+        return new ArchCondition<>("llamarse <Tecnología><NombreDelPuerto> (§5)") {
+            @Override
+            public void check(JavaClass adapter, ConditionEvents events) {
+                var outPorts = adapter.getRawInterfaces().stream()
+                        .filter(resideInAPackage(PORT_OUT_PACKAGE))
+                        .toList();
+                boolean matches = outPorts.stream().anyMatch(port -> APPROVED_ADAPTER_PREFIXES.stream()
+                        .anyMatch(prefix -> adapter.getSimpleName().equals(prefix + port.getSimpleName())));
+                String expected = outPorts.stream()
+                        .flatMap(port -> APPROVED_ADAPTER_PREFIXES.stream().map(prefix -> prefix + port.getSimpleName()))
+                        .collect(Collectors.joining(" o "));
+                events.add(new SimpleConditionEvent(adapter, matches,
+                        adapter.getSimpleName() + " debería llamarse " + expected + ", no "
+                                + adapter.getSimpleName()));
+            }
+        };
+    }
+
+    @Test
+    void outputPortsHaveNoPortSuffixOrTechnologyName() {
+        noClasses().that().resideInAPackage(PORT_OUT_PACKAGE)
+                .and().areInterfaces()
+                .should().haveSimpleNameEndingWith("Port")
+                .orShould().haveNameMatching(".*(Jdbc|Redis|Rest|Http|Kafka|Mongo|OpenPdf).*")
+                .because("el puerto de salida es capacidad de negocio, nunca tecnología ni el sufijo "
+                        + "Port/OutPort (§6.2 regla 8)")
                 .check(billingClasses);
     }
 

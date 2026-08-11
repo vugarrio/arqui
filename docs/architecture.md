@@ -187,8 +187,8 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
 | **product-ms** | `@Version` | `Product` | — | `409 CONFLICT` |
 | **billing-ms** | **Ninguna, a propósito**: el agregado es insert-only (I-3), un `@Version` haría que `save()` intentara UPDATE | — | `invoice_series` `FOR UPDATE` (numeración sin huecos, I-1) | — |
 | **notification-ms** | Ninguna. `Persistable`/`isNew` solo distingue INSERT de UPDATE con id asignado — **no es control de concurrencia** | — | — | — |
-| **user-ms** | **Ninguna** ⚠️ | — | — | last-write-wins silencioso → [deuda](technical-debt.md) |
-| **catalog-ms** | **Ninguna** ⚠️ | — | — | last-write-wins silencioso → [deuda](technical-debt.md) |
+| **user-ms** | `@Version` (cierra D-2, 2026-08-11) | `User` | — | `409 CONFLICT` |
+| **catalog-ms** | **Ninguna** ⚠️ | — | — | last-write-wins silencioso; fuera de alcance por ahora (micro externo, §0) |
 
 Dos reglas que valen para cualquier adapter nuevo:
 
@@ -198,6 +198,14 @@ Dos reglas que valen para cualquier adapter nuevo:
 - **El `FOR UPDATE` exige transacción activa.** Sin ella el lock se suelta al acabar la
   sentencia y es decorativo. La frontera transaccional la pone `BeanConfiguration` en
   `bootstrap`, no el adapter.
+
+**Límite conocido del `@Version` interno de user-ms**: protege la ventana entre el `findById`
+y el `save` dentro de una misma petición (dos escrituras casi simultáneas, reintentos, doble
+click). **No** cubre el escenario "dos pantallas abiertas y guardadas con minutos de
+diferencia" — ahí el segundo `save` relee una versión ya incrementada y detecta el conflicto
+igual, pero el cliente nunca supo que su copia estaba obsoleta hasta el 409. Cerrarlo del todo
+exige exponer `version` en el contrato REST (body o `If-Match`) y que el frontend la reenvíe;
+queda fuera de alcance a propósito, no es un olvido.
 
 ## Autenticación (estado real)
 

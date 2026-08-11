@@ -1,14 +1,20 @@
 package com.arqui.product.bootstrap.architecture;
 
 import com.arqui.product.application.port.out.messaging.ProductEventPublisher;
-import com.arqui.product.application.port.out.persistence.MasterdataReplicaRepository;
-import com.arqui.product.application.port.out.persistence.ProductRepository;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
@@ -71,13 +77,55 @@ class ArchitectureTest {
 
     // ---------------------------------------------------------------- naming
 
+    private static final String PORT_OUT_PACKAGE = "com.arqui.product.application.port.out..";
+
+    /** Prefijos de tecnología admitidos para adapters de salida en este micro (§5). */
+    private static final List<String> APPROVED_ADAPTER_PREFIXES = List.of("Jdbc", "Outbox");
+
+    /**
+     * D-12: la versión anterior enumeraba los puertos a mano (implement(ProductRepository.class)
+     * .or()...), así que un puerto nuevo nacía fuera de la regla hasta que alguien la editara.
+     * Esta selecciona por LO QUE IMPLEMENTA (cualquier interfaz de application.port.out..), no
+     * por una lista cerrada ni por el nombre — y exige el nombre exacto <Tecnología><Puerto>,
+     * no solo un prefijo: "MockBankAdapter" también empezaría por una tecnología admitida, pero
+     * no es Mock+BankPaymentGateway, así que la regla lo seguiría cazando.
+     */
     @Test
-    void persistenceAdaptersAreNamedWithTechnologyFirst() {
-        classes().that().implement(ProductRepository.class)
-                .or().implement(MasterdataReplicaRepository.class)
-                .and().resideInAPackage("com.arqui.product.infrastructure..")
-                .should().haveSimpleNameStartingWith("Jdbc")
-                .because("adapter de persistencia = Jdbc<Feature>Repository (conventions.md)")
+    void outputAdaptersAreNamedWithTechnologyFirst() {
+        classes().that().resideInAPackage("com.arqui.product.infrastructure..")
+                .and().areNotInterfaces()
+                .and().implement(resideInAPackage(PORT_OUT_PACKAGE))
+                .should(nameExactlyMatchTechnologyPlusPort())
+                .check(productClasses);
+    }
+
+    private static ArchCondition<JavaClass> nameExactlyMatchTechnologyPlusPort() {
+        return new ArchCondition<>("llamarse <Tecnología><NombreDelPuerto> (§5)") {
+            @Override
+            public void check(JavaClass adapter, ConditionEvents events) {
+                var outPorts = adapter.getRawInterfaces().stream()
+                        .filter(resideInAPackage(PORT_OUT_PACKAGE))
+                        .toList();
+                boolean matches = outPorts.stream().anyMatch(port -> APPROVED_ADAPTER_PREFIXES.stream()
+                        .anyMatch(prefix -> adapter.getSimpleName().equals(prefix + port.getSimpleName())));
+                String expected = outPorts.stream()
+                        .flatMap(port -> APPROVED_ADAPTER_PREFIXES.stream().map(prefix -> prefix + port.getSimpleName()))
+                        .collect(Collectors.joining(" o "));
+                events.add(new SimpleConditionEvent(adapter, matches,
+                        adapter.getSimpleName() + " debería llamarse " + expected + ", no "
+                                + adapter.getSimpleName()));
+            }
+        };
+    }
+
+    @Test
+    void outputPortsHaveNoPortSuffixOrTechnologyName() {
+        noClasses().that().resideInAPackage(PORT_OUT_PACKAGE)
+                .and().areInterfaces()
+                .should().haveSimpleNameEndingWith("Port")
+                .orShould().haveNameMatching(".*(Jdbc|Redis|Rest|Http|Kafka|Mongo).*")
+                .because("el puerto de salida es capacidad de negocio, nunca tecnología ni el sufijo "
+                        + "Port/OutPort (§6.2 regla 8)")
                 .check(productClasses);
     }
 

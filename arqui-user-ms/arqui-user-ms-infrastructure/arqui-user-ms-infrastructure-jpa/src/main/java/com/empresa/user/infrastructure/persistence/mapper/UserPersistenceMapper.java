@@ -21,6 +21,9 @@ public interface UserPersistenceMapper {
     @Mapping(target = "passwordHash", source = "passwordHash")
     @Mapping(target = "roles", source = "roles", qualifiedByName = "rolesToEntities")
     @Mapping(target = "status", source = "status")
+    // La versión viaja con el agregado en los dos sentidos: es lo que permite que el UPDATE
+    // compare contra la fila leída y detecte el conflicto (nunca se relee de BD antes de guardar).
+    @Mapping(target = "version", source = "version")
     UserJpaEntity toEntity(User user);
 
     @Mapping(target = "id", source = "id", qualifiedByName = "wrapUserId")
@@ -29,6 +32,7 @@ public interface UserPersistenceMapper {
     @Mapping(target = "passwordHash", source = "passwordHash")
     @Mapping(target = "roles", source = "roles", qualifiedByName = "entitiesToRoles")
     @Mapping(target = "status", source = "status")
+    @Mapping(target = "version", source = "version")
     User toDomain(UserJpaEntity entity);
 
     @Named("rolesToEntities")

@@ -4,7 +4,7 @@ Registro único de lo que sabemos que está mal o incompleto, con **por qué imp
 se cierra**. No es un backlog de mejoras ni una lista de deseos: aquí solo entra lo que ya
 tiene un coste real o lo tendrá bajo carga.
 
-- **Última revisión:** 2026-08-10 (verificada contra el código, no contra la documentación).
+- **Última revisión:** 2026-08-11 (verificada contra el código, no contra la documentación).
 - **Regla:** una deuda que se cierra **se borra de aquí**, no se marca como hecha. El
   histórico lo da git. Los identificadores **no se reutilizan ni se renumeran**: un hueco en
   la serie (hoy falta D-8) significa que esa deuda se cerró.
@@ -16,12 +16,10 @@ tiene un coste real o lo tendrá bajo carga.
 | # | Deuda | Micro(s) | Severidad |
 |---|---|---|---|
 | [D-1](#d-1--notification-ms-no-cumple-la-convención-de-capa-de-aplicación) | Anotaciones Spring en la capa de aplicación | notification-ms | **Alta** |
-| [D-2](#d-2--user-ms-y-catalog-ms-sin-control-de-concurrencia) | Sin `@Version`: last-write-wins silencioso | user-ms, catalog-ms | **Alta** |
 | [D-3](#d-3--el-invariante-de-stock-i-7-no-está-probado-bajo-concurrencia) | I-7 sin test de contención real | order-ms | **Alta** |
 | [D-5](#d-5--el-save-del-agregado-stockitem-reescribe-todas-las-reservas) | `save()` de `StockItem` reescribe todas las reservas | order-ms | Media |
 | [D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) | Sin BOM, sin security-starter, sin observabilidad | catalog-ms | Media |
 | [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico) | Sin `ArchitectureTest` (ArchUnit) | user-ms, notification-ms | Media |
-| [D-12](#d-12--las-reglas-archunit-de-naming-no-enforcean-lo-que-dicen) | Las tres reglas de naming pasan en verde sin comprobar lo que dicen | product-ms, order-ms, billing-ms | Media |
 | [D-9](#d-9--dos-apis-distintas-para-el-mismo-sql-a-mano) | `JdbcClient` vs `NamedParameterJdbcTemplate` | billing-ms | Baja |
 | [D-10](#d-10--la-identidad-de-stockmovement-la-asigna-el-adapter) | Identidad de `StockMovement` asignada en infraestructura | order-ms | Baja |
 
@@ -72,31 +70,14 @@ implementan los adapters, el acoplamiento se propaga hacia arriba, no hacia abaj
    a reescribir los 7 use cases que los referencian, así que quien cierre esta deuda tiene esos
    ficheros abiertos delante. Hacerlo en dos pasadas duplica el diff sin ganar nada.
 4. Añadir el `ArchitectureTest` (ver [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico))
-   para que no vuelva a ocurrir, con la formulación de [D-12](#d-12--las-reglas-archunit-de-naming-no-enforcean-lo-que-dicen).
+   para que no vuelva a ocurrir, con el patrón que ya usan product-ms/order-ms/billing-ms:
+   `outputAdaptersAreNamedWithTechnologyFirst` keyea por `implement(resideInAPackage(".."
+   + "application.port.out.."))` —nunca por nombre ni ubicación— y exige el nombre exacto
+   `<Tecnología><NombreDelPuerto>`, no solo un prefijo.
 
 > **Lo que NO es deuda aquí:** la **persistencia de notification-ms ya es Spring Data JDBC**
 > y cumple la convención — `spring-boot-starter-data-jdbc`, `NotificationPersistenceRepository`
 > extiende `CrudRepository`, entidad con `@Table`/`@Id`. No hay nada que migrar en esa capa.
-
----
-
-## D-2 — user-ms y catalog-ms sin control de concurrencia
-
-**Severidad: alta** · `arqui-user-ms`, `arqui-catalog-ms`
-
-Ninguna entidad JPA de los dos micros legacy lleva `@Version`. `UserJpaEntity` y
-`TipoViaEntity` no tienen columna de versión ni ningún otro mecanismo.
-
-**Por qué importa.** Dos ediciones concurrentes del mismo registro: la segunda pisa la
-primera **en silencio**, sin error ni traza. En user-ms el caso concreto son los roles — dos
-administradores editando permisos a la vez y uno de los dos cambios desaparece. Un fallo de
-permisos que no deja rastro en los logs es de los más caros de diagnosticar.
-
-**Cómo se cierra.** Por micro: `@Version` en la entidad + columna en Liquibase + traducir
-`OptimisticLockingFailureException` a `409 CONFLICT` en el `RestExceptionHandler` (user-ms
-hoy no lo maneja; copiar el de
-[product-ms](../arqui-product-ms/arqui-product-ms-infrastructure/arqui-product-ms-infrastructure-rest/src/main/java/com/arqui/product/infrastructure/rest/exception/RestExceptionHandler.java)).
-El frontend tendrá que recargar y reintentar ante el 409 — no es un cambio solo de backend.
 
 ---
 
@@ -234,46 +215,3 @@ datos.
 **Decisión consciente alternativa:** si se acepta que el movimiento nunca será referenciable,
 vale con dejarlo — pero entonces **escríbelo** en el javadoc de `StockMovement` como decisión,
 no como omisión, y cierra esta entrada.
-
----
-
-## D-12 — Las reglas ArchUnit de naming no enforcean lo que dicen
-
-**Severidad: media** · `arqui-product-ms`, `arqui-order-ms`, `arqui-billing-ms`
-
-Los tres micros de referencia tienen un test llamado `persistenceAdaptersAreNamedWithTechnologyFirst()`
-y los tres seleccionan las clases a validar de una forma distinta. Ninguna de las tres cubre lo que
-el nombre del test promete:
-
-| Micro | Cómo selecciona | Agujero |
-|---|---|---|
-| product-ms | `implement(ProductRepository.class).or().implement(MasterdataReplicaRepository.class)` | Enumera los puertos **a mano**: cada puerto nuevo nace fuera de la regla hasta que alguien edite el test |
-| order-ms | `haveSimpleNameEndingWith("Repository")` | **Tautológico**: solo mira clases que ya terminan en `Repository`, así que un adaptador mal nombrado no es seleccionado y la regla no puede fallar |
-| billing-ms | `resideInAPackage("…persistence.adapter..")` | Un adaptador colocado fuera de ese paquete escapa |
-
-**Por qué importa.** Una regla que pasa en verde sin comprobar lo que dice comprobar es peor que no
-tenerla: da confianza falsa. La prueba está en que `MockBankAdapter` convivió con la regla de
-order-ms sin que ningún test se quejara — no terminaba en `Repository`, así que era invisible.
-
-**Cómo se cierra.** Keyear por el **puerto**, no por el nombre ni por la ubicación del adaptador.
-Toda clase de infraestructura que implemente una interfaz de `..application.port.out..` está
-sujeta a la regla, se llame como se llame y esté donde esté:
-
-```java
-classes().that().resideInAPackage("..infrastructure..")
-         .and().areNotInterfaces()
-         .and().implement(resideInAPackage("..application.port.out.."))
-         .should().haveSimpleNameStartingWith("Jdbc")
-         .orShould().haveSimpleNameStartingWith("Redis")
-         .orShould().haveSimpleNameStartingWith("Outbox")
-         // … prefijos de tecnología admitidos en este micro
-         .because("adapter de salida = <Tecnología><NombrePuerto> (§5)");
-```
-
-Conviene añadir además la regla que hoy no existe en ninguno de los tres: **ningún puerto de
-`..application.port.out..` lleva sufijo `Port` ni nombre de tecnología**
-([§6.2 regla 8](hexagonal-microservices-conventions.md#62-reglas-de-código)).
-
-**Verificación de que la regla nueva sirve**: debe fallar si se revierte el renombrado de
-`MockBankPaymentGateway` a `MockBankAdapter`. Si pasa en verde con ese nombre, la regla sigue
-teniendo el agujero.

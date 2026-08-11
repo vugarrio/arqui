@@ -42,8 +42,8 @@ class LiquibaseMigrationsIntegrationTest {
 
     private static final List<String> TABLAS_ESPERADAS = List.of("users", "roles", "user_roles");
 
-    /** DDL (001) + los 4 seeds DML (101-104). Si añades un changeset, este número sube. */
-    private static final int CHANGESETS = 5;
+    /** DDL (001, 002) + los 4 seeds DML (101-104). Si añades un changeset, este número sube. */
+    private static final int CHANGESETS = 6;
 
     @Autowired
     JdbcTemplate jdbc;

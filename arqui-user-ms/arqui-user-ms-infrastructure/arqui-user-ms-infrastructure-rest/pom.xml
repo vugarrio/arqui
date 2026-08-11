@@ -52,6 +52,12 @@
             <groupId>org.mapstruct</groupId>
             <artifactId>mapstruct</artifactId>
         </dependency>
+        <!-- GlobalExceptionHandler traduce OptimisticLockingFailureException (org.springframework.dao)
+             a HTTP 409; el paquete dao vive en spring-tx -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
     </dependencies>
     <build>
         <plugins>
