@@ -13,6 +13,7 @@ import com.github.f4b6a3.uuid.UuidCreator;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.util.List;
@@ -43,7 +44,15 @@ public class JdbcPaymentIntentRepository implements PaymentIntentRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    /**
+     * Atómico por sí mismo: la raíz y sus asientos de auditoría son DOS tablas y deben
+     * confirmar juntas — un intento SUBMITTED sin su asiento sería un registro incompleto
+     * (I-13). PROPAGATION_REQUIRED: cuando el caso de uso llamante ya tiene frontera
+     * transaccional (callback, abandono) se une a ella; cuando no la tiene (StartPayment,
+     * que llama al banco entre save y save) este método es la unidad atómica.
+     */
     @Override
+    @Transactional
     public PaymentIntent save(PaymentIntent intent) {
         // La versión viaja con el agregado (0 si es nuevo → INSERT; la cargada → UPDATE con
         // detección de conflicto). Spring Data JDBC la usa para decidir INSERT vs UPDATE porque

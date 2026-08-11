@@ -25,6 +25,12 @@ import lombok.extern.slf4j.Slf4j;
  * (mismo callback repetido), se responde OK sin re-procesar. Carrera con el timer: si el
  * pedido ya expiró, el intent se autoriza y se ordena la devolución automática — el pedido
  * nunca resucita.
+ *
+ * A diferencia de StartPayment, este caso de uso SÍ lleva proxy transaccional: el pedido y
+ * el intent deben commitear juntos, o un reintento del callback vería el pedido ya no
+ * cobrable tras un fallo parcial y pediría un reembolso sobre un cobro legítimo.
+ * requestRefund() (rama de carrera con el timer) es una llamada al banco, pero el adapter la
+ * difiere a after-commit, así que no retiene la transacción esperando red.
  */
 @Slf4j
 public class HandleBankCallbackUseCaseImpl implements HandleBankCallbackUseCase {

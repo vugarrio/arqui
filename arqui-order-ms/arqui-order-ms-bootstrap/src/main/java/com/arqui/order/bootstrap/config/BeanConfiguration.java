@@ -267,14 +267,21 @@ public class BeanConfiguration {
 
     // -------------------------------------------------------- pago (módulo payment)
 
+    /**
+     * SIN proxy transaccional a propósito: entre los dos save hay una llamada HTTP al banco, y
+     * envolver todo el caso de uso mantendría la transacción —y su conexión del pool— abierta
+     * durante esa espera de red. Cada save es atómico por su cuenta (JdbcPaymentIntentRepository
+     * es @Transactional), que es lo que este caso de uso necesita: no coordina dos agregados.
+     * Además el intento en CREATED queda CONFIRMADO antes de hablar con el banco, así que un
+     * fallo a mitad deja registro del cobro en vuelo en vez de borrarlo con el rollback.
+     */
     @Bean
     public StartPaymentUseCase startPaymentUseCase(OrderRepository orderRepository,
                                                    PaymentIntentRepository paymentIntentRepository,
                                                    BankPaymentGateway bankPaymentGateway,
-                                                   Clock clock,
-                                                   PlatformTransactionManager tx) {
-        return transactional(new StartPaymentUseCaseImpl(orderRepository, paymentIntentRepository,
-                bankPaymentGateway, clock), StartPaymentUseCase.class, tx);
+                                                   Clock clock) {
+        return new StartPaymentUseCaseImpl(orderRepository, paymentIntentRepository,
+                bankPaymentGateway, clock);
     }
 
     @Bean

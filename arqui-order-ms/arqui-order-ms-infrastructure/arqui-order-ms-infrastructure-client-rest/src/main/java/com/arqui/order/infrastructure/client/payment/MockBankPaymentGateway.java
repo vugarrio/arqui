@@ -51,24 +51,35 @@ public class MockBankPaymentGateway implements BankPaymentGateway {
         // así que diferimos el disparo a after-commit — si no, hay carrera callback-vs-commit y
         // el callback busca un intento que aún no es visible (404). Mismo principio que el
         // borrado diferido del carrito (design §4.2). Sin tx activa (tests), se envía directo.
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    scheduleCallback(chargeReference, recoverableRejection);
-                }
-            });
-        } else {
-            scheduleCallback(chargeReference, recoverableRejection);
-        }
+        runAfterCommitOrNow(() -> scheduleCallback(chargeReference, recoverableRejection));
         return bankReference;
     }
 
     @Override
     public void requestRefund(PaymentIntent intent) {
-        // Mock: la devolución es inmediata y sin callback (el dominio marca REFUNDED acto seguido).
-        log.info("Banco mock: devolución solicitada para intent {} (ref {})",
-                intent.id().value(), intent.idempotencyKey());
+        // requestRefund se invoca dentro de la tx de HandleBankCallback (I-13, decisión 2 del
+        // diseño: intent y pedido comparten commit). Un banco real haría aquí una llamada
+        // bloqueante; se difiere a after-commit por el mismo motivo que submitCharge — no le
+        // decimos al banco "devuelve" antes de que nuestra propia decisión esté commiteada, y
+        // así la transacción no retiene la conexión durante la espera de red.
+        String intentId = intent.id().value().toString();
+        String idempotencyKey = intent.idempotencyKey();
+        runAfterCommitOrNow(() ->
+                log.info("Banco mock: devolución solicitada para intent {} (ref {})", intentId, idempotencyKey));
+    }
+
+    /** Ejecuta {@code action} tras el commit si hay transacción activa; si no, la ejecuta ya. */
+    private static void runAfterCommitOrNow(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
     }
 
     /** Dispara el callback firmado tras un pequeño retardo (hilo aparte: no bloquea el submit). */

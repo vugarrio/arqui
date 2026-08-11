@@ -18,6 +18,12 @@ public interface BankPaymentGateway {
      */
     String submitCharge(PaymentIntent intent);
 
-    /** Devolución (callback tardío sobre pedido EXPIRED, o cancelación en fase 3). */
+    /**
+     * Devolución (callback tardío sobre pedido EXPIRED, o cancelación en fase 3). Se invoca
+     * dentro de la transacción de HandleBankCallback (intent + pedido en un mismo commit,
+     * I-13); el adapter puede diferir la llamada real al banco a after-commit para no
+     * retener la conexión durante la espera de red ni notificar al banco antes de tener el
+     * commit local firme.
+     */
     void requestRefund(PaymentIntent intent);
 }

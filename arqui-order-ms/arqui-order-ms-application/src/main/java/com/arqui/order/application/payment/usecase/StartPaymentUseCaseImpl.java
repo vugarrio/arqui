@@ -26,6 +26,12 @@ import lombok.extern.slf4j.Slf4j;
  * el proceso muere entre submit y commit. submit() al banco va DESPUÉS del save del intento
  * en CREATED: si el envío falla, queda un intento CREATED que el timer abandonará — nunca
  * un cobro fantasma sin registro.
+ *
+ * Ese "nunca" solo se sostiene porque este caso de uso NO corre dentro de una transacción
+ * única: cada save confirma por su cuenta, así que el intento en CREATED ya está en la base
+ * cuando se llama al banco. Con una transacción envolviéndolo todo, una caída entre el cobro
+ * y el commit haría rollback del INSERT y el cobro quedaría sin rastro local. El bean se
+ * declara sin proxy en bootstrap por este motivo, no por descuido.
  */
 @Slf4j
 public class StartPaymentUseCaseImpl implements StartPaymentUseCase {

@@ -18,8 +18,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * IT del DOBLE SAVE de StartPayment (UC-06) contra Postgres real. El caso de uso guarda el
- * MISMO objeto PaymentIntent dos veces en una transacción sin reasignarlo:
+ * MISMO objeto PaymentIntent dos veces sin reasignarlo:
  *   create() → save() [INSERT, version 0→1] → submit() → save() [UPDATE, version 1].
+ *
+ * Los dos save van en transacciones SEPARADAS (el caso de uso no lleva proxy: entre ambos
+ * hay una llamada HTTP al banco que no debe correr dentro de una transacción). Que la
+ * versión sobreviva de un save al siguiente es justamente lo que este test comprueba:
+ * viaja con el agregado en memoria, no con la sesión de base de datos.
  *
  * Con el bug del optimistic locking (el adapter releía la versión de BD antes de guardar) el
  * segundo save era un INSERT con version 0 → violación de PK o fila fantasma. Tras el fix la
