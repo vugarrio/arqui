@@ -24,6 +24,11 @@
             <groupId>com.arqui.product</groupId>
             <artifactId>arqui-product-ms-application</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
 
         <!-- Relay de outbox: publica en Kafka -->
         <dependency>

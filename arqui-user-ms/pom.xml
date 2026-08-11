@@ -76,14 +76,11 @@
         </dependencies>
     </dependencyManagement>
 
-    <!-- Dependencias obligatorias en el parent que heredarán todos los módulos -->
+    <!-- Dependencias obligatorias en el parent que heredarán todos los módulos.
+         Lombok NO va aquí: si estuviera aquí, domain la tendría en su classpath. La versión
+         la fija el BOM spring-boot-dependencies (importado arriba); cada módulo que la use
+         (application, infrastructure-*) la declara sin version. -->
     <dependencies>
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <optional>true</optional>
-        </dependency>
-
         <!-- Testing Común -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

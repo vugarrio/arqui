@@ -661,13 +661,21 @@ rename sin cambio de comportamiento es ruido en el diff, no deuda).
 | `<micro>-infrastructure-*` | `domain`, `application` y sus tecnologías (incluido Lombok `@Slf4j`) | `<micro>-bootstrap` |
 | `<micro>-bootstrap` | Todos los módulos internos necesarios y Spring Boot | Ningún módulo debe depender de él |
 
-Sobre `domain` sin librerías: los 6 micros existentes tienen `com.github.f4b6a3:uuid-creator` en el
-`pom.xml` de su dominio, porque generan identidad con UUIDv7. Desde la decisión de §9.1 un micro
-nuevo no la necesita, y su regla ArchUnit debe exigir `only java..` sin excepciones. Lombok
-**nunca** entra en `domain`, tenga o no la anotación de logging: aunque el `pom.xml` raíz lo
-declare como dependencia común (heredada por todos los módulos vía Maven), `domainIsPureJava` no
-admite el paquete `lombok` ni `lombok..`, así que una anotación cualquiera de Lombok en dominio
-rompe el build igual que Spring o JPA.
+Sobre `domain` sin librerías: los 5 micros propios tienen `com.github.f4b6a3:uuid-creator` en el
+`pom.xml` de su dominio, porque generan identidad con UUIDv7 — `catalog-ms` es la excepción, su
+`domain` no declara ninguna dependencia. Desde la decisión de §9.1 un micro nuevo no necesita
+uuid-creator, y su regla ArchUnit debe exigir `only java..` sin excepciones.
+
+Lombok **nunca** entra en `domain` (decisión 2026-08-10, cierra el punto 10 de la revisión), y la
+garantía es estructural, no solo de ArchUnit: Lombok se declara en `dependencyManagement` de cada
+pom raíz, **no** en las dependencias comunes que hereda todo módulo. Un `domain` que no la declara
+explícitamente no la tiene en su classpath — `import lombok.Data` ni siquiera compila, con
+independencia de si el micro tiene o no `domainIsPureJava`. Antes de este cambio, el pom raíz de
+los 5 micros la declaraba como dependencia común, y solo `domainIsPureJava` (product-ms, order-ms,
+billing-ms) evitaba que se usara; en `user-ms` y `notification-ms` (sin esa regla, D-7) nada lo
+impedía. El pom de `notification-ms-domain` llegó a "reexcluir" Lombok con un
+`<scope>provided</scope>` que en realidad no excluía nada — redeclarar una dependencia no la
+quita del classpath; el bloque se retiró junto con este cambio, ya no hace falta.
 
 **Sobre el logging en `application` e `infrastructure` (decisión 2026-08-10, unifica los 5 micros
 propios):** el mecanismo es Lombok `@Slf4j`, no `Logger`/`LoggerFactory` a mano. Genera

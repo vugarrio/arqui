@@ -24,6 +24,11 @@
             <groupId>com.arqui.order</groupId>
             <artifactId>arqui-order-ms-application</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
 
         <!-- PaymentsController verifica la firma HMAC del callback con el HmacSigner del ACL
              del banco: el protocolo del banco lo posee el cliente saliente, no el controller -->

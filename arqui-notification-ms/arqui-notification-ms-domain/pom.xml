@@ -18,18 +18,11 @@
     <!--
         RESTRICCION CRITICA: Este modulo NO debe tener dependencias de Spring,
         Lombok ni ninguna libreria de infraestructura. Solo Java puro.
-        Lombok se excluye explicitamente sobreescribiendo la dependencia heredada
-        con scope provided para que no contamine el bytecode de dominio.
+        Lombok NO se declara aqui (esta en dependencyManagement del pom raiz, no en las
+        dependencias comunes), asi que no esta en el classpath: un @Data o @Slf4j en este
+        modulo no compilaria, no hace falta "excluirlo" a mano.
     -->
     <dependencies>
-        <!-- Excluir Lombok heredado del parent: el dominio es Java puro -->
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <scope>provided</scope>
-            <optional>true</optional>
-        </dependency>
-
         <!-- UUID v7: librería Java pura, sin dependencias de framework -->
         <dependency>
             <groupId>com.github.f4b6a3</groupId>

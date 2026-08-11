@@ -114,6 +114,16 @@
                 <version>${uuid-creator.version}</version>
             </dependency>
 
+            <!-- Lombok (optional=true, solo aporta anotaciones en compile-time). Gestionada
+                 aqui y NO en las dependencias comunes: domain no la declara y por tanto no
+                 la tiene en su classpath (@Slf4j solo en application/infrastructure). -->
+            <dependency>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok</artifactId>
+                <version>${lombok.version}</version>
+                <optional>true</optional>
+            </dependency>
+
             <!-- Swagger annotations (requeridas por el código generado del openapi-generator) -->
             <dependency>
                 <groupId>io.swagger.core.v3</groupId>
@@ -168,17 +178,10 @@
     </dependencyManagement>
 
     <!-- Dependencias comunes a todos los módulos.
-         domain NO lleva ninguna dependencia de framework en main (ArchUnit domainIsPureJava).
-         Lombok (optional=true, solo aporta anotaciones en compile-time) SI se usa desde
-         2026-08-10, para @Slf4j en application/infrastructure. -->
+         domain NO lleva ninguna dependencia de framework en main: Lombok esta en
+         dependencyManagement, no aqui, asi que solo la tienen los modulos que la declaran
+         (ademas de ArchUnit domainIsPureJava, que la prohibiria igualmente si la tuviera). -->
     <dependencies>
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <version>${lombok.version}</version>
-            <optional>true</optional>
-        </dependency>
-
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

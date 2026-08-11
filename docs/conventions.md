@@ -229,15 +229,17 @@ order-ms :8084, product-ms :8085.
   es la herramienta: se usa `SELECT … FOR UPDATE`, que **exige transacción activa** para valer
   de algo → **qué hace cada micro** en
   [architecture.md § Optimistic locking por micro](architecture.md#optimistic-locking-por-micro).
-- **Lombok**: uso acotado a `@Slf4j` en `application`/`infrastructure`, en los 6 micros
+- **Lombok**: uso acotado a `@Slf4j` en `application`/`infrastructure`, en los 5 micros propios
   (decisión 2026-08-10, unifica product-ms, order-ms y billing-ms con user-ms y
   notification-ms, que ya lo usaban; billing-ms no tenía Lombok en ningún `pom.xml` y lo
   incorpora igual que product-ms/order-ms). `domain` nunca lleva Lombok — ni `@Slf4j` ni
-  ninguna otra anotación — aunque el `pom.xml` raíz lo declare como dependencia común
-  heredada por todos los módulos: `domainIsPureJava` en ArchUnit lo bloquea igual que
-  Spring o JPA. Los Value Objects del dominio siguen siendo records, nunca `@Value`/`@Data`
-  de Lombok — eso sería justo la anotación que la regla anterior prohíbe. catalog-ms (fuera
-  de esta convención) usa Lombok más allá de `@Slf4j`; no es plantilla.
+  ninguna otra anotación —, y la garantía es estructural, no solo de ArchUnit: Lombok se
+  declara en `dependencyManagement` de cada pom raíz, no en las dependencias comunes que
+  hereda todo módulo, así que un `domain` que no la declara explícitamente no la tiene en su
+  classpath (`domainIsPureJava` en ArchUnit es el segundo guardarraíl, para product-ms,
+  order-ms y billing-ms). Los Value Objects del dominio siguen siendo records, nunca
+  `@Value`/`@Data` de Lombok — eso sería justo la anotación que la regla anterior prohíbe.
+  catalog-ms (fuera de esta convención) usa Lombok más allá de `@Slf4j`; no es plantilla.
 - Frontend oficial: `arqui-web/` (npm workspaces, React 19); su stack y estructura interna
   viven en su propio [AGENTS.md](../arqui-web/AGENTS.md), no aquí.
 - **Diagramas en Mermaid, no ASCII** (bloques ` ```mermaid `): se renderizan en GitHub, VS

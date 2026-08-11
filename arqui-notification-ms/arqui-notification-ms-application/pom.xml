@@ -21,6 +21,11 @@
             <groupId>com.empresa.notification</groupId>
             <artifactId>arqui-notification-ms-domain</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
 
         <!--
             Spring Context: solo para @Service, @Component.

@@ -24,6 +24,11 @@
             <groupId>com.arqui.billing</groupId>
             <artifactId>arqui-billing-ms-application</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
 
         <!-- Boot 4 modulariza la autoconfig de Kafka: spring-kafka a pelo NO trae
              KafkaTemplate/listener factories — hace falta el starter (como notification-ms) -->

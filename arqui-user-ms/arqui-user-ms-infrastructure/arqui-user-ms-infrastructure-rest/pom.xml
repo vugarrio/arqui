@@ -19,6 +19,11 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
             <groupId>com.empresa.user</groupId>
             <artifactId>arqui-user-ms-infrastructure-security</artifactId>
             <version>${project.version}</version>
