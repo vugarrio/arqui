@@ -1,23 +1,21 @@
 package com.arqui.order.infrastructure.persistence.stock.entity;
 
-import org.springframework.data.annotation.Id;
-import org.springframework.data.relational.core.mapping.Column;
-import org.springframework.data.relational.core.mapping.Table;
-
 import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Reserva de stock dentro del agregado StockItem (colección anidada). Tiene id propio
- * (identidad del dominio) pero pertenece al agregado: se guarda/borra con la raíz.
- * status = ACTIVE|CONFIRMED|RELEASED; expires_at solo relevante en ACTIVE.
+ * Reserva de stock (D-5): ya NO es {@code @MappedCollection} de StockItemEntity — el adapter
+ * la lee/escribe con SQL directo sobre stock_reservation (INSERT ... ON CONFLICT DO UPDATE
+ * para la escritura, SELECT ... WHERE product_id IN (:ids) para la lectura), fila a fila en
+ * vez de reescribir todo el agregado. status = ACTIVE|CONFIRMED|RELEASED; expires_at solo
+ * relevante en ACTIVE.
  */
-@Table("stock_reservation")
 public record StockReservationEntity(
-        @Id UUID id,
-        @Column("order_id") UUID orderId,
+        UUID id,
+        UUID productId,
+        UUID orderId,
         int quantity,
         String status,
-        @Column("expires_at") Instant expiresAt,
-        @Column("resolved_at") Instant resolvedAt) {
+        Instant expiresAt,
+        Instant resolvedAt) {
 }

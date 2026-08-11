@@ -4,7 +4,8 @@ Registro único de lo que sabemos que está mal o incompleto, con **por qué imp
 se cierra**. No es un backlog de mejoras ni una lista de deseos: aquí solo entra lo que ya
 tiene un coste real o lo tendrá bajo carga.
 
-- **Última revisión:** 2026-08-11 (verificada contra el código, no contra la documentación).
+- **Última revisión:** 2026-08-11 (D-5 cerrada: `StockItem` pasa a raíz plana, reservas por
+  INSERT/UPDATE directo).
 - **Regla:** una deuda que se cierra **se borra de aquí**, no se marca como hecha. El
   histórico lo da git. Los identificadores **no se reutilizan ni se renumeran**: un hueco en
   la serie (hoy falta D-8) significa que esa deuda se cerró.
@@ -17,7 +18,6 @@ tiene un coste real o lo tendrá bajo carga.
 |---|---|---|---|
 | [D-1](#d-1--notification-ms-no-cumple-la-convención-de-capa-de-aplicación) | Anotaciones Spring en la capa de aplicación | notification-ms | **Alta** |
 | [D-3](#d-3--el-invariante-de-stock-i-7-no-está-probado-bajo-concurrencia) | I-7 sin test de contención real | order-ms | **Alta** |
-| [D-5](#d-5--el-save-del-agregado-stockitem-reescribe-todas-las-reservas) | `save()` de `StockItem` reescribe todas las reservas | order-ms | Media |
 | [D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) | Sin BOM, sin security-starter, sin observabilidad | catalog-ms | Media |
 | [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico) | Sin `ArchitectureTest` (ArchUnit) | user-ms, notification-ms | Media |
 | [D-9](#d-9--dos-apis-distintas-para-el-mismo-sql-a-mano) | `JdbcClient` vs `NamedParameterJdbcTemplate` | billing-ms | Baja |
@@ -99,28 +99,6 @@ justamente el invariante cuyo fallo se traduce en vender stock que no existe.
 con `on_hand` conocido, y assert de que las reservas confirmadas nunca superan `on_hand` y de
 que los perdedores reciben `InsufficientStockException` (no un error de lock). Cubre de paso
 que el orden ascendente de `productId` evita el deadlock, con dos productos cruzados.
-
----
-
-## D-5 — El `save()` del agregado `StockItem` reescribe todas las reservas
-
-**Severidad: media** · `arqui-order-ms`
-
-`StockItemEntity` mapea las reservas como `@MappedCollection`. El `save()` de Spring Data JDBC
-sobre un agregado con colección hace **DELETE + INSERT de todos los hijos**, no un INSERT
-incremental. Y el checkout llama a `save()` **una vez por línea física**.
-
-**Por qué importa.** Un producto en campaña con 3.000 reservas activas reescribe 3.000 filas
-cada vez que alguien reserva una unidad — **dentro del lock pesimista**, es decir, alargando
-justo la sección crítica que la decisión 5 quería mantener corta. Con volumen bajo no se
-nota; el día de la campaña que motivó la decisión, sí. Es una deuda que solo se manifiesta
-cuando más caro sale.
-
-**Cómo se cierra.** Sacar `stock_reservation` del agregado: `StockItem` queda como raíz plana
-(`product_id`, `on_hand`, `version`) y las reservas se escriben con INSERT/UPDATE directos
-desde el adapter. El dominio sigue calculando `disponible` con las reservas cargadas — cambia
-cómo se persisten, no la invariante. Medir antes: si el p99 del checkout aguanta, esto puede
-esperar; lo que no debe pasar es que llegue la campaña sin haberlo medido.
 
 ---
 

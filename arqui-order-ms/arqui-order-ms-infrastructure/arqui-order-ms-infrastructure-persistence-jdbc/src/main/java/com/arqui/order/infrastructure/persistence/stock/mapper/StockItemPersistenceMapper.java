@@ -9,12 +9,16 @@ import com.arqui.order.infrastructure.persistence.stock.entity.StockReservationE
 
 import java.time.Instant;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.UUID;
 
 /**
  * Mapper explícito entity ↔ domain del agregado StockItem. Reconstitución con
  * {@link StockItem#reconstitute} / {@link StockReservation#reconstitute}: no re-valida.
  * El estado sealed de la reserva se serializa a token + expires_at/resolved_at.
+ *
+ * Raíz y reservas se mapean por separado (D-5): la raíz no lleva ya la colección anidada,
+ * el adapter combina {@code StockItemEntity} + {@code List<StockReservationEntity>} leídos
+ * por SQL directo.
  */
 public final class StockItemPersistenceMapper {
 
@@ -22,14 +26,11 @@ public final class StockItemPersistenceMapper {
     }
 
     public static StockItemEntity toEntity(StockItem item, Instant updatedAt) {
-        var reservations = item.reservations().stream()
-                .map(StockItemPersistenceMapper::toEntity)
-                .collect(Collectors.toSet());
-        return new StockItemEntity(item.productId(), item.onHand(), item.version(), updatedAt, reservations);
+        return new StockItemEntity(item.productId(), item.onHand(), item.version(), updatedAt);
     }
 
-    public static StockItem toDomain(StockItemEntity entity) {
-        List<StockReservation> reservations = entity.reservations().stream()
+    public static StockItem toDomain(StockItemEntity entity, List<StockReservationEntity> reservationEntities) {
+        List<StockReservation> reservations = reservationEntities.stream()
                 .map(StockItemPersistenceMapper::toDomain)
                 .toList();
         return StockItem.reconstitute(entity.productId(), entity.onHand(), reservations, entity.version());
@@ -37,10 +38,11 @@ public final class StockItemPersistenceMapper {
 
     // ------------------------------------------------------------------ reservas
 
-    private static StockReservationEntity toEntity(StockReservation r) {
+    public static StockReservationEntity toEntity(StockReservation r, UUID productId) {
         var state = r.state();
         return new StockReservationEntity(
                 r.id(),
+                productId,
                 r.orderId().value(),
                 r.quantity(),
                 state.label(),

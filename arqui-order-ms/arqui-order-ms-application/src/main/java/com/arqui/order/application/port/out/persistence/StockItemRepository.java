@@ -8,9 +8,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Adapter: JdbcStockItemRepository. save persiste el agregado completo (fila stock_item +
- * reservas); los movimientos van aparte ({@link StockMovementRepository}) — el caso de uso
- * los extrae con pullMovements().
+ * Adapter: JdbcStockItemRepository. save persiste la raíz (fila stock_item) y las reservas
+ * modificadas desde la última carga (D-5: {@code StockItem#pullReservationChanges()}, nunca
+ * el agregado completo); los movimientos van aparte ({@link StockMovementRepository}) — el
+ * caso de uso los extrae con pullMovements().
  */
 public interface StockItemRepository {
 

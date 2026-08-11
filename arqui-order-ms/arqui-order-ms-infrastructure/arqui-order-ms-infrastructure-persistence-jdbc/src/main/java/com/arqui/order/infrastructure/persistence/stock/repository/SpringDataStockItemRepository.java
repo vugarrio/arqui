@@ -6,13 +6,13 @@ import org.springframework.data.repository.CrudRepository;
 import java.util.UUID;
 
 /**
- * Repositorio interno del agregado StockItem. El CRUD (incluida la carga de reservas
- * anidadas por {@code @MappedCollection}) lo da Spring Data JDBC.
+ * Repositorio interno de la RAÍZ del agregado StockItem (fila stock_item, plana desde D-5).
+ * El CRUD de la raíz lo da Spring Data JDBC; las reservas ya no viajan aquí — el adapter
+ * {@code JdbcStockItemRepository} las lee/escribe con SQL directo sobre stock_reservation.
  *
- * El lock pesimista (decisión 5, I-7) NO se hace aquí: un {@code @Query} propio no
- * poblaría la colección anidada de reservas. El adapter {@code JdbcStockItemRepository}
- * adquiere el lock con un {@code SELECT ... FOR UPDATE} sobre stock_item (solo bloquea la
- * fila raíz) y luego carga el agregado COMPLETO con findById — reservas incluidas.
+ * El lock pesimista (decisión 5, I-7) NO se hace aquí: el adapter adquiere el lock con un
+ * {@code SELECT ... FOR UPDATE} sobre stock_item (solo bloquea la fila raíz) y luego carga
+ * la raíz con findById + las reservas con su propia consulta.
  */
 public interface SpringDataStockItemRepository extends CrudRepository<StockItemEntity, UUID> {
 }

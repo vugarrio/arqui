@@ -30,6 +30,13 @@ public class StockItem {
     private final List<StockMovement> pendingMovements = new ArrayList<>();
 
     /**
+     * Reservas creadas o mutadas desde la última carga (D-5): el adapter persiste SOLO estas
+     * con INSERT/UPDATE directo, no el agregado completo. reserve/confirmReservation/
+     * releaseReservation son las únicas que escriben aquí.
+     */
+    private final List<StockReservation> dirtyReservations = new ArrayList<>();
+
+    /**
      * Token de concurrencia opaco (@Version). No es lógica de negocio: solo lo transporta el
      * agregado para que el save use la versión leída al cargar, no una releída de BD. 0 en alta.
      */
@@ -88,7 +95,9 @@ public class StockItem {
         if (quantity > available()) {
             throw new InsufficientStockException(productId, quantity, available());
         }
-        reservations.add(StockReservation.active(orderId, quantity, expiresAt));
+        var reservation = StockReservation.active(orderId, quantity, expiresAt);
+        reservations.add(reservation);
+        dirtyReservations.add(reservation);
     }
 
     /** Pago autorizado (I-8, I-10): la reserva se consuma y on_hand baja (movimiento VENTA). */
@@ -97,6 +106,7 @@ public class StockItem {
                 .orElseThrow(() -> new InvalidStockOperationException(
                         "No hay reserva activa del pedido " + orderId.value() + " sobre " + productId));
         reservation.confirm(now);
+        dirtyReservations.add(reservation);
         this.onHand -= reservation.quantity();
         if (onHand < 0) {
             // No debería ocurrir si I-7 se respetó al reservar; cinturón y tirantes.
@@ -112,13 +122,23 @@ public class StockItem {
      * transacciones.
      */
     public void releaseReservation(OrderId orderId, Instant now) {
-        activeReservationOf(orderId).ifPresent(r -> r.release(now));
+        activeReservationOf(orderId).ifPresent(r -> {
+            r.release(now);
+            dirtyReservations.add(r);
+        });
     }
 
     public List<StockMovement> pullMovements() {
         var movements = List.copyOf(pendingMovements);
         pendingMovements.clear();
         return movements;
+    }
+
+    /** D-5: reservas creadas/mutadas desde la última carga. Las consume el adapter en save(). */
+    public List<StockReservation> pullReservationChanges() {
+        var changes = List.copyOf(dirtyReservations);
+        dirtyReservations.clear();
+        return changes;
     }
 
     private java.util.Optional<StockReservation> activeReservationOf(OrderId orderId) {
