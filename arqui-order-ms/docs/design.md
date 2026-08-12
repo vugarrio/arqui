@@ -86,8 +86,14 @@ arqui-order-ms/
 > El párrafo original de fase 2 decía que infrastructure iba **plano**, sin submódulos. Lo
 > superan las dos evoluciones de arriba: hoy son seis submódulos por tipo de adapter.
 
-Raíz de paquete: **`com.arqui.order`** (convención objetivo del monorepo fijada en el
-design.md de product-ms; los micros viejos no se migran). GroupId Maven: `com.arqui.order`.
+Raíz de paquete y groupId Maven **hoy**: `com.arqui.order`.
+
+> **Ya no es la convención objetivo.** Se fijó en el design.md de product-ms y quedó **revocada
+> el 2026-08-12**: `com.arqui` presupone la propiedad de `arqui.com`, que no se controla. La
+> convención vigente es `groupId` = `es.ugarrio.arqui` y paquete = `es.ugarrio.arqui.order`
+> (ver [conventions.md](../../docs/conventions.md#coordenadas-maven-y-raíces-de-paquete)). La
+> migración es [D-13](../../docs/technical-debt.md#d-13--coordenadas-maven-y-raíces-de-paquete-sin-unificar);
+> mientras no se ejecute, el código nuevo de este micro sigue usando `com.arqui.order`.
 
 ### 1.1 Java 25 en el dominio: dónde SÍ y dónde NO
 

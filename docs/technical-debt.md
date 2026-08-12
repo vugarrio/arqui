@@ -20,6 +20,11 @@ tiene un coste real o lo tendrá bajo carga.
   desviación deliberada y documentada en §0/§5, no un hueco) y en notification-ms (9 reglas,
   paridad con product-ms/order-ms/billing-ms); de paso, `NotificationPersistenceRepository`
   → `SpringDataNotificationRepository`, hallazgo nuevo que el propio test sacó a la luz).
+  **D-13 abierta**: se fija `es.ugarrio.arqui` como `groupId` único y `es.ugarrio.arqui.<contexto>`
+  como raíz de paquete, y se **revoca** `com.arqui.<contexto>` (decidida en el design.md de
+  product-ms, fase 1, y heredada por order-ms y billing-ms) porque el reverse-DNS presuponía la
+  propiedad de `arqui.com`. Se descarta de paso, por estética pura contra ~1000 ocurrencias, el
+  rename de los `artifactId` `-ms` → `-service`.
 - **Regla:** una deuda que se **cierra** (el problema deja de existir) **se borra de aquí**, no
   se marca como hecha. El histórico lo da git. Los identificadores **no se reutilizan ni se
   renumeran**: un hueco en la serie (hoy falta D-8) significa que esa deuda se cerró.
@@ -37,7 +42,83 @@ tiene un coste real o lo tendrá bajo carga.
 
 | # | Deuda | Micro(s) | Severidad | Por qué sigue abierta |
 |---|---|---|---|---|
+| [D-13](#d-13--coordenadas-maven-y-raíces-de-paquete-sin-unificar) | `groupId` y paquete no siguen la convención `es.ugarrio.arqui` | los 6 propios + platform | Media | **Alcance.** El `groupId` son 8 ficheros, pero el paquete son 541 `.java` + los `ArchitectureTest` + el component scan. Se cierra por micro, no en bloque |
 | [D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) | Sin BOM, sin security-starter, sin observabilidad | catalog-ms | Media | **APARCADA — decisión, no pendiente.** Es un micro **externo**, no lo mantenemos nosotros y de momento no se adapta al estándar de arqui (2026-08-11). El coste se asume, no se resuelve |
+
+---
+
+## D-13 — Coordenadas Maven y raíces de paquete sin unificar
+
+**Severidad: media** · los 6 micros propios + `platform`
+
+La convención está decidida y escrita en
+[conventions.md](conventions.md#coordenadas-maven-y-raíces-de-paquete): `groupId` =
+`es.ugarrio.arqui` (plano), paquete = `es.ugarrio.arqui.<contexto>`. **Hoy no la cumple ningún
+módulo**, en tres grados distintos de gravedad:
+
+| Micro | Estado actual | Gravedad |
+|---|---|---|
+| `notification-ms` | `com.empresa.notification` | **Alta** — `empresa` es el dominio de una organización real y ajena al proyecto |
+| `user-ms`, `gateway` | `com.empresa.*` | Media — placeholder genérico, no identifica a nadie |
+| `product-ms`, `order-ms`, `billing-ms`, `platform` | `com.arqui.*` | Baja — era la convención objetivo anterior, revocada el 2026-08-12 por presuponer la propiedad de `arqui.com` |
+
+**`catalog-ms` (`io.github.icesoft`) queda fuera de esta deuda**: es el caso más llamativo
+(dominio de un repo GitHub personal), pero el micro entero está aparcado por
+[D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) — es externo y no lo mantenemos. Si D-6 se
+reabre, esta migración entra en el mismo paquete de trabajo.
+
+### Estado objetivo (los 6 propios + `platform`; `catalog-ms` no entra, es de otra empresa)
+
+`artifactId` no cambia — ya es consistente en los 6. Lo que cambia es `groupId` (pasa a ser
+plano e igual en todos), `<name>` (hoy duplica el `artifactId`, pasa a prosa legible — visible
+en el banner de arranque, ver más abajo) y el paquete Java (mismo valor que el `groupId`, con
+el contexto añadido para que los 6 no colisionen en el mismo namespace):
+
+| Microservicio | `groupId` | `artifactId` (sin cambio) | `<name>` | Paquete base |
+|---|---|---|---|---|
+| Usuarios | `es.ugarrio.arqui` | `arqui-user-ms` | Arqui User Service | `es.ugarrio.arqui.user` |
+| Notificaciones | `es.ugarrio.arqui` | `arqui-notification-ms` | Arqui Notification Service | `es.ugarrio.arqui.notification` |
+| Pedidos | `es.ugarrio.arqui` | `arqui-order-ms` | Arqui Order Service | `es.ugarrio.arqui.order` |
+| Producto | `es.ugarrio.arqui` | `arqui-product-ms` | Arqui Product Service | `es.ugarrio.arqui.product` |
+| Facturación | `es.ugarrio.arqui` | `arqui-billing-ms` | Arqui Billing Service | `es.ugarrio.arqui.billing` |
+| Gateway | `es.ugarrio.arqui` | `arqui-gateway` | Arqui API Gateway | `es.ugarrio.arqui.gateway` |
+| Plataforma (BOM + starters) | `es.ugarrio.arqui` | `arqui-platform` | Arqui Platform | `es.ugarrio.arqui.platform` |
+
+> El `<name>` legible ya está en producción de forma parcial: cada micro imprime un banner
+> ASCII propio al arrancar (`src/main/resources/banner.txt`, filtrado por Maven) con este mismo
+> nombre y la versión real — ver `arqui-<micro>/[arqui-<micro>-bootstrap/]src/main/resources/banner.txt`.
+> El paquete Java de la tabla es el objetivo de D-13; hasta que se ejecute la migración, cada
+> micro sigue en su raíz actual (tabla de arriba).
+
+**Qué nos cuesta mientras siga así:**
+
+- `notification-ms` sugiere, a quien lo lea sin contexto, que el código pertenece o se publicó
+  bajo el namespace de una consultora externa. Es el único coste de los tres que no es interno.
+- Cuatro raíces conviviendo obliga a la regla "respeta la raíz del micro donde trabajas" en vez
+  de una convención única — fricción permanente para quien toca varios micros, y una decisión
+  más que tomar en cada fichero nuevo.
+
+**El coste no está donde parece.** Conviene separarlo antes de planificar:
+
+| Paso | Alcance | Riesgo |
+|---|---|---|
+| `groupId` + `<name>` legible en los `pom.xml` | 8 ficheros | Nulo — se puede hacer ya, aislado |
+| Paquete Java | **541 `.java`** en 6 micros (order-ms solo: 227) | Medio — ver los dos puntos de abajo |
+| `artifactId` `-ms` → `-service` | ~1000 ocurrencias | **No se hace.** Decisión, no pendiente: estética pura, ver conventions.md |
+
+**Cómo se cierra** — un commit por micro (`refactor(deuda): D-13, <micro>`), nunca en bloque:
+
+1. `groupId` y `<name>` de los 8 `pom.xml` primero, en su propio commit. Es independiente del
+   paquete y deja el repo consistente aunque la migración de paquetes tarde semanas.
+2. Refactor de paquete por micro, en orden de dependencia: `domain` → `application` →
+   `infrastructure` → `bootstrap`.
+3. Actualizar el `ArchitectureTest` del micro en el **mismo** commit: las reglas ArchUnit
+   referencian el paquete base y, si no se actualiza, **dejan de aplicar en silencio — no
+   fallan**. Es el punto que convierte este refactor en peligroso y no solo tedioso.
+4. Verificar que ningún evento Kafka (Outbox) serializa el FQCN en su schema. Si lo hace, es un
+   cambio de contrato entre micros, no solo de código: hay que versionar el schema.
+5. Orden sugerido: `notification-ms` (el grave) → `user-ms` + `gateway` (mismo origen) →
+   `product-ms`, `order-ms`, `billing-ms`, `platform` (cosméticos, se pueden diferir).
 
 ---
 

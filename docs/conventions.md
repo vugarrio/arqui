@@ -45,22 +45,50 @@ arqui-<micro>/
 | Identidad del agregado (UUIDv7, RFC 9562, generada en el dominio) | [§9.1](hexagonal-microservices-conventions.md#91-identificadores-uuid-v7-generado-en-el-dominio) |
 | Qué micros la cumplen y con qué desviaciones | [§0](hexagonal-microservices-conventions.md#0-alcance-a-qué-micros-aplica-hoy) |
 
-## Raíces de paquete (estado real, aún sin unificar)
+## Coordenadas Maven y raíces de paquete
 
-| Micro | Raíz |
-|---|---|
-| user-ms | `com.empresa.user` |
-| catalog-ms | `io.github.icesoft` |
-| notification-ms | `com.empresa.notification` |
-| product-ms | `com.arqui.product` |
-| order-ms | `com.arqui.order` |
-| billing-ms | `com.arqui.billing` |
+**Convención objetivo (decisión 2026-08-12).** El `groupId` es el reverse-DNS del dominio de la
+organización (`ugarrio.es`) más el producto (`arqui`), y es **el mismo para todos los micros**:
 
-Cuatro raíces distintas por origen histórico (las tres primeras) o por ser la convención
-**objetivo** elegida para los micros nuevos (`com.arqui.<contexto>`, ver `product-ms` y
-`order-ms`). Al crear código nuevo, **respeta la raíz del micro donde trabajas**; la
-unificación de las raíces antiguas sería una migración aparte, no un efecto lateral de otra
-tarea.
+| Coordenada | Regla | Ejemplo |
+|---|---|---|
+| `groupId` | `es.ugarrio.arqui` — plano, idéntico en todos los módulos del monorepo | `es.ugarrio.arqui` |
+| `artifactId` | `arqui-<contexto>-ms` (sufijo `-ms` ya consolidado; los módulos internos heredan el prefijo) | `arqui-order-ms` |
+| `<name>` | Prosa legible, no una copia del `artifactId` | `Arqui Order Service` |
+| **paquete Java** | `es.ugarrio.arqui.<contexto>` — **sí lleva el contexto**, aunque el `groupId` no | `es.ugarrio.arqui.order.domain` |
+
+> **`groupId` plano pero paquete con contexto — no es una incoherencia, es deliberado.** El
+> `groupId` identifica *quién publica* (una sola organización, un solo repo de artefactos, sin
+> ACLs por dominio: no hay nada que separar). El paquete identifica *dónde vive el código*, y ahí
+> los 6 micros **no pueden compartir namespace** o colisionan. Deriva el paquete de esta tabla,
+> nunca del `groupId`.
+
+**Por qué `groupId` único y no `es.ugarrio.arqui.<contexto>`:** un `groupId` por bounded context
+solo se gana cuando Nexus/Artifactory concede permisos de publicación por `groupId` a equipos
+distintos. Un equipo y un monorepo → coste sin retorno.
+
+**Por qué se mantiene `-ms` y no se migra a `-service`:** ambos son igualmente estándar, la
+diferencia es estética, y `-ms` ya es consistente en los 6 micros y aparece ~1000 veces en
+`docker-compose.yml`, `start-all.sh`, los `application.yml`, `.claude/settings.json` y toda la
+carpeta `docs/`. Renombrar rompe esos enlaces sin cambiar nada del sistema.
+
+### Estado real (aún sin unificar — ver [D-13](technical-debt.md#d-13--coordenadas-maven-y-raíces-de-paquete-sin-unificar))
+
+| Micro | `groupId` actual | Raíz de paquete actual | ¿Cumple? |
+|---|---|---|---|
+| user-ms | `com.empresa.user` | `com.empresa.user` | ✗ |
+| gateway | `com.empresa.gateway` | `com.empresa.gateway` | ✗ |
+| notification-ms | `com.empresa.notification` | `com.empresa.notification` | ✗ dominio de una organización ajena |
+| product-ms | `com.arqui.product` | `com.arqui.product` | ✗ |
+| order-ms | `com.arqui.order` | `com.arqui.order` | ✗ |
+| billing-ms | `com.arqui.billing` | `com.arqui.billing` | ✗ |
+| platform | `com.arqui.platform` | `com.arqui.platform` | ✗ |
+| catalog-ms | `io.github.icesoft` | `io.github.icesoft` | **Fuera de alcance** — micro externo, [D-6](technical-debt.md#d-6--catalog-ms-fuera-de-la-plataforma-común) |
+
+Hoy **ningún** módulo cumple todavía: `com.arqui.*` fue una convención objetivo anterior,
+revocada el 2026-08-12 por presuponer la propiedad de un dominio (`arqui.com`) que no se
+controla. Al crear código nuevo, **respeta la raíz del micro donde trabajas** — la unificación
+es una migración aparte (D-13), no un efecto lateral de otra tarea.
 
 ## API-first
 

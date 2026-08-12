@@ -62,6 +62,16 @@ estorbar, se parte entonces.
 
 ## 2. Raíz de paquete: `com.arqui.product`
 
+> **REVOCADO el 2026-08-12 — esta sección ya no fija la convención del monorepo.** Se decidió
+> aquí, en fase 1, y la heredaron order-ms y billing-ms; la convención vigente es ahora
+> `groupId` = `es.ugarrio.arqui` (plano) y paquete = `es.ugarrio.arqui.<contexto>`, definida en
+> [conventions.md](../../docs/conventions.md#coordenadas-maven-y-raíces-de-paquete). El párrafo
+> de abajo se conserva como registro de por qué se eligió `com.arqui` y qué argumento resultó
+> flojo: **el reverse-DNS debe salir de un dominio que se controla** (`ugarrio.es`), y "nada se
+> publica a Maven Central" justifica que la colisión no duela, no que la coordenada sea correcta.
+> La migración es [D-13](../../docs/technical-debt.md#d-13--coordenadas-maven-y-raíces-de-paquete-sin-unificar);
+> hasta que se ejecute, el código nuevo de este micro sigue en `com.arqui.product`.
+
 Las tres raíces existentes son historia, no convención (`com.empresa.user`,
 `io.github.icesoft`, `com.empresa.notification`). Para un micro nuevo elijo la que quiero
 que sea **la convención objetivo del monorepo**: `com.arqui.<contexto>`.

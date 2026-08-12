@@ -1,0 +1,16 @@
+${AnsiColor.BRIGHT_CYAN}==============================================================================
+
+            ____     _     _____  _____ __        __    _    __   __
+           / ___|   / \   |_   _|| ____|\ \      / /   / \   \ \ / /
+          | |  _   / _ \    | |  |  _|   \ \ /\ / /   / _ \   \ V /
+          | |_| | / ___ \   | |  | |___   \ V  V /   / ___ \   | |
+           \____|/_/   \_\  |_|  |_____|   \_/\_/   /_/   \_\  |_|
+
+${AnsiColor.BRIGHT_YELLOW} Microservicio: ${AnsiColor.DEFAULT}Arqui API Gateway
+${AnsiColor.BRIGHT_YELLOW} Versión App:   ${AnsiColor.DEFAULT}v@project.version@
+${AnsiColor.BRIGHT_YELLOW} Spring Boot:   ${AnsiColor.DEFAULT}v${spring-boot.version}
+${AnsiColor.BRIGHT_YELLOW} Java:          ${AnsiColor.DEFAULT}${java.version}
+${AnsiColor.BRIGHT_YELLOW} Perfil:        ${AnsiColor.DEFAULT}${spring.profiles.active:default}
+${AnsiColor.BRIGHT_YELLOW} Puerto:        ${AnsiColor.DEFAULT}${server.port}
+${AnsiColor.BRIGHT_CYAN}==============================================================================
+${AnsiColor.DEFAULT}
