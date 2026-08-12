@@ -50,8 +50,8 @@ management:
 logging:
   level:
     root: INFO
-    com.empresa.user.infrastructure.adapter.in.rest.security: DEBUG
-    com.empresa.user: DEBUG
+    es.ugarrio.arqui.user.infrastructure.adapter.in.rest.security: DEBUG
+    es.ugarrio.arqui.user: DEBUG
     # Queries SQL en una sola línea, enrutadas por el logger (no por System.out)
     "[org.hibernate.SQL]": DEBUG
     # "[org.hibernate.orm.jdbc.bind]": TRACE  # descomentar para ver valores de parámetros SQL

@@ -23,7 +23,7 @@ saberlo antes de tomar uno como ejemplo:
 | `arqui-product-ms` | ✅ Referencia | — |
 | `arqui-order-ms` | ✅ Referencia | — |
 | `arqui-billing-ms` | ✅ Referencia | — |
-| `arqui-user-ms` | ⚠️ Parcial | Boot 3.5 + JPA; declara beans sin proxy transaccional; raíz `com.empresa.user`; naming de puertos/adapters con sufijo `Port`/`Adapter` (escuela *Get Your Hands Dirty*, deliberado — ver más abajo). Con `ArchitectureTest` desde D-7 (cerrada 2026-08-12): 7 reglas, sin las 3 de naming de tecnología a propósito |
+| `arqui-user-ms` | ⚠️ Parcial | Boot 3.5 + JPA; declara beans sin proxy transaccional; raíz `es.ugarrio.arqui.user`; naming de puertos/adapters con sufijo `Port`/`Adapter` (escuela *Get Your Hands Dirty*, deliberado — ver más abajo). Con `ArchitectureTest` desde D-7 (cerrada 2026-08-12): 7 reglas, sin las 3 de naming de tecnología a propósito |
 | `arqui-notification-ms` | ✅ Referencia | Paquetes planos (`output`/`usecase`/`channels`/`messaging`/`persistence`/`rest`, sin segmento `application`/`infrastructure`/`bootstrap` literal) — funcionalmente equivalente, el `ArchitectureTest` de D-7 (cerrada 2026-08-12) está adaptado a esa forma |
 | `arqui-catalog-ms` | ❌ No la sigue | Puertos y `*UseCase` en `domain`; mediator (`SpringMediator`, `PipelineBehavior`) en `application`; `@Transactional` en los adaptadores; sin traducción de errores gRPC ([D-6](technical-debt.md#d-6--catalog-ms-fuera-de-la-plataforma-común)) |
 
