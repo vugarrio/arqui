@@ -23,8 +23,8 @@ saberlo antes de tomar uno como ejemplo:
 | `arqui-product-ms` | ✅ Referencia | — |
 | `arqui-order-ms` | ✅ Referencia | — |
 | `arqui-billing-ms` | ✅ Referencia | — |
-| `arqui-user-ms` | ⚠️ Parcial | Boot 3.5 + JPA; declara beans sin proxy transaccional; raíz `com.empresa.user`; sin suite ArchUnit ([D-7](technical-debt.md#d-7--dos-micros-sin-enforcement-arquitectónico)) |
-| `arqui-notification-ms` | ⚠️ Parcial | Sin suite ArchUnit ([D-7](technical-debt.md#d-7--dos-micros-sin-enforcement-arquitectónico)) — la capa de aplicación ya es Spring-free y el naming de puertos/adapters está alineado (D-1, cerrada 2026-08-12) |
+| `arqui-user-ms` | ⚠️ Parcial | Boot 3.5 + JPA; declara beans sin proxy transaccional; raíz `com.empresa.user`; naming de puertos/adapters con sufijo `Port`/`Adapter` (escuela *Get Your Hands Dirty*, deliberado — ver más abajo). Con `ArchitectureTest` desde D-7 (cerrada 2026-08-12): 7 reglas, sin las 3 de naming de tecnología a propósito |
+| `arqui-notification-ms` | ✅ Referencia | Paquetes planos (`output`/`usecase`/`channels`/`messaging`/`persistence`/`rest`, sin segmento `application`/`infrastructure`/`bootstrap` literal) — funcionalmente equivalente, el `ArchitectureTest` de D-7 (cerrada 2026-08-12) está adaptado a esa forma |
 | `arqui-catalog-ms` | ❌ No la sigue | Puertos y `*UseCase` en `domain`; mediator (`SpringMediator`, `PipelineBehavior`) en `application`; `@Transactional` en los adaptadores; sin traducción de errores gRPC ([D-6](technical-debt.md#d-6--catalog-ms-fuera-de-la-plataforma-común)) |
 
 **catalog-ms es un micro externo.** No es de los 5 propios, no lo mantenemos nosotros y **de
@@ -678,8 +678,8 @@ pom raíz, **no** en las dependencias comunes que hereda todo módulo. Un `domai
 explícitamente no la tiene en su classpath — `import lombok.Data` ni siquiera compila, con
 independencia de si el micro tiene o no `domainIsPureJava`. Antes de este cambio, el pom raíz de
 los 5 micros la declaraba como dependencia común, y solo `domainIsPureJava` (product-ms, order-ms,
-billing-ms) evitaba que se usara; en `user-ms` y `notification-ms` (sin esa regla, D-7) nada lo
-impedía. El pom de `notification-ms-domain` llegó a "reexcluir" Lombok con un
+billing-ms) evitaba que se usara; en `user-ms` y `notification-ms` (sin esa regla entonces — D-7,
+cerrada 2026-08-12) nada lo impedía. El pom de `notification-ms-domain` llegó a "reexcluir" Lombok con un
 `<scope>provided</scope>` que en realidad no excluía nada — redeclarar una dependencia no la
 quita del classpath; el bloque se retiró junto con este cambio, ya no hace falta.
 

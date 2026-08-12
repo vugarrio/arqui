@@ -15,7 +15,11 @@ tiene un coste real o lo tendrá bajo carga.
   puerto, y los 8 puertos + 9 adaptadores renombrados a la convención `<Tecnología><Puerto>`.
   D-3 cerrada: `StockInvariantConcurrencyIT` — N checkouts concurrentes contra el mismo
   producto nunca sobrevenden y los perdedores reciben `InsufficientStockException`, no un
-  error de lock; y dos productos cruzados bajo checkouts concurrentes no producen deadlock).
+  error de lock; y dos productos cruzados bajo checkouts concurrentes no producen deadlock.
+  D-7 cerrada: `ArchitectureTest` en user-ms (7 reglas — sin las 3 de naming de tecnología,
+  desviación deliberada y documentada en §0/§5, no un hueco) y en notification-ms (9 reglas,
+  paridad con product-ms/order-ms/billing-ms); de paso, `NotificationPersistenceRepository`
+  → `SpringDataNotificationRepository`, hallazgo nuevo que el propio test sacó a la luz).
 - **Regla:** una deuda que se **cierra** (el problema deja de existir) **se borra de aquí**, no
   se marca como hecha. El histórico lo da git. Los identificadores **no se reutilizan ni se
   renumeran**: un hueco en la serie (hoy falta D-8) significa que esa deuda se cerró.
@@ -34,7 +38,6 @@ tiene un coste real o lo tendrá bajo carga.
 | # | Deuda | Micro(s) | Severidad | Por qué sigue abierta |
 |---|---|---|---|---|
 | [D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) | Sin BOM, sin security-starter, sin observabilidad | catalog-ms | Media | **APARCADA — decisión, no pendiente.** Es un micro **externo**, no lo mantenemos nosotros y de momento no se adapta al estándar de arqui (2026-08-11). El coste se asume, no se resuelve |
-| [D-7](#d-7--dos-micros-sin-enforcement-arquitectónico) | Sin `ArchitectureTest` (ArchUnit) | user-ms, notification-ms | Media | **Nadie lo ha escrito todavía.** Sin bloqueo en ninguno de los dos micros (D-1 se cerró): copiar el de order-ms y ajustar paquetes |
 
 ---
 
@@ -69,25 +72,3 @@ Lo que queda fuera de la plataforma:
 después las señales según [observability.md](observability.md), siguiendo
 [arqui-platform/README.md](../arqui-platform/README.md). Y antes de nada, confirmar que la
 propiedad del micro ha cambiado — mientras siga siendo externo, esto no se ejecuta.
-
----
-
-## D-7 — Dos micros sin enforcement arquitectónico
-
-**Severidad: media** · `arqui-user-ms`, `arqui-notification-ms`
-
-product-ms, order-ms, billing-ms y catalog-ms tienen `ArchitectureTest` con ArchUnit
-(dominio Java puro, application sin framework, fronteras de paquete). **user-ms y
-notification-ms no tienen ninguno.**
-
-**Por qué importa.** No es teórico: notification-ms tuvo capa de aplicación con `@Service` y
-un puerto tipado con `SseEmitter` de Spring Web MVC durante meses en `main` (cerrado
-2026-08-12) — exactamente la desviación que un `ArchitectureTest` habría bloqueado en el
-primer commit. Sin el test, la convención es folclore: nada impide que vuelva a colarse.
-
-**Cómo se cierra.** Copiar el de
-[order-ms](../arqui-order-ms/arqui-order-ms-bootstrap/src/test/java/com/arqui/order/bootstrap/architecture/ArchitectureTest.java)
-y ajustar paquetes, en ambos micros. Ya no hay bloqueo en notification-ms: la capa de
-aplicación es Spring-free y el naming de puertos/adapters está alineado, así que el test
-debería pasar en verde desde el primer commit — lo que queda es escribirlo.
-

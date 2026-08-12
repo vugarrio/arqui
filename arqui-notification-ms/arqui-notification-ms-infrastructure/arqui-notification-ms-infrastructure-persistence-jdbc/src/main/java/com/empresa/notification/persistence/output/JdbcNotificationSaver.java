@@ -5,7 +5,7 @@ import com.empresa.notification.domain.model.NotificationId;
 import com.empresa.notification.output.NotificationSaver;
 import com.empresa.notification.persistence.entity.NotificationEntity;
 import com.empresa.notification.persistence.mapper.NotificationPersistenceMapper;
-import com.empresa.notification.persistence.repository.NotificationPersistenceRepository;
+import com.empresa.notification.persistence.repository.SpringDataNotificationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class JdbcNotificationSaver implements NotificationSaver {
 
-    private final NotificationPersistenceRepository repository;
+    private final SpringDataNotificationRepository repository;
     private final NotificationPersistenceMapper mapper;
 
     @Override

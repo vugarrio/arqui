@@ -5,7 +5,7 @@ import com.empresa.notification.domain.model.NotificationId;
 import com.empresa.notification.domain.model.UserId;
 import com.empresa.notification.output.NotificationFinder;
 import com.empresa.notification.persistence.mapper.NotificationPersistenceMapper;
-import com.empresa.notification.persistence.repository.NotificationPersistenceRepository;
+import com.empresa.notification.persistence.repository.SpringDataNotificationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -21,7 +21,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class JdbcNotificationFinder implements NotificationFinder {
 
-    private final NotificationPersistenceRepository repository;
+    private final SpringDataNotificationRepository repository;
     private final NotificationPersistenceMapper mapper;
 
     @Override

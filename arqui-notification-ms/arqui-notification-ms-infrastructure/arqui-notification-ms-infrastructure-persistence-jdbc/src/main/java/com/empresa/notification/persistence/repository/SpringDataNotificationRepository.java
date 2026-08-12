@@ -17,7 +17,7 @@ import java.util.UUID;
  * Para filtros complejos en produccion se recomienda QueryDSL o jOOQ.
  */
 @Repository
-public interface NotificationPersistenceRepository extends CrudRepository<NotificationEntity, UUID> {
+public interface SpringDataNotificationRepository extends CrudRepository<NotificationEntity, UUID> {
 
     @Query("""
             SELECT * FROM notifications
