@@ -93,4 +93,4 @@ springdoc:
 
 logging:
   level:
-    com.arqui.product: INFO
+    es.ugarrio.arqui.product: INFO

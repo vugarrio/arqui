@@ -30,7 +30,7 @@ spring:
 
 logging:
   level:
-    com.arqui.product: DEBUG
+    es.ugarrio.arqui.product: DEBUG
 
 # Telemetría → contenedor lgtm del compose (Grafana en http://localhost:3000). Para
 # desactivar una señal en local basta poner su enabled a false. Solo métricas tiene

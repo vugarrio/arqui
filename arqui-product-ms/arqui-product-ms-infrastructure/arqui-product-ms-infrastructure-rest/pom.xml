@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.arqui.product</groupId>
+        <groupId>es.ugarrio.arqui</groupId>
         <artifactId>arqui-product-ms-infrastructure</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
@@ -17,11 +17,11 @@
 
     <dependencies>
         <dependency>
-            <groupId>com.arqui.product</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-product-ms-domain</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.product</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-product-ms-application</artifactId>
         </dependency>
         <dependency>
@@ -50,7 +50,7 @@
         <!-- CurrentUser.fromContext() como actor de auditoria (fase 6): la identidad
              sale del JWT validado, no de la cabecera x-user-id -->
         <dependency>
-            <groupId>com.arqui.platform</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-security-starter</artifactId>
         </dependency>
 
@@ -80,8 +80,8 @@
                         <configuration>
                             <inputSpec>${project.basedir}/src/main/resources/openapi/product-api.yaml</inputSpec>
                             <generatorName>spring</generatorName>
-                            <apiPackage>com.arqui.product.infrastructure.rest.api</apiPackage>
-                            <modelPackage>com.arqui.product.infrastructure.rest.model</modelPackage>
+                            <apiPackage>es.ugarrio.arqui.product.infrastructure.rest.api</apiPackage>
+                            <modelPackage>es.ugarrio.arqui.product.infrastructure.rest.model</modelPackage>
                             <configOptions>
                                 <delegatePattern>false</delegatePattern>
                                 <interfaceOnly>true</interfaceOnly>

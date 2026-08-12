@@ -53,5 +53,5 @@ management:
 
 logging:
   level:
-    com.arqui.billing: DEBUG
+    es.ugarrio.arqui.billing: DEBUG
     org.apache.kafka: WARN

@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.arqui.product</groupId>
+        <groupId>es.ugarrio.arqui</groupId>
         <artifactId>arqui-product-ms</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
@@ -18,15 +18,15 @@
     <dependencies>
         <!-- El bootstrap ensambla el grafo completo: todos los adapters en el classpath -->
         <dependency>
-            <groupId>com.arqui.product</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-product-ms-infrastructure-persistence-jdbc</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.product</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-product-ms-infrastructure-messaging</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.product</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-product-ms-infrastructure-rest</artifactId>
         </dependency>
 
@@ -41,7 +41,7 @@
              unico. El chain propio de SecurityConfig se conserva (superficie publica
              /published + entry points JSON); el del starter se retira solo. -->
         <dependency>
-            <groupId>com.arqui.platform</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-security-starter</artifactId>
         </dependency>
 
@@ -121,7 +121,7 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>${spring-boot.version}</version>
                 <configuration>
-                    <mainClass>com.arqui.product.bootstrap.ProductMsApplication</mainClass>
+                    <mainClass>es.ugarrio.arqui.product.bootstrap.ProductMsApplication</mainClass>
                 </configuration>
                 <executions>
                     <execution>

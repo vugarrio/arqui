@@ -102,5 +102,5 @@ springdoc:
 
 logging:
   level:
-    com.arqui.billing: INFO
+    es.ugarrio.arqui.billing: INFO
     org.apache.kafka: WARN

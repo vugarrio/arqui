@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.arqui.order</groupId>
+    <groupId>es.ugarrio.arqui</groupId>
     <artifactId>arqui-order-ms</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
@@ -16,8 +16,8 @@
         SIN MapStruct: records y código explícito para mapeo.
         Lombok SI se usa (alineado con product-ms, decisión 2026-07-15): solo @Slf4j
         para logging en la capa de aplicación, ver conventions.md.
-        Raíz de paquete: com.arqui.order (convención objetivo del monorepo, fijada en
-        arqui-product-ms/docs/design.md sección 2).
+        Raíz de paquete: es.ugarrio.arqui.order (convención del monorepo, docs/conventions.md;
+        D-13 migró desde com.arqui.order, revocado el 2026-08-12).
         La frontera interna del módulo `payment` es un PAQUETE vigilado por ArchUnit
         (docs/design.md sección 1), no un módulo Maven propio.
     -->
@@ -64,7 +64,7 @@
             <!-- Plataforma arqui (fase 6): fija las versiones de la familia de starters;
                  los modulos los declaran SIN version (arqui-platform/README.md) -->
             <dependency>
-                <groupId>com.arqui.platform</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-platform-bom</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
                 <type>pom</type>
@@ -73,42 +73,42 @@
 
             <!-- Módulos internos -->
             <dependency>
-                <groupId>com.arqui.order</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-order-ms-domain</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.order</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-order-ms-application</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.order</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-order-ms-infrastructure-persistence-jdbc</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.order</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-order-ms-infrastructure-persistence-redis</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.order</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-order-ms-infrastructure-messaging</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.order</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-order-ms-infrastructure-rest</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.order</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-order-ms-infrastructure-client-rest</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.order</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-order-ms-infrastructure-scheduling</artifactId>
                 <version>${project.version}</version>
             </dependency>

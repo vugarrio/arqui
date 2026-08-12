@@ -61,5 +61,5 @@ management:
 
 logging:
   level:
-    com.arqui.order: DEBUG
+    es.ugarrio.arqui.order: DEBUG
     org.apache.kafka: WARN

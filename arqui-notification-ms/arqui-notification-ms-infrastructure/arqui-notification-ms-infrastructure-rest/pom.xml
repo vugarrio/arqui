@@ -65,7 +65,7 @@
 
         <!-- Identidad del token (fase 6): CurrentUser + @PreAuthorize; version via BOM -->
         <dependency>
-            <groupId>com.arqui.platform</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-security-starter</artifactId>
         </dependency>
 

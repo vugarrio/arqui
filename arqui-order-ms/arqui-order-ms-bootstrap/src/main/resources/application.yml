@@ -134,5 +134,5 @@ springdoc:
 
 logging:
   level:
-    com.arqui.order: INFO
+    es.ugarrio.arqui.order: INFO
     org.apache.kafka: WARN

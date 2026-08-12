@@ -45,7 +45,7 @@
              + CurrentUser. Sustituye a starter-security/oauth2-resource-server directos
              y al SecurityConfig local (su chain era identico al del starter). -->
         <dependency>
-            <groupId>com.arqui.platform</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-security-starter</artifactId>
         </dependency>
 

@@ -58,7 +58,7 @@
             <!-- Plataforma arqui (fase 6): fija las versiones de la familia de starters;
                  los modulos los declaran SIN version (arqui-platform/README.md) -->
             <dependency>
-                <groupId>com.arqui.platform</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-platform-bom</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
                 <type>pom</type>

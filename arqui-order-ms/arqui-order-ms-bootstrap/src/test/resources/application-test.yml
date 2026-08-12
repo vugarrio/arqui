@@ -26,5 +26,5 @@ order:
 
 logging:
   level:
-    com.arqui.order: INFO
+    es.ugarrio.arqui.order: INFO
     liquibase: WARN

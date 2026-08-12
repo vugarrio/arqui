@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.arqui.order</groupId>
+        <groupId>es.ugarrio.arqui</groupId>
         <artifactId>arqui-order-ms</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
@@ -18,27 +18,27 @@
     <dependencies>
         <!-- El bootstrap ensambla el grafo completo -->
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-infrastructure-persistence-jdbc</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-infrastructure-persistence-redis</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-infrastructure-messaging</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-infrastructure-rest</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-infrastructure-client-rest</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-infrastructure-scheduling</artifactId>
         </dependency>
 
@@ -53,7 +53,7 @@
              unico. El chain propio de SecurityConfig se conserva (matchers por rol y
              entry points JSON); el del starter se retira solo. -->
         <dependency>
-            <groupId>com.arqui.platform</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-security-starter</artifactId>
         </dependency>
 
@@ -188,7 +188,7 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>${spring-boot.version}</version>
                 <configuration>
-                    <mainClass>com.arqui.order.bootstrap.OrderMsApplication</mainClass>
+                    <mainClass>es.ugarrio.arqui.order.bootstrap.OrderMsApplication</mainClass>
                 </configuration>
                 <executions>
                     <execution>

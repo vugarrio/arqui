@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.arqui.product</groupId>
+        <groupId>es.ugarrio.arqui</groupId>
         <artifactId>arqui-product-ms-infrastructure</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
@@ -17,11 +17,11 @@
 
     <dependencies>
         <dependency>
-            <groupId>com.arqui.product</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-product-ms-domain</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.product</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-product-ms-application</artifactId>
         </dependency>
         <dependency>
@@ -51,12 +51,12 @@
         <!-- Los ITs de outbox usan el JdbcProductRepository real y el schema-test.sql +
              TestInfrastructureApplication compartidos por el test-jar de persistence -->
         <dependency>
-            <groupId>com.arqui.product</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-product-ms-infrastructure-persistence-jdbc</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>com.arqui.product</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-product-ms-infrastructure-persistence-jdbc</artifactId>
             <type>test-jar</type>
             <scope>test</scope>

@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.arqui.billing</groupId>
+        <groupId>es.ugarrio.arqui</groupId>
         <artifactId>arqui-billing-ms</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
@@ -18,19 +18,19 @@
     <dependencies>
         <!-- El bootstrap ensambla el grafo completo: todos los adapters en el classpath -->
         <dependency>
-            <groupId>com.arqui.billing</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-billing-ms-infrastructure-persistence-jdbc</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.billing</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-billing-ms-infrastructure-messaging</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.billing</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-billing-ms-infrastructure-rest</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.billing</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-billing-ms-infrastructure-pdf</artifactId>
         </dependency>
 
@@ -45,7 +45,7 @@
              unico. El chain propio de SecurityConfig se conserva (listado ADMIN en la
              chain + entry points JSON); el del starter se retira solo. -->
         <dependency>
-            <groupId>com.arqui.platform</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-security-starter</artifactId>
         </dependency>
 
@@ -129,7 +129,7 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>${spring-boot.version}</version>
                 <configuration>
-                    <mainClass>com.arqui.billing.bootstrap.BillingMsApplication</mainClass>
+                    <mainClass>es.ugarrio.arqui.billing.bootstrap.BillingMsApplication</mainClass>
                 </configuration>
                 <executions>
                     <execution>

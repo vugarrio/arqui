@@ -1,6 +1,6 @@
 package es.ugarrio.arqui.notification.rest.controller;
 
-import com.arqui.platform.security.CurrentUser;
+import es.ugarrio.arqui.platform.security.CurrentUser;
 import es.ugarrio.arqui.notification.domain.exception.NotificationNotFoundException;
 import es.ugarrio.arqui.notification.domain.model.Notification;
 import es.ugarrio.arqui.notification.domain.model.NotificationId;
