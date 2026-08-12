@@ -21,6 +21,15 @@
                 <artifactId>arqui-security-starter</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
+            <!-- Protobuf: fuerza versión que no usa sun.misc.Unsafe deprecado en Java 25+.
+                 Viene transitiva de opentelemetry-proto (usado en micrometer-registry-otlp
+                 del starter de OpenTelemetry). La versión por defecto 4.34.2 genera warnings
+                 de deprecación en Java 25; la 4.28.2+ resuelve el problema. -->
+            <dependency>
+                <groupId>com.google.protobuf</groupId>
+                <artifactId>protobuf-java</artifactId>
+                <version>4.28.2</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 

@@ -162,6 +162,15 @@
                 <scope>import</scope>
             </dependency>
 
+            <!-- Override: protobuf-java sin Unsafe deprecado en Java 25+.
+                 Spring Boot BOM 4.1.0 especifica 4.34.2 que usa sun.misc.Unsafe.
+                 Forzar 4.28.2+ que lo evita (viene transitiva de opentelemetry-proto). -->
+            <dependency>
+                <groupId>com.google.protobuf</groupId>
+                <artifactId>protobuf-java</artifactId>
+                <version>4.28.2</version>
+            </dependency>
+
             <!-- ArchUnit: fronteras hexagonales y naming -->
             <dependency>
                 <groupId>com.tngtech.archunit</groupId>
