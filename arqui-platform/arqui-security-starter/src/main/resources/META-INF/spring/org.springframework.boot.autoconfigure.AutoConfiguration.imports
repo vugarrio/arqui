@@ -1,2 +1,2 @@
-com.arqui.platform.security.ArquiSecurityAutoConfiguration
-com.arqui.platform.security.ArquiSecurityWebMvcConfiguration
+es.ugarrio.arqui.platform.security.ArquiSecurityAutoConfiguration
+es.ugarrio.arqui.platform.security.ArquiSecurityWebMvcConfiguration
