@@ -23,7 +23,7 @@ Debe residir en una carpeta común (ej. `src/main/resources/avro/`) para generar
 
 ```json
 {
-  "namespace": "com.empresa.servicio.infrastructure.adapter.out.messaging.event",
+  "namespace": "es.ugarrio.arqui.servicio.infrastructure.adapter.out.messaging.event",
   "type": "record",
   "name": "OrderCreatedAvroEvent",
   "fields": [

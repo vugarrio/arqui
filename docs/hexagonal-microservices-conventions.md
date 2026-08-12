@@ -304,7 +304,7 @@ Notas sobre esta estructura:
 
 - **`infrastructure` es un POM agregador con un submódulo por adapter o capacidad** (decisión PO
   2026-07-11, los 6 micros). Los paquetes Java **no** cambian por trocear: `JdbcUserRepository`
-  vive en `com.arqui.users.infrastructure.persistence.adapter` aunque su módulo Maven se llame
+  vive en `es.ugarrio.arqui.user.infrastructure.persistence.adapter` aunque su módulo Maven se llame
   `…-persistence-jdbc`. Las dependencias entre submódulos son unidireccionales, sin ciclos.
 - **Un submódulo por TIPO DE ADAPTER, nunca por dominio.** `-persistence`, `-rest`,
   `-client-rest`, `-messaging`, y los que cada micro necesite por capacidad **técnica**:
@@ -1049,7 +1049,7 @@ módulo `-api-common` compartido con REST.
    package arqui.users.user.v1;              // contrato público, versionado
 
    option java_multiple_files = true;
-   option java_package = "com.arqui.users.infrastructure.grpc.proto";  // detalle interno
+   option java_package = "es.ugarrio.arqui.user.infrastructure.grpc.proto";  // detalle interno
    ```
 
    Poner el paquete Java del proveedor como `package` del proto —lo que hace catalog-ms— significa

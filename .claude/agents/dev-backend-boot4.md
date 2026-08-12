@@ -38,7 +38,7 @@ Reglas de los submódulos de infrastructure (referencia real: product-ms y order
 
 - **Un submódulo por adapter/capacidad técnica**; el POM `-infrastructure` es solo agregador
   (`packaging: pom`), no lleva código. Los paquetes Java NO cambian por trocear
-  (`com.arqui.<ctx>.infrastructure.<adapter>...`).
+  (`es.ugarrio.arqui.<ctx>.infrastructure.<adapter>...`).
 - **Codegen OpenAPI**: vive en `-rest` por defecto; si otro submódulo necesita los DTOs
   generados, se extrae a un submódulo `-api` del que dependen ambos (así lo hace order-ms:
   `payment` y `rest` consumen los DTOs → sin `-api` habría ciclo).
@@ -50,10 +50,12 @@ Reglas de los submódulos de infrastructure (referencia real: product-ms y order
 Dirección de dependencias (el compilador es la policía):
 `domain ← application ← infrastructure-* ← bootstrap`
 
-Paquetes (raíz de la línea nueva: `com.arqui.<ctx>`; en micros existentes respeta su raíz):
+Paquetes (raíz de la línea nueva: `es.ugarrio.arqui.<ctx>`, groupId Maven plano `es.ugarrio.arqui`
+para todos los micros — ver [conventions.md](../../docs/conventions.md#coordenadas-maven-y-raíces-de-paquete);
+en micros existentes respeta su raíz):
 
 ```
-com.arqui.<ctx>.application/
+es.ugarrio.arqui.<ctx>.application/
 ├── port/in/<feature>/        interfaces <Action><Feature>UseCase (una por caso de uso)
 ├── port/out/<capacidad>/     <Feature>Repository, <Feature>EventPublisher, … (por intención)
 ├── <feature>/command/        records de entrada (XxxCommand, XxxSearchCriteria)
@@ -61,7 +63,7 @@ com.arqui.<ctx>.application/
 ├── <feature>/usecase/        <Action><Feature>UseCaseImpl — SIN @Service ni @Transactional
 └── common/                   tipos compartidos (PageResult<T>)
 
-com.arqui.<ctx>.infrastructure/
+es.ugarrio.arqui.<ctx>.infrastructure/
 ├── rest/controller/          <Feature>Controller implementa la interfaz generada por OpenAPI
 ├── rest/mapper/              DTO ↔ command/domain (explícito, a mano)
 ├── rest/exception/           @RestControllerAdvice con errores estandarizados
@@ -71,7 +73,7 @@ com.arqui.<ctx>.infrastructure/
 ├── persistence/mapper/       entity ↔ domain (explícito, a mano)
 └── messaging/                outbox relay, publishers, consumers Kafka
 
-com.arqui.<ctx>.bootstrap/
+es.ugarrio.arqui.<ctx>.bootstrap/
 ├── <Ctx>Application           @SpringBootApplication
 └── config/                    BeanConfiguration (wiring use cases + @Transactional), seguridad
 ```

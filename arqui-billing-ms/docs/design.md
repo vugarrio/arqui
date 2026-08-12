@@ -20,7 +20,7 @@
 - **Stack**: Java 25 · Spring Boot 4.1 · Spring Data JDBC · records y código explícito;
   Lombok solo `@Slf4j` en `application`/`infrastructure` (decisión 2026-08-10, supersede el
   "sin Lombok" de esta sección — `domain` sigue sin ninguna anotación de Lombok). Raíz de
-  paquetes `com.arqui.billing`. Puerto **:8086**. BD lógica **`billingdb`**.
+  paquetes `es.ugarrio.arqui.billing`. Puerto **:8086**. BD lógica **`billingdb`**.
 - **Estructura aprobada (PO 2026-07-06/11)**: estilo user-ms — domain solo modelo puro;
   ports en `application/port/in|out`; casos de uso por feature (`usecase` + `command`);
   `XxxUseCaseImpl`; infrastructure SIEMPRE en submódulos Maven. Referencias vivas:
@@ -47,9 +47,9 @@ arqui-billing-ms/
 ## 2. Paquetes
 
 ```
-com.arqui.billing.domain/            Invoice, InvoiceNumber, InvoiceLine, TaxLine,
+es.ugarrio.arqui.billing.domain/            Invoice, InvoiceNumber, InvoiceLine, TaxLine,
                                      DiscountSnapshot, SellerSnapshot, InvoiceId + excepciones
-com.arqui.billing.application/
+es.ugarrio.arqui.billing.application/
   port/in/                           IssueInvoiceUseCase, GetInvoiceUseCase,
                                      ListInvoicesUseCase, RenderInvoicePdfUseCase
   port/out/                          InvoiceRepository, InvoiceNumberSequence,

@@ -47,8 +47,9 @@ arqui-<micro>/
 
 ## Coordenadas Maven y raíces de paquete
 
-**Convención objetivo (decisión 2026-08-12).** El `groupId` es el reverse-DNS del dominio de la
-organización (`ugarrio.es`) más el producto (`arqui`), y es **el mismo para todos los micros**:
+**Convención vigente (decisión 2026-08-12, D-13, aplicada a los 7 módulos propios).** El
+`groupId` es el reverse-DNS del dominio de la organización (`ugarrio.es`) más el producto
+(`arqui`), y es **el mismo para todos los micros**:
 
 | Coordenada | Regla | Ejemplo |
 |---|---|---|
@@ -72,23 +73,31 @@ diferencia es estética, y `-ms` ya es consistente en los 6 micros y aparece ~10
 `docker-compose.yml`, `start-all.sh`, los `application.yml`, `.claude/settings.json` y toda la
 carpeta `docs/`. Renombrar rompe esos enlaces sin cambiar nada del sistema.
 
-### Estado real (aún sin unificar — ver [D-13](technical-debt.md#d-13--coordenadas-maven-y-raíces-de-paquete-sin-unificar))
+### Estado por microservicio (vigente desde el 2026-08-12 — D-13 cerrada)
 
-| Micro | `groupId` actual | Raíz de paquete actual | ¿Cumple? |
-|---|---|---|---|
-| user-ms | `com.empresa.user` | `com.empresa.user` | ✗ |
-| gateway | `com.empresa.gateway` | `com.empresa.gateway` | ✗ |
-| notification-ms | `com.empresa.notification` | `com.empresa.notification` | ✗ dominio de una organización ajena |
-| product-ms | `com.arqui.product` | `com.arqui.product` | ✗ |
-| order-ms | `com.arqui.order` | `com.arqui.order` | ✗ |
-| billing-ms | `com.arqui.billing` | `com.arqui.billing` | ✗ |
-| platform | `com.arqui.platform` | `com.arqui.platform` | ✗ |
-| catalog-ms | `io.github.icesoft` | `io.github.icesoft` | **Fuera de alcance** — micro externo, [D-6](technical-debt.md#d-6--catalog-ms-fuera-de-la-plataforma-común) |
+`artifactId` no cambió — ya era consistente en los 6 antes de D-13. Lo que cambió es `groupId`
+(pasa a ser plano e igual en todos), `<name>` (prosa legible, visible también en el banner de
+arranque de cada micro — `src/main/resources/banner.txt`) y el paquete Java (mismo valor que el
+`groupId`, con el contexto añadido para que los 6 no colisionen en el mismo namespace):
 
-Hoy **ningún** módulo cumple todavía: `com.arqui.*` fue una convención objetivo anterior,
-revocada el 2026-08-12 por presuponer la propiedad de un dominio (`arqui.com`) que no se
-controla. Al crear código nuevo, **respeta la raíz del micro donde trabajas** — la unificación
-es una migración aparte (D-13), no un efecto lateral de otra tarea.
+| Microservicio | `groupId` | `artifactId` | `<name>` | Paquete base |
+|---|---|---|---|---|
+| Usuarios | `es.ugarrio.arqui` | `arqui-user-ms` | Arqui User Service | `es.ugarrio.arqui.user` |
+| Notificaciones | `es.ugarrio.arqui` | `arqui-notification-ms` | Arqui Notification Service | `es.ugarrio.arqui.notification` |
+| Pedidos | `es.ugarrio.arqui` | `arqui-order-ms` | Arqui Order Service | `es.ugarrio.arqui.order` |
+| Producto | `es.ugarrio.arqui` | `arqui-product-ms` | Arqui Product Service | `es.ugarrio.arqui.product` |
+| Facturación | `es.ugarrio.arqui` | `arqui-billing-ms` | Arqui Billing Service | `es.ugarrio.arqui.billing` |
+| Gateway | `es.ugarrio.arqui` | `arqui-gateway` | Arqui API Gateway | `es.ugarrio.arqui.gateway` |
+| Plataforma (BOM + starters) | `es.ugarrio.arqui` | `arqui-platform` | Arqui Platform | `es.ugarrio.arqui.platform` |
+
+**Catálogo queda fuera de esta tabla, no solo de la migración**: `io.github.icesoft` /
+`catalog-service` / `io.github.icesoft.catalog` es un microservicio **externo** que no
+mantenemos ([D-6](technical-debt.md#d-6--catalog-ms-fuera-de-la-plataforma-común)) — no se
+toca ni su `groupId` ni su paquete, y no cuenta como excepción a esta convención.
+
+**Para un micro nuevo:** copia la fila del que más se parezca (mismo `groupId` plano, paquete
+`es.ugarrio.arqui.<contexto-nuevo>`, `artifactId` `arqui-<contexto-nuevo>-ms`) y añade una fila
+aquí. No hace falta ninguna otra decisión — la convención ya está cerrada.
 
 ## API-first
 

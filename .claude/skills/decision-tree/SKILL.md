@@ -63,7 +63,7 @@ Evalúa el contexto del servicio y emite una recomendación con criterio senior,
 Cuando el equipo es pequeño pero quieres enforcement automatizado:
 
 ```java
-@AnalyzeClasses(packages = "com.empresa.servicio")
+@AnalyzeClasses(packages = "es.ugarrio.arqui.servicio")
 class ArchitectureRulesTest {
 
     @ArchTest

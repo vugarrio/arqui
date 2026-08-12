@@ -33,7 +33,7 @@ negocio, no es plataforma.
    <dependencyManagement>
        <dependencies>
            <dependency>
-               <groupId>com.arqui.platform</groupId>
+               <groupId>es.ugarrio.arqui</groupId>
                <artifactId>arqui-platform-bom</artifactId>
                <version>0.1.0-SNAPSHOT</version>
                <type>pom</type>
@@ -48,7 +48,7 @@ negocio, no es plataforma.
 
    ```xml
    <dependency>
-       <groupId>com.arqui.platform</groupId>
+       <groupId>es.ugarrio.arqui</groupId>
        <artifactId>arqui-security-starter</artifactId>
    </dependency>
    ```
