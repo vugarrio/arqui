@@ -110,7 +110,7 @@ public sealed interface NotificationStatus
 
 ## Casos de uso
 
-Package: `com.empresa.notification.usecase`
+Package: `es.ugarrio.arqui.notification.usecase`
 
 | Puerto IN (interfaz) | Implementación | Descripción |
 |---|---|---|
@@ -124,7 +124,7 @@ Package: `com.empresa.notification.usecase`
 
 ## Puertos OUT
 
-Package: `com.empresa.notification.output`
+Package: `es.ugarrio.arqui.notification.output`
 
 **Persistencia:**
 - `SaveNotificationOutPort` — persistir/actualizar una notificación

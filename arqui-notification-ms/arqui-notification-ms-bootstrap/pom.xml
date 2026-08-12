@@ -118,7 +118,7 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>${spring-boot.version}</version>
                 <configuration>
-                    <mainClass>es.ugarrio.arqui.NotificationApplication</mainClass>
+                    <mainClass>es.ugarrio.arqui.notification.NotificationApplication</mainClass>
                     <image>
                         <builder>paketobuildpacks/builder-jammy-base</builder>
                         <env>
