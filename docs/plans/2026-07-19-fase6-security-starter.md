@@ -161,7 +161,7 @@ violaba su ArchitectureTest → Logger manual (mismo criterio que order-ms).
   (parent `spring-boot-starter-parent` y `<java.version>`); usar las mismas.
 
 - [x] **Step 1.2:** Padre `arqui-platform/pom.xml` — GAV
-  `com.arqui.platform:arqui-platform:0.1.0-SNAPSHOT`, `<packaging>pom</packaging>`, parent
+  `es.ugarrio.arqui:arqui-platform:0.1.0-SNAPSHOT`, `<packaging>pom</packaging>`, parent
   `spring-boot-starter-parent` (misma versión que los micros), módulos `arqui-platform-bom` y
   `arqui-security-starter`. El plugin `spring-boot-maven-plugin` NO repackagea (son librerías):
   no declararlo o `<skip>true</skip>`.
@@ -172,7 +172,7 @@ violaba su ArchitectureTest → Logger manual (mismo criterio que order-ms).
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0">
     <modelVersion>4.0.0</modelVersion>
-    <groupId>com.arqui.platform</groupId>
+    <groupId>es.ugarrio.arqui</groupId>
     <artifactId>arqui-platform-bom</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
@@ -180,12 +180,12 @@ violaba su ArchitectureTest → Logger manual (mismo criterio que order-ms).
     <dependencyManagement>
         <dependencies>
             <dependency>
-                <groupId>com.arqui.platform</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-security-starter</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.platform</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-observability-starter</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
@@ -267,7 +267,7 @@ void subQueNoEsUuidLanza() { ... }              // IllegalArgumentException (tok
 - [x] **Step 2.3: Implementar:**
 
 ```java
-package com.arqui.platform.security;
+package es.ugarrio.arqui.platform.security;
 
 import org.springframework.security.oauth2.jwt.Jwt;
 
@@ -337,7 +337,7 @@ void elConverterLeeElClaimRolesSinPrefijo() {
 - [x] **Step 3.2:** FAIL. **Step 3.3: Implementar:**
 
 ```java
-package com.arqui.platform.security;
+package es.ugarrio.arqui.platform.security;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
