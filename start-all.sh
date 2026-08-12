@@ -7,7 +7,7 @@
 #   - abrir pestañas necesita permiso de Accesibilidad para Terminal (macOS lo pide
 #     la primera vez; si se deniega, el script avisa y cae a una ventana por servicio)
 #
-# La infraestructura (postgres, redis, mailpit, kafka, kafka-ui) y el backend
+# La infraestructura (postgres, redis, redisinsight, mailpit, kafka, kafka-ui) y el backend
 # de observabilidad (lgtm: Grafana+Loki+Tempo+Prometheus, plan
 # docs/plans/2026-07-12-observabilidad-lgtm.md) sí van en Docker: si no está
 # levantada, este script la arranca automáticamente.
@@ -56,7 +56,7 @@ for _ in $(seq 1 30); do
   printf "."; sleep 1
 done
 echo ""
-ok "Infraestructura lista (postgres :5432, redis :6379, mailpit :1025/:8025, kafka :9092, kafka-ui :8090)"
+ok "Infraestructura lista (postgres :5432, redis :6379, redisinsight :5540, mailpit :1025/:8025, kafka :9092, kafka-ui :8090)"
 
 # Grafana tarda ~15-25s en su primer arranque. No es bloqueante: los micros
 # arrancan igual y los exporters OTLP reintentan solos hasta que esté.
@@ -345,7 +345,8 @@ if [ "$RESULT" -eq 0 ]; then
 else
   fail "Algún servicio falló (detalle arriba). Los demás siguen corriendo en sus pestañas."
 fi
-echo "  Logs persistentes en .logs/  ·  Mailpit UI: http://localhost:8025  ·  pgAdmin: http://localhost:5050  ·  Kafka UI: http://localhost:8090"
+echo "  Logs persistentes en .logs/  ·  Mailpit UI: http://localhost:8025  ·  pgAdmin: http://localhost:5050"
+echo "  Kafka UI: http://localhost:8090  ·  RedisInsight: http://localhost:5540  (carrito cart:*, caché y Pub/Sub 'web-notifications' del SSE)"
 
 # ─── 6. Observabilidad (piloto: de momento solo product-ms emite telemetría) ─
 info ""

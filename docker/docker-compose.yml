@@ -10,6 +10,7 @@
 #   - pgadmin   → http://localhost:5050  (admin@admin.com / admin)
 #   - redis     → localhost:6379 (caché de catalog, carrito de order y
 #                 Pub/Sub del push web SSE de notification)
+#   - redisinsight → http://localhost:5540 (UI de Redis, conexión ya cargada)
 #   - mailpit   → SMTP localhost:1025 · UI http://localhost:8025
 #                 (captura los emails que envía notification)
 #   - kafka     → localhost:9092 (KRaft, un broker; interno kafka:29092)
@@ -44,8 +45,9 @@
 # usa ../start-all.sh, no `--profile all`.
 #
 # ── PUERTOS PUBLICADOS ──────────────────────────────────────────
-#   5432 postgres · 5050 pgadmin · 6379 redis · 1025/8025 mailpit
-#   9092 kafka · 8090 kafka-ui · 3000 grafana · 4317/4318 OTLP
+#   5432 postgres · 5050 pgadmin · 6379 redis · 5540 redisinsight
+#   1025/8025 mailpit · 9092 kafka · 8090 kafka-ui · 3000 grafana
+#   4317/4318 OTLP
 #   8083 catalog REST · 9091 catalog gRPC · 8081 user · 8082 notification
 #
 # Usuario único de BD: arqui_owner (local dev). La separación por
@@ -106,6 +108,36 @@ services:
       --maxmemory-policy allkeys-lru
     volumes:
       - redis_data:/data
+    networks:
+      - arqui-network
+
+  # UI de Redis: lo que kafka-ui es a Kafka. Sirve para inspeccionar las
+  # claves cart:{cartId} de order-ms (con su TTL deslizante) y las de caché
+  # de catalog, y para ver EN VIVO el canal Pub/Sub 'web-notifications' del
+  # push web SSE (panel Pub/Sub → SUBSCRIBE).
+  #
+  # OJO con la analogía: Pub/Sub NO persiste. A diferencia de kafka-ui, aquí
+  # no hay histórico que consultar — solo se ve lo que pasa mientras la
+  # pestaña está suscrita. La durabilidad de las notificaciones la pone
+  # Postgres, no Redis (ver RedisWebNotification en notification-ms).
+  #
+  # Las RI_* precargan la conexión y el EULA: se abre y ya está la BD dentro,
+  # sin registrar nada a mano (a diferencia de pgAdmin, ver nota final).
+  redisinsight:
+    image: redis/redisinsight:latest
+    container_name: arqui_redisinsight
+    ports:
+      - "5540:5540"     # http://localhost:5540
+    environment:
+      RI_ACCEPT_TERMS_AND_CONDITIONS: "true"
+      RI_REDIS_HOST: redis      # nombre del servicio Docker, no localhost
+      RI_REDIS_PORT: "6379"
+      RI_REDIS_ALIAS: arqui-local
+    volumes:
+      - redisinsight_data:/data
+    depends_on:
+      redis:
+        condition: service_started
     networks:
       - arqui-network
 
@@ -269,6 +301,7 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  redisinsight_data:
   kafka_data:
 
 networks:
@@ -286,3 +319,12 @@ networks:
 #        Database: userdb
 #        Username: arqui_owner
 #        Password: arqui_password
+#
+# ── CÓMO USAR RedisInsight ────────────────────────────────────
+# 1. Abrir http://localhost:5540 → la BD 'arqui-local' ya aparece cargada
+#    (si hiciera falta añadirla a mano: Host redis · Port 6379, sin auth)
+# 2. Browser  → claves cart:* (carrito de order-ms, con TTL), caché de catalog
+# 3. Pub/Sub  → suscribirse a 'web-notifications' y lanzar una compra:
+#               ahí se ve el JSON {userId, eventId, payload} que reparte el
+#               fanout multi-pod del SSE. Solo tráfico en vivo: si no estás
+#               suscrito cuando se publica, ese mensaje no se recupera.
