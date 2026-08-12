@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.empresa.notification</groupId>
+        <groupId>es.ugarrio.arqui</groupId>
         <artifactId>arqui-notification-ms</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
@@ -18,19 +18,19 @@
     <dependencies>
         <!-- Todos los adaptadores: el bootstrap ensambla el grafo completo -->
         <dependency>
-            <groupId>com.empresa.notification</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-notification-ms-infrastructure-rest</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.empresa.notification</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-notification-ms-infrastructure-persistence-jdbc</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.empresa.notification</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-notification-ms-infrastructure-channels</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.empresa.notification</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-notification-ms-infrastructure-messaging</artifactId>
         </dependency>
 
@@ -118,7 +118,7 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>${spring-boot.version}</version>
                 <configuration>
-                    <mainClass>com.empresa.notification.NotificationApplication</mainClass>
+                    <mainClass>es.ugarrio.arqui.NotificationApplication</mainClass>
                     <image>
                         <builder>paketobuildpacks/builder-jammy-base</builder>
                         <env>

@@ -115,5 +115,5 @@ springdoc:
 
 logging:
   level:
-    com.empresa.notification: INFO
+    es.ugarrio.arqui.notification: INFO
     org.apache.kafka: WARN

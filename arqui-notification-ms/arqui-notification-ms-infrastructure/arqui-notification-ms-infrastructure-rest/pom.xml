@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.empresa.notification</groupId>
+        <groupId>es.ugarrio.arqui</groupId>
         <artifactId>arqui-notification-ms-infrastructure</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
@@ -18,7 +18,7 @@
     <dependencies>
         <!-- Puerto de entrada: depende de application, no de infra -->
         <dependency>
-            <groupId>com.empresa.notification</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-notification-ms-application</artifactId>
         </dependency>
         <dependency>
@@ -92,8 +92,8 @@
                         <configuration>
                             <inputSpec>${project.basedir}/src/main/resources/openapi/notification-api.yaml</inputSpec>
                             <generatorName>spring</generatorName>
-                            <apiPackage>com.empresa.notification.rest.api</apiPackage>
-                            <modelPackage>com.empresa.notification.rest.model</modelPackage>
+                            <apiPackage>es.ugarrio.arqui.notification.rest.api</apiPackage>
+                            <modelPackage>es.ugarrio.arqui.notification.rest.model</modelPackage>
                             <configOptions>
                                 <delegatePattern>false</delegatePattern>
                                 <interfaceOnly>true</interfaceOnly>
