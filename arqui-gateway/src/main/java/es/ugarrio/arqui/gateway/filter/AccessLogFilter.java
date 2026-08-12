@@ -2,6 +2,7 @@ package es.ugarrio.arqui.gateway.filter;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatusCode;
@@ -29,6 +30,13 @@ import java.time.Duration;
  * NO loguea cabeceras ni cuerpo: por el edge pasan Authorization y datos de
  * usuario. La query sí se incluye (formato access-log estándar); ninguna API
  * del sistema lleva secretos en query params — mantener ese invariante.
+ *
+ * SÍ incluye el userId en el MDC cuando la petición va autenticada, para que el
+ * bloque de correlación del patrón lo muestre y el appender OTel lo exporte a Loki
+ * como atributo filtrable. No es una cabecera del cliente: sale del `sub` del JWT
+ * que el propio gateway validó ({@link UserIdPropagationFilter}), así que es un
+ * identificador verificado, no un valor que el cliente pueda elegir. En peticiones
+ * anónimas (`/actuator/**`, `/api/auth/**`, 401 del edge) el hueco queda vacío.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)
@@ -48,12 +56,24 @@ public class AccessLogFilter implements WebFilter {
         String query = request.getURI().getRawQuery();
         HttpStatusCode status = exchange.getResponse().getStatusCode();
         long millis = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
-        log.info("{} {}{} {} {}ms{}",
-                request.getMethod(),
-                request.getURI().getRawPath(),
-                query == null ? "" : "?" + query,
-                status == null ? "-" : status.value(),
-                millis,
-                signal == SignalType.CANCEL ? " (cancelada)" : "");
+
+        // El MDC es thread-local y Reactor REUTILIZA hilos: sin el finally, el userId de
+        // esta petición contaminaría la siguiente que caiga en el mismo hilo. El remove
+        // va incondicional a propósito (es idempotente): limpia también cualquier resto.
+        Object userId = exchange.getAttributes().get(UserIdPropagationFilter.USER_ID_ATTRIBUTE);
+        if (userId != null) {
+            MDC.put(UserIdPropagationFilter.USER_ID_HEADER, userId.toString());
+        }
+        try {
+            log.info("{} {}{} {} {}ms{}",
+                    request.getMethod(),
+                    request.getURI().getRawPath(),
+                    query == null ? "" : "?" + query,
+                    status == null ? "-" : status.value(),
+                    millis,
+                    signal == SignalType.CANCEL ? " (cancelada)" : "");
+        } finally {
+            MDC.remove(UserIdPropagationFilter.USER_ID_HEADER);
+        }
     }
 }

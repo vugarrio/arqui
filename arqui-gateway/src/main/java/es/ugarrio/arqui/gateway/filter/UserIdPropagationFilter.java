@@ -35,6 +35,16 @@ public class UserIdPropagationFilter implements WebFilter {
 
     public static final String USER_ID_HEADER = "x-user-id";
 
+    /**
+     * Atributo del exchange con el userId ya resuelto. Existe porque
+     * {@link AccessLogFilter} necesita el usuario en su {@code doFinally}, y ahí no se
+     * puede resolver {@code exchange.getPrincipal()}: devuelve un {@code Mono} y el
+     * callback es síncrono. Este filtro ya lo tiene resuelto y corre ANTES (es más
+     * interno: LOWEST_PRECEDENCE frente al HIGHEST_PRECEDENCE+1 del access log), así
+     * que cuando el doFinally se ejecuta el atributo ya está puesto.
+     */
+    public static final String USER_ID_ATTRIBUTE = UserIdPropagationFilter.class.getName() + ".userId";
+
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         return exchange.getPrincipal()
@@ -44,6 +54,9 @@ public class UserIdPropagationFilter implements WebFilter {
                 .map(Authentication::getName)
                 .defaultIfEmpty("")
                 .flatMap(userId -> {
+                    if (!userId.isEmpty()) {
+                        exchange.getAttributes().put(USER_ID_ATTRIBUTE, userId);
+                    }
                     ServerHttpRequest mutated = exchange.getRequest().mutate()
                             .headers(headers -> {
                                 headers.remove(USER_ID_HEADER);
