@@ -134,29 +134,23 @@ port_free() {
 # El título de cada pestaña se fija con `custom title` (AppleScript) al NOMBRE del
 # servicio, para leer de un vistazo a quién pertenece en la barra de pestañas — en
 # vez del comando mvn/npm en curso (el escape \e]1;<name>\a no gana esa batalla si
-# el perfil de Terminal muestra la actividad del proceso). OJO: `do script` pone el
-# comando como título y lo revierte durante el arranque (~1-2 s), así que el título
-# se aplica DIFERIDO y en segundo plano (title_tab_later): esperar y luego fijarlo
-# gana de forma estable, sin bloquear el lanzamiento de las demás pestañas.
+# el perfil de Terminal muestra la actividad del proceso).
+#
+# El título se fija sobre la REFERENCIA de pestaña que devuelve `do script`, en la
+# misma transacción AppleScript que la lanza. Antes se calculaba su índice con
+# `count of tabs` y se aplicaba diferido (sleep 2.5 en background), y de ahí venían
+# los títulos que salían solo "en algunas": ese índice asume que la pestaña nueva es
+# siempre la última de ESA ventana, y deja de ser cierto en dos casos reales — si el
+# Cmd+T no llegó a crear la pestaña (delay corto bajo carga, `do script` reutiliza la
+# actual y el conteo no sube) o si el foco cambió de ventana mientras arrancaba (el
+# `front window` deja de ser el nuestro). En ambos el título se escribía en la pestaña
+# equivocada, y con el osascript silenciado (2>/dev/null) el fallo no se veía.
+# La referencia no tiene ese problema: apunta a donde el proceso corre de verdad.
 #
 # El servicio corre en la pestaña (tee duplica el log a .logs/ para diagnóstico);
 # Ctrl+C ahí lo cancela. Las { } agrupan el comando: si el cd falla, va también al log.
 TERM_WINDOW_ID=""       # id de la ventana compartida (la fija la 1ª pestaña)
 TABS_UNAVAILABLE=0      # 1 si Cmd+T falló (sin Accesibilidad) → fallback a ventanas
-
-# Fija el custom title de una pestaña tras un margen, en background. Referencia la
-# pestaña por índice (estable) dentro de su ventana, no la "seleccionada" (que va
-# cambiando según se abren las siguientes). El índice lo devuelve Terminal como
-# `count of tabs` al crear la pestaña (la nueva siempre es la última), así no se
-# depende de un contador manual.
-title_tab_later() {
-  local wid="$1" idx="$2" title="$3"
-  ( sleep 2.5
-    osascript >/dev/null 2>&1 <<EOF
-tell application "Terminal" to set custom title of tab ${idx} of window id ${wid} to "${title}"
-EOF
-  ) &
-}
 
 launch_terminal() {
   local name="$1" cmd="$2"
@@ -170,26 +164,26 @@ launch_terminal() {
     wid=$(osascript 2>/dev/null <<EOF
 tell application "Terminal"
   activate
-  do script "${run}"
+  set theTab to do script "${run}"
+  set custom title of theTab to "${name}"
   return id of front window
 end tell
 EOF
 )
-    if [ "$TABS_UNAVAILABLE" -eq 1 ]; then
-      title_tab_later "$wid" 1 "$name"          # su única pestaña
-    else
+    # En fallback cada servicio es su propia ventana: no se comparte id.
+    if [ "$TABS_UNAVAILABLE" -ne 1 ]; then
       TERM_WINDOW_ID="$wid"
-      title_tab_later "$TERM_WINDOW_ID" 1 "$name"
     fi
     return
   fi
 
   # Pestaña nueva en la ventana compartida: seleccionarla, Cmd+T y ejecutar ahí.
   # Los delay dan margen a que la pestaña nueva exista antes del "do script".
-  # Devuelve el índice real de la pestaña nueva (la última); su stderr va a un
-  # fichero para distinguir "sin Accesibilidad" (keystroke falla) de un arranque OK.
-  local saerr="$LOGS_DIR/.sa-err" idx
-  idx=$(osascript 2>"$saerr" <<EOF
+  # El título se fija sobre la pestaña que devuelve `do script` — no sobre un índice
+  # calculado — y en la misma transacción, así no hay ventana de carrera. Su stderr va
+  # a un fichero para distinguir "sin Accesibilidad" (keystroke falla) de un arranque OK.
+  local saerr="$LOGS_DIR/.sa-err" ok
+  ok=$(osascript 2>"$saerr" <<EOF
 tell application "Terminal"
   activate
   set index of window id ${TERM_WINDOW_ID} to 1
@@ -198,16 +192,17 @@ delay 0.2
 tell application "System Events" to keystroke "t" using command down
 delay 0.4
 tell application "Terminal"
-  do script "${run}" in front window
-  return count of tabs of window id ${TERM_WINDOW_ID}
+  set theTab to do script "${run}" in front window
+  set custom title of theTab to "${name}"
+  return "ok"
 end tell
 EOF
 )
   local err; err=$(cat "$saerr" 2>/dev/null); rm -f "$saerr"
 
-  # Sin permiso de Accesibilidad el keystroke falla (idx no numérico): avisar UNA
-  # vez y, a partir de aquí, abrir una ventana por servicio (mejor eso que no arrancar).
-  if [ -n "$err" ] || ! printf '%s' "$idx" | grep -qE '^[0-9]+$'; then
+  # Sin permiso de Accesibilidad el keystroke falla: avisar UNA vez y, a partir de
+  # aquí, abrir una ventana por servicio (mejor eso que no arrancar).
+  if [ -n "$err" ] || [ "$ok" != "ok" ]; then
     TABS_UNAVAILABLE=1
     fail "No pude abrir la pestaña de ${name} (¿falta permiso de Accesibilidad para Terminal?)."
     echo "      Actívalo en Ajustes → Privacidad y seguridad → Accesibilidad → Terminal"
@@ -215,8 +210,6 @@ EOF
     launch_terminal "$name" "$cmd"   # reintento: caerá por la rama de ventana nueva
     return
   fi
-
-  title_tab_later "$TERM_WINDOW_ID" "$idx" "$name"
 }
 
 # launch <name> <port> <cmd> → solo lanza si el puerto está libre
