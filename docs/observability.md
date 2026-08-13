@@ -115,6 +115,49 @@ hitos de negocio del micro — la latencia del access log y la del span raíz cu
    justo su trabajo. Ya lo tienen order-ms, product-ms (productor), notification-ms y billing-ms.
    De regalo, da métricas `spring_kafka_listener_*`.
 
+## Cómo propaga Kafka el traceparent (mecanismo, no solo el flag)
+
+Los dos `observation-enabled` del gotcha 8 no son un simple "activa métricas": son lo que
+hace que **productor y consumidor terminen en la MISMA traza**, sin una línea de código
+propia. Verificado contra las clases reales de `spring-kafka-4.1.0.jar` (la que resuelve
+order-ms):
+
+```
+PRODUCTOR (kafkaTemplate.send(), con template.observation-enabled)
+  1. KafkaTemplate abre una Observation envolviendo un
+     KafkaRecordSenderContext(ProducerRecord)
+  2. El handler de trazado (registrado global por micrometer-tracing, vía el
+     Propagator W3C que trae el bridge OTel) inyecta el traceparent
+  3. El propio SenderContext hace record.headers().add("traceparent", ...)
+  4. El mensaje sale a Kafka con la cabecera ya puesta
+
+CONSUMIDOR (@KafkaListener, con listener.observation-enabled)
+  1. El container abre una Observation envolviendo un
+     KafkaRecordReceiverContext(ConsumerRecord), ANTES de invocar el listener
+  2. El handler EXTRAE "traceparent" de record.headers()
+  3. Restaura ese contexto como el activo del hilo — mismo traceId
+  4. Se invoca el método @KafkaListener: cualquier log ahí ya sale correlacionado
+```
+
+`KafkaRecordSenderContext extends SenderContext<ProducerRecord<?,?>>` y
+`KafkaRecordReceiverContext extends ReceiverContext<ConsumerRecord<?,?>>`: son la
+implementación de Kafka de las piezas genéricas que Micrometer Tracing usa para
+inyectar/extraer contexto de cualquier transporte. No hay `ObservationRegistry` cableado a
+mano en ningún micro del monorepo — los dos flags en YAML bastan porque Boot autoconfigura
+esas piezas cuando los ve activos.
+
+**Por qué esto NO basta para el outbox (y por qué existe el Span Link, §Límites de diseño
+arriba)**: este mecanismo depende de que exista un `ProducerRecord` en vuelo en el que
+inyectar la cabecera — solo puede propagar contexto DENTRO del mensaje que se está enviando
+en ese instante. El patrón Outbox rompe esa condición a propósito: el commit del evento (hilo
+de la petición) y el `send()` (hilo del `@Scheduled` del relay, minutos o segundos después,
+sin ninguna llamada Kafka en curso que conecte ambos) son dos eventos separados por una BD de
+por medio. No hay mensaje al que inyectarle nada en el momento del commit — el propagador de
+Kafka no tiene qué propagar. Por eso el `traceparent` se persiste como columna (única forma
+de cruzar ese hueco) y el relay lo usa como **Span Link**, no como continuación de traza: es
+la réplica, a nivel de aplicación, de lo que este mecanismo hace gratis cuando el envío es
+inmediato.
+
 ## Patrón de instrumentación por micro (Boot 3.5 — plantilla: user-ms)
 
 user-ms no tiene `spring-boot-starter-opentelemetry` (es de Boot 4): sus piezas se montan a
@@ -191,6 +234,45 @@ mano. **Las 3 señales funcionan igual** — la asimetría que el plan daba por 
   propaga `traceparent`: tiene `template.observation-enabled`). Es decir: el salto que falta
   entre A y B es el outbox, por diseño — no un fallo de instrumentación. **La traza sí cruza
   servicios cuando la llamada es síncrona** (notification-ms → user-ms, un solo waterfall).
+
+  **Actualización 2026-08-13: siguen siendo dos trazas, pero ya están enlazadas (order-ms y
+  product-ms).** A y B no se fusionan —y no deben—, pero la B lleva ahora un **Span Link** a
+  la A, así que en Tempo se salta de una a otra sin buscar por `orderId`/`productId` en Loki.
+  Cómo (mismo patrón en los dos micros, `product` en vez de `order` en product-ms):
+
+  | Pieza | Dónde |
+  |---|---|
+  | Columna `traceparent VARCHAR(55)` en `outbox` | order-ms: changeSet `0017`; product-ms: changeSet `0007` |
+  | Captura del contexto en el hilo de la petición | `Outbox<Order\|Product>EventPublisher` (mismo commit que el evento) |
+  | `OutboxTraceContext` (inject/extract W3C) | módulo `messaging` de cada micro, con `opentelemetry-api` |
+  | Span `outbox publish <EventType>` con `addLink()` | `<Order\|Product>OutboxRelay.startPublishSpan` |
+
+  **Link y no parent, deliberadamente**: un ciclo del relay publica hasta 50 eventos de
+  peticiones distintas (no hay un padre único que elegir), y colgar el envío de un span
+  cerrado hace minutos convertiría el waterfall en una mentira — un raíz de 3 min del que
+  cuelga un `send` de 4 ms. Micrometer Observation no expone links: por eso, y solo aquí, el
+  relay baja a la API de OpenTelemetry.
+
+  **Casos sin link, ambos normales**: eventos emitidos por un job `@Scheduled` (expiración en
+  order-ms), que nacen sin traza de usuario, y filas anteriores al changeSet que añadió la
+  columna. El relay publica igual — la observabilidad nunca condiciona la publicación del
+  evento (hay IT que lo fija en ambos micros). Con sampling < 1 el `traceparent` guardado
+  puede apuntar a una traza que Tempo no recibió: el link existe pero no lleva a ninguna
+  parte. Es el precio de no filtrar por `sampled`.
+
+  **Estado (order-ms): verificado en vivo el 2026-08-13.** Compra real contra Postgres/Kafka/
+  Tempo del compose (sin Testcontainers): traza A `56cc6c45…` (`http post
+  /api/payments/bank-callback`, la petición que dejó el pedido en PAID) y traza B
+  `855728a9…` (`task orderOutboxRelay.relayPending`). El span `outbox publish OrderPaid` de B
+  trae `LINK -> traceId: 56cc6c45… spanId: 2d0712447b0a8bc4` — exactamente el `traceparent`
+  que quedó en la fila de outbox. Cubierto además por `OutboxTraceContextTest` y
+  `OutboxSameCommitIT`.
+
+  **Estado (product-ms): implementado y cubierto por test con SDK OTel real en memoria**
+  (`ProductOutboxRelayIntegrationTest` — abre un span, publica, y comprueba que el span
+  `outbox publish <EventType>` del relay trae el link con el mismo traceId/spanId); **el
+  salto entre trazas en la UI de Tempo no se ha verificado en vivo todavía** para este micro
+  (sí para order-ms, ver arriba).
 - **Retención efímera**: el contenedor lgtm no tiene volumen; recrearlo borra el
   histórico. Aceptado para local (~1-1.5 GB de RAM extra en Docker Desktop).
 - **Solo entorno local**: producción real sería otro despliegue del backend; la

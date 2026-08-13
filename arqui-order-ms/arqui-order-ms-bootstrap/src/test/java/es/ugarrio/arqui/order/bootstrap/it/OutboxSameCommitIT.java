@@ -6,6 +6,9 @@ import es.ugarrio.arqui.order.application.port.in.checkout.CheckoutUseCase;
 import es.ugarrio.arqui.order.application.port.in.order.HandlePaymentOutcomeUseCase;
 import es.ugarrio.arqui.order.bootstrap.it.support.TestDataSeeder;
 import es.ugarrio.arqui.order.domain.order.Order;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.context.Scope;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +35,8 @@ class OutboxSameCommitIT extends AbstractIntegrationTest {
     private TestDataSeeder seeder;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private OpenTelemetry openTelemetry;
 
     private static CheckoutCommand.ShippingAddressData address() {
         return new CheckoutCommand.ShippingAddressData("Ana", "Calle 1", null, "28013",
@@ -62,6 +67,55 @@ class OutboxSameCommitIT extends AbstractIntegrationTest {
                 "SELECT count(*) FROM outbox WHERE aggregate_id = ? AND event_type = 'OrderPaid'",
                 Integer.class, order.id().value());
         assertThat(outboxRows).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("el traceparent de la petición viaja en la fila: es lo único que sobrevive al salto de hilo")
+    void traceparentIsPersistedWithTheEvent() {
+        var userId = UUID.randomUUID();
+        var order = aPendingPhysicalOrder(userId);
+
+        // Simula el span de la petición HTTP: en un IT no hay servidor, así que el contexto
+        // que el publisher debe capturar hay que abrirlo a mano.
+        Span span = openTelemetry.getTracer("it").spanBuilder("POST /api/orders").startSpan();
+        try (Scope ignored = span.makeCurrent()) {
+            handlePaymentOutcome.execute(new PaymentOutcomeCommand(
+                    order.id(), PaymentOutcomeCommand.PaymentOutcome.AUTHORIZED));
+        } finally {
+            span.end();
+        }
+
+        String traceparent = jdbc.queryForObject(
+                "SELECT traceparent FROM outbox WHERE aggregate_id = ? AND event_type = 'OrderPaid'",
+                String.class, order.id().value());
+
+        // El traceId del span que atendió la petición, no el del relay que publicará después.
+        assertThat(traceparent)
+                .isNotNull()
+                .contains(span.getSpanContext().getTraceId());
+    }
+
+    @Test
+    @DisplayName("sin span activo el evento se guarda con traceparent NULL y el relay lo publica igual")
+    void eventWithoutTraceContextIsStillPublished() {
+        var userId = UUID.randomUUID();
+        var order = aPendingPhysicalOrder(userId);
+
+        handlePaymentOutcome.execute(new PaymentOutcomeCommand(
+                order.id(), PaymentOutcomeCommand.PaymentOutcome.AUTHORIZED));
+
+        String traceparent = jdbc.queryForObject(
+                "SELECT traceparent FROM outbox WHERE aggregate_id = ? AND event_type = 'OrderPaid'",
+                String.class, order.id().value());
+        assertThat(traceparent).isNull();
+
+        // Lo que importa: la observabilidad no puede condicionar la publicación del evento.
+        await().atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(500)).untilAsserted(() -> {
+            Integer published = jdbc.queryForObject(
+                    "SELECT count(*) FROM outbox WHERE aggregate_id = ? AND published_at IS NOT NULL",
+                    Integer.class, order.id().value());
+            assertThat(published).isEqualTo(1);
+        });
     }
 
     @Test

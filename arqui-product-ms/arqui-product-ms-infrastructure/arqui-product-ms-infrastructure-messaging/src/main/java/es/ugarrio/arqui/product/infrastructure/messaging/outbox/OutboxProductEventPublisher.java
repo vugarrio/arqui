@@ -19,8 +19,10 @@ import java.util.List;
 public class OutboxProductEventPublisher implements ProductEventPublisher {
 
     private static final String INSERT_SQL = """
-            INSERT INTO outbox (id, aggregate_type, aggregate_id, event_type, event_schema_version, payload, occurred_on)
-            VALUES (:id, 'Product', :aggregateId, :eventType, :schemaVersion, :payload::jsonb, :occurredOn)
+            INSERT INTO outbox (id, aggregate_type, aggregate_id, event_type, event_schema_version, payload,
+                                occurred_on, traceparent)
+            VALUES (:id, 'Product', :aggregateId, :eventType, :schemaVersion, :payload::jsonb, :occurredOn,
+                    :traceparent::text)
             """;
 
     private final JdbcClient jdbcClient;
@@ -31,6 +33,9 @@ public class OutboxProductEventPublisher implements ProductEventPublisher {
 
     @Override
     public void publish(List<ProductEvent> events) {
+        // El traceparent se captura AQUÍ, no en el relay: este es el único punto del recorrido
+        // que corre en el hilo de la petición y ve su contexto de traza (OutboxTraceContext).
+        String traceparent = OutboxTraceContext.capture();
         for (ProductEvent event : events) {
             var mapped = ProductEventJsonMapper.map(event);
             jdbcClient.sql(INSERT_SQL)
@@ -40,6 +45,7 @@ public class OutboxProductEventPublisher implements ProductEventPublisher {
                     .param("schemaVersion", mapped.schemaVersion())
                     .param("payload", mapped.payloadJson())
                     .param("occurredOn", Timestamp.from(event.occurredOn()))
+                    .param("traceparent", traceparent)
                     .update();
         }
     }

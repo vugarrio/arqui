@@ -48,10 +48,27 @@
             <artifactId>jackson-databind</artifactId>
         </dependency>
 
+        <!-- Span Links del relay: Micrometer Observation no los expone, hay que bajar a la API
+             de OTel (docs/observability.md §Outbox y trazas). Solo la API, sin SDK: el SDK lo
+             aporta spring-boot-starter-opentelemetry en bootstrap. Version gestionada por el
+             opentelemetry-bom que importa spring-boot-dependencies. -->
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-api</artifactId>
+        </dependency>
+
         <!-- Contract tests productor/consumidor: validan payloads contra los JSON Schema de contracts/ -->
         <dependency>
             <groupId>com.networknt</groupId>
             <artifactId>json-schema-validator</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- OpenTelemetryExtension: SDK en memoria para verificar el round-trip del traceparent
+             (junit-jupiter y assertj ya vienen de spring-boot-starter-test, declarado en el pom raíz) -->
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-sdk-testing</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

@@ -6,6 +6,12 @@ import es.ugarrio.arqui.product.domain.model.Money;
 import es.ugarrio.arqui.product.domain.model.ProductId;
 import es.ugarrio.arqui.product.domain.model.Sku;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.context.Scope;
+import io.opentelemetry.sdk.OpenTelemetrySdk;
+import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
+import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -57,7 +63,16 @@ class ProductOutboxRelayIntegrationTest {
     void relayPublishesPendingEventsInOrderAndMarksThemAfterAck() {
         var jdbcClient = JdbcClient.create(dataSource());
         var publisher = new OutboxProductEventPublisher(jdbcClient);
-        var relay = new ProductOutboxRelay(jdbcClient, kafkaTemplate(), TOPIC, 50);
+
+        // SDK de OTel real en memoria: permite comprobar el Span Link que el relay añade,
+        // no solo que el mensaje llegue a Kafka (docs/observability.md §Outbox y trazas).
+        var spanExporter = InMemorySpanExporter.create();
+        var openTelemetry = OpenTelemetrySdk.builder()
+                .setTracerProvider(SdkTracerProvider.builder()
+                        .addSpanProcessor(SimpleSpanProcessor.create(spanExporter))
+                        .build())
+                .build();
+        var relay = new ProductOutboxRelay(jdbcClient, kafkaTemplate(), openTelemetry, TOPIC, 50);
 
         // Dos eventos del MISMO agregado: el orden por producto es la garantía a validar
         var productId = ProductId.newId();
@@ -67,9 +82,32 @@ class ProductOutboxRelayIntegrationTest {
                 "Rebajas", Instant.parse("2026-07-06T10:00:00Z"));
         var discontinued = new ProductDiscontinued(productId, sku, "Fin de vida",
                 Instant.parse("2026-07-06T11:00:00Z"));
-        publisher.publish(List.of(priceChanged, discontinued));
+
+        // Simula el span de la petición HTTP que escribió los eventos: el publisher captura
+        // el contexto ACTIVO (Context.current(), independiente de qué SDK lo abrió), así que
+        // basta con hacerlo current antes de llamar a publish().
+        Span requestSpan = openTelemetry.getTracer("it").spanBuilder("PUT /api/products/{id}/price").startSpan();
+        try (Scope ignored = requestSpan.makeCurrent()) {
+            publisher.publish(List.of(priceChanged, discontinued));
+        } finally {
+            requestSpan.end();
+        }
 
         relay.relayPending();
+
+        // El span "outbox publish PriceChanged" del relay debe enlazar al span de la petición,
+        // no colgar de él como padre (un lote publica eventos de peticiones distintas).
+        var publishSpans = spanExporter.getFinishedSpanItems().stream()
+                .filter(s -> s.getName().startsWith("outbox publish"))
+                .toList();
+        assertThat(publishSpans).hasSize(2);
+        assertThat(publishSpans).allSatisfy(span -> {
+            assertThat(span.getParentSpanId()).isNotEqualTo(requestSpan.getSpanContext().getSpanId());
+            assertThat(span.getLinks()).hasSize(1);
+            var link = span.getLinks().get(0);
+            assertThat(link.getSpanContext().getTraceId()).isEqualTo(requestSpan.getSpanContext().getTraceId());
+            assertThat(link.getSpanContext().getSpanId()).isEqualTo(requestSpan.getSpanContext().getSpanId());
+        });
 
         // 1) Consumidor real: ambos mensajes, en orden, con key = productId
         try (var consumer = consumer()) {

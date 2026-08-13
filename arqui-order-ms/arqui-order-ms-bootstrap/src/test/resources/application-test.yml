@@ -24,6 +24,13 @@ order:
     # El banco mock no se invoca en estos IT; URL de relleno.
     callback-url: http://localhost:0/none
 
+management:
+  tracing:
+    sampling:
+      # Determinismo para OutboxSameCommitIT: con el default (0.1) el span del test podría no
+      # muestrearse. No cambia nada en runtime — el sampling real vive en application-local.yml.
+      probability: 1.0
+
 logging:
   level:
     es.ugarrio.arqui.order: INFO

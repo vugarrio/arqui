@@ -12,5 +12,6 @@
     <include file="db/changelogs/changelog-0001-schema.xml" relativeToChangelogFile="false"/>
     <include file="db/changelogs/changelog-0002-masterdata-seed.xml" relativeToChangelogFile="false"/>
     <include file="db/changelogs/changelog-0003-outbox-seq.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelogs/changelog-0004-outbox-traceparent.xml" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>

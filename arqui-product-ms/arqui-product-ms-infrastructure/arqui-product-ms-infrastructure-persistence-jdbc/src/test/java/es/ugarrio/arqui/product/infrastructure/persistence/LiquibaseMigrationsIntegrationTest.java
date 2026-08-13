@@ -39,7 +39,7 @@ class LiquibaseMigrationsIntegrationTest {
     private static final List<String> TABLAS_ESPERADAS = List.of("product", "product_price_history", "outbox", "md_categoria", "md_marca", "md_tipo_iva");
 
     /** Cuántos changesets hay en productdb. Si añades uno, este número sube: es deliberado. */
-    private static final int CHANGESETS = 6;
+    private static final int CHANGESETS = 7;
 
     @Autowired
     JdbcTemplate jdbc;
