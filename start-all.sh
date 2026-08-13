@@ -25,6 +25,14 @@
 #
 # Al final abre en el navegador la web y los Swagger de los micros
 # que hayan arrancado bien; si alguno falla, muestra su error.
+#
+# ── MODOS ───────────────────────────────────────────────────────
+#   (sin flags)   desarrollo: cada micro en su pestaña, JVM sin límites
+#   --perf        micros en el host PERO con la JVM dimensionada como un pod
+#                 (opción A de docs/plans/2026-08-13-qa-rendimiento.md, decisión 3)
+#   --docker      micros dentro del compose, con límites REALES de cpu/memoria
+#                 (opción B del mismo plan; exige subir la VM de Rancher)
+#   --help        detalle de los flags
 # ================================================================
 set -uo pipefail
 
@@ -43,6 +51,113 @@ fail() { echo "  ${RED}✗${RESET} $*"; }
 info() { echo "${BOLD}$*${RESET}"; }
 
 RESULT=0
+
+# ─── 0. Flags: modo de arranque ──────────────────────────────────────────────
+# Por qué existen estos modos: en desarrollo cada JVM se cree dueña de los 10 cores
+# y los 32 GB del Mac — una configuración que no existe en ningún entorno real, y que
+# hace que cualquier medición de rendimiento sea poco representativa. Los dos modos
+# de abajo acercan el arranque a producción por vías distintas y con costes distintos
+# (docs/plans/2026-08-13-qa-rendimiento.md, decisión 3).
+PERF_MODE=0
+DOCKER_MODE=0
+PERF_SAMPLING="${PERF_SAMPLING:-0.01}"   # solo aplica a --perf; en --docker lo lee el compose
+
+usage() {
+  cat <<'EOF'
+Uso: ./start-all.sh [--perf] [--docker]
+
+  (sin flags)  Desarrollo. Cada micro en su pestaña de Terminal, JVM sin límites.
+
+  --perf       Opción A: los micros siguen en el host, pero cada JVM arranca
+               dimensionada como si fuera un pod:
+                 -XX:ActiveProcessorCount=N  → availableProcessors(), hilos de GC,
+                                               ForkJoinPool y pool de virtual threads
+                                               se calculan sobre N, no sobre 10
+                 -Xms = -Xmx                 → heap fijo: sin resize a mitad de una
+                                               prueba, que es ruido puro en la medida
+                 sampling de trazas a 0.01   → con 1.0 y carga sostenida el propio
+                                               LGTM se vuelve el cuello de botella
+                                               y mides al observador, no al sistema
+               NO impone un límite real de CPU (no hay cgroup): si el proceso quiere
+               más, se lo lleva. Coste: cero. Es el modo recomendado para medir.
+
+  --docker     Opción B: los micros se levantan DENTRO del compose, con cpus/mem_limit
+               reales por servicio. Aislamiento de verdad, pero antes hay que subir la
+               VM de Rancher Desktop (hoy 2 vCPU / 7,7 GB): con esa asignación, meter
+               ahí los micros mide la VM, no el código. Comprueba `docker info`.
+
+  Variable:    PERF_SAMPLING — probabilidad de muestreo de trazas.
+               Default 0.01 con --perf; con --docker lo lee el compose y su default
+               es 1.0 (demo), así que para un run de carga:
+                 PERF_SAMPLING=0.01 ./start-all.sh --docker
+
+  Tamaños por micro (cpu · heap): se ven al arrancar con --perf, y salen de
+  perf_size() en este mismo script. Cambiarlos invalida los baselines anteriores
+  (docs/plans/2026-08-13-qa-rendimiento.md).
+EOF
+}
+
+for arg in "$@"; do
+  case "$arg" in
+    --perf)     PERF_MODE=1 ;;
+    --docker)   DOCKER_MODE=1 ;;
+    -h|--help)  usage; exit 0 ;;
+    *)          fail "Flag desconocido: $arg"; echo ""; usage; exit 2 ;;
+  esac
+done
+
+# Tamaño "de pod" por micro: cpus y heap. El criterio no es repartir a partes iguales,
+# es dar más a quien más trabajo hace en los escenarios de carga:
+#   order-ms  → checkout, stock con locking, outbox, consumer de Kafka: el más cargado
+#   gateway   → reactivo: poca memoria, pero sensible a CPU (es el edge de todo)
+#   product   → lecturas de catálogo, el escenario de control
+#   el resto  → participan de forma puntual en los flujos medidos
+# Estos números son el punto de partida del plan de QA; se ajustan con los datos del
+# primer run, y CUALQUIER cambio aquí invalida los baselines anteriores.
+perf_size() {
+  case "$1" in
+    order-ms)        echo "2 1024m" ;;
+    gateway)         echo "2 512m"  ;;
+    product-ms)      echo "2 768m"  ;;
+    billing-ms)      echo "1 512m"  ;;
+    notification-ms) echo "1 512m"  ;;
+    user-ms)         echo "1 512m"  ;;
+    catalog-ms)      echo "1 768m"  ;;   # cachea localidades en memoria
+    *)               echo "1 512m"  ;;
+  esac
+}
+
+# Argumentos de JVM del modo --perf. Dos notas que cuestan una tarde si no se saben:
+#
+# 1) Aquí se usa -Xmx explícito y NO -XX:MaxRAMPercentage. El porcentaje se calcula
+#    sobre el límite del CONTENEDOR, y en el host no hay ninguno: sería el 75 % de
+#    32 GB. En contenedor (modo --docker) sí es la forma correcta, y por eso los
+#    Dockerfiles lo usan.
+#
+# 2) ActiveProcessorCount no es cosmético: con 1 la ergonomía de la JVM elige
+#    **SerialGC** en vez de G1 (verificado con -XX:+PrintFlagsFinal). Eso es fiel a
+#    lo que haría un pod con `limits.cpu: 1`, pero conviene saberlo antes de leer un
+#    resultado: si en producción el pod tiene 2 cpus, medir con 1 aquí compara dos
+#    recolectores distintos, no dos versiones de tu código.
+perf_jvm_args() {
+  local name="$1" cpus heap
+  read -r cpus heap <<<"$(perf_size "$name")"
+  echo "-XX:ActiveProcessorCount=${cpus} -Xms${heap} -Xmx${heap}" \
+       "-XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError" \
+       "-Dmanagement.tracing.sampling.probability=${PERF_SAMPLING}"
+}
+
+# Se antepone al comando mvn de cada micro. Vacío fuera del modo --perf.
+perf_mvn_opts() {
+  [ "$PERF_MODE" -eq 1 ] || return 0
+  echo "-Dspring-boot.run.jvmArguments='$(perf_jvm_args "$1")'"
+}
+
+if [ "$PERF_MODE" -eq 1 ] && [ "$DOCKER_MODE" -eq 1 ]; then
+  fail "--perf y --docker son excluyentes: el primero limita la JVM en el host, el"
+  echo "      segundo limita el contenedor. Elige uno."
+  exit 2
+fi
 
 # ─── 1. Infraestructura (Docker): postgres, redis, mailpit ──────────────────
 info "[infra] Levantando infraestructura Docker (idempotente: si ya está, no hace nada)..."
@@ -225,29 +340,87 @@ launch() {
   fi
 }
 
-info ""
-info "Abriendo una ventana de Terminal con una pestaña por servicio..."
+# Nombre de contenedor de cada micro (modo --docker), para leer sus logs si falla.
+container_of() {
+  case "$1" in
+    gateway)         echo arqui_gateway ;;
+    user-ms)         echo arqui_user ;;
+    notification-ms) echo arqui_notification ;;
+    catalog-ms)      echo arqui_catalog ;;
+    product-ms)      echo arqui_product ;;
+    order-ms)        echo arqui_order ;;
+    billing-ms)      echo arqui_billing ;;
+  esac
+}
 
-launch "user-ms" 8081 \
-  "cd '$WORKSPACE_DIR/arqui-user-ms/arqui-user-ms-bootstrap' && JAVA_HOME='$JAVA21' mvn spring-boot:run"
+# Modo --docker: los 7 micros como contenedores del compose, con cpus/mem_limit reales.
+# Los jars ya están construidos (paso 2) y los Dockerfiles los copian desde target/.
+docker_up_micros() {
+  # La VM de Rancher es el techo de TODO lo que corre en Docker. Con la asignación por
+  # defecto (2 vCPU) los micros no caben con Postgres, Kafka y el LGTM: arrancarían,
+  # pero cualquier medición sería la de la VM saturada, no la del código.
+  local vm_cpus
+  vm_cpus=$(docker info --format '{{.NCPU}}' 2>/dev/null || echo 0)
+  local vm_mem
+  vm_mem=$(docker info --format '{{.MemTotal}}' 2>/dev/null || echo 0)
+  echo "      VM de Docker: ${vm_cpus} vCPU · $(( vm_mem / 1073741824 )) GB"
+  if [ "$vm_cpus" -lt 6 ] 2>/dev/null; then
+    fail "La VM de Docker tiene solo ${vm_cpus} vCPU: insuficiente para 7 micros + infra."
+    echo "      Súbela en Rancher Desktop → Preferences → Virtual Machine (8 vCPU / 20 GB)"
+    echo "      y reejecuta. Mientras tanto, para medir usa: ./start-all.sh --perf"
+    RESULT=1
+    return 1
+  fi
 
-launch "gateway" 8080 \
-  "cd '$WORKSPACE_DIR/arqui-gateway' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+  local log="$LOGS_DIR/docker-micros.log"
+  if docker compose -f "$WORKSPACE_DIR/docker/docker-compose.yml" --profile micros \
+       up -d --build > "$log" 2>&1; then
+    ok "Contenedores levantados (imágenes reconstruidas desde los jars de target/)"
+    LAUNCHED="$LAUNCHED gateway user-ms notification-ms catalog-ms product-ms order-ms billing-ms"
+  else
+    fail "Fallo al levantar los micros en Docker — últimas líneas de $log:"
+    tail -15 "$log" | sed 's/^/      /'
+    RESULT=1
+    return 1
+  fi
+}
 
-launch "notification-ms" 8082 \
-  "cd '$WORKSPACE_DIR/arqui-notification-ms/arqui-notification-ms-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+if [ "$DOCKER_MODE" -eq 1 ]; then
+  info ""
+  info "[docker] Levantando los micros DENTRO del compose (perfil 'micros')..."
+  docker_up_micros
+else
+  info ""
+  if [ "$PERF_MODE" -eq 1 ]; then
+    info "Modo --perf: cada JVM arranca con su tamaño de pod (sampling ${PERF_SAMPLING})"
+    for m in gateway user-ms notification-ms catalog-ms product-ms order-ms billing-ms; do
+      read -r c h <<<"$(perf_size "$m")"
+      echo "      ${m}: ${c} cpu · heap ${h}"
+    done
+  fi
+  info "Abriendo una ventana de Terminal con una pestaña por servicio..."
 
-launch "catalog-ms" 8083 \
-  "cd '$WORKSPACE_DIR/arqui-catalog-ms/catalog-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+  launch "user-ms" 8081 \
+    "cd '$WORKSPACE_DIR/arqui-user-ms/arqui-user-ms-bootstrap' && JAVA_HOME='$JAVA21' mvn spring-boot:run $(perf_mvn_opts user-ms)"
 
-launch "product-ms" 8085 \
-  "cd '$WORKSPACE_DIR/arqui-product-ms/arqui-product-ms-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+  launch "gateway" 8080 \
+    "cd '$WORKSPACE_DIR/arqui-gateway' && JAVA_HOME='$JAVA25' mvn spring-boot:run $(perf_mvn_opts gateway)"
 
-launch "order-ms" 8084 \
-  "cd '$WORKSPACE_DIR/arqui-order-ms/arqui-order-ms-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+  launch "notification-ms" 8082 \
+    "cd '$WORKSPACE_DIR/arqui-notification-ms/arqui-notification-ms-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run $(perf_mvn_opts notification-ms)"
 
-launch "billing-ms" 8086 \
-  "cd '$WORKSPACE_DIR/arqui-billing-ms/arqui-billing-ms-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run"
+  launch "catalog-ms" 8083 \
+    "cd '$WORKSPACE_DIR/arqui-catalog-ms/catalog-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run $(perf_mvn_opts catalog-ms)"
+
+  launch "product-ms" 8085 \
+    "cd '$WORKSPACE_DIR/arqui-product-ms/arqui-product-ms-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run $(perf_mvn_opts product-ms)"
+
+  launch "order-ms" 8084 \
+    "cd '$WORKSPACE_DIR/arqui-order-ms/arqui-order-ms-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run $(perf_mvn_opts order-ms)"
+
+  launch "billing-ms" 8086 \
+    "cd '$WORKSPACE_DIR/arqui-billing-ms/arqui-billing-ms-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run $(perf_mvn_opts billing-ms)"
+fi
 
 # --strictPort: si el 5174 está ocupado Vite falla con error claro
 # en lugar de saltar a otro puerto en silencio
@@ -279,6 +452,18 @@ wait_ready() {
 show_error() {
   local name="$1"
   local log="$LOGS_DIR/${name}.log"
+
+  # En modo --docker el micro no tiene pestaña ni log en .logs/: el diagnóstico
+  # está en el contenedor.
+  local cname
+  cname=$(container_of "$name")
+  if [ "$DOCKER_MODE" -eq 1 ] && [ -n "$cname" ]; then
+    fail "${name} NO arrancó — últimas líneas de 'docker logs ${cname}':"
+    docker logs --tail 20 "$cname" 2>&1 | sed 's/^/      /'
+    echo "      Log completo:  docker logs -f ${cname}"
+    return
+  fi
+
   fail "${name} NO arrancó — diagnóstico de ${log}:"
   # Primero las causas raíz típicas; si no hay, las últimas líneas con ERROR
   if grep -qE "Port .* was already in use|EADDRINUSE|is already in use" "$log" 2>/dev/null; then
@@ -302,9 +487,16 @@ check_service() {
     *" $name "*) ;;
     *) echo "  - ${name} no se lanzó (puerto ocupado, ver arriba)"; return ;;
   esac
+  # En contenedor el arranque es más lento (imagen recién creada, JVM con menos cpu)
+  [ "$DOCKER_MODE" -eq 1 ] && timeout=$((timeout + 120))
   if wait_ready "$name" "$health" "$timeout"; then
     ok "$name listo"
     local u
+    # Los micros en modo --docker corren con perfil 'cloud', que desactiva springdoc:
+    # abrir su Swagger daría 404. Web y cms no son micros y sí se abren.
+    if [ "$DOCKER_MODE" -eq 1 ] && [ -n "$(container_of "$name")" ]; then
+      return
+    fi
     for u in "$@"; do echo "      $u"; OPEN_URLS+=("$u"); done
   else
     show_error "$name"
@@ -344,6 +536,17 @@ if [ "$RESULT" -eq 0 ]; then
   ok "Todo arrancado. Cada servicio tiene su pestaña de Terminal (Ctrl+C para pararlo)."
 else
   fail "Algún servicio falló (detalle arriba). Los demás siguen corriendo en sus pestañas."
+fi
+
+if [ "$DOCKER_MODE" -eq 1 ]; then
+  echo "  Micros en contenedores: docker compose -f docker/docker-compose.yml --profile micros ps"
+  echo "  Logs de uno:            docker logs -f arqui_order   ·   Parar todos: ... --profile micros down"
+  echo "  Consumo real por micro: docker stats   (comprueba que ninguno vive pegado a su límite)"
+  echo "  Swagger deshabilitado en este modo (perfil 'cloud'): usa el Postman de docs/postman/"
+elif [ "$PERF_MODE" -eq 1 ]; then
+  echo "  Modo --perf activo: cada JVM con su tamaño de pod y sampling ${PERF_SAMPLING}."
+  echo "  Verifícalo con:  ps -ax -o command | grep ActiveProcessorCount"
+  echo "  Anota esta configuración en el baseline: cambiarla invalida las comparaciones."
 fi
 echo "  Logs persistentes en .logs/  ·  Mailpit UI: http://localhost:8025  ·  pgAdmin: http://localhost:5050"
 echo "  Kafka UI: http://localhost:8090  ·  RedisInsight: http://localhost:5540  (carrito cart:*, caché y Pub/Sub 'web-notifications' del SSE)"

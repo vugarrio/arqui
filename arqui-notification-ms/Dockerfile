@@ -5,7 +5,11 @@ WORKDIR /app
 
 COPY arqui-notification-ms-bootstrap/target/arqui-notification-ms-bootstrap-*.jar app.jar
 
-RUN java -Djarmode=layertools -jar app.jar extract && \
+# Boot 4 ELIMINÓ '-Djarmode=layertools' (deprecado desde 3.3, borrado en 4.0): con él el
+# build falla con "Unsupported jarmode 'layertools'". El reemplazo es 'jarmode=tools', y
+# su 'extract --layers' deja el jar de la aplicación en application/ con Class-Path
+# relativo a lib/, así que se arranca con 'java -jar app.jar' y NO con JarLauncher.
+RUN java -Djarmode=tools -jar app.jar extract --layers --destination extracted && \
     rm app.jar
 
 # ---------- STAGE 2: Runtime ----------
@@ -22,11 +26,11 @@ WORKDIR /app
 
 ENV SERVER_PORT=8082
 
-# Copy layers from builder - order matters for caching
-COPY --from=builder --chown=appuser:appuser /app/dependencies/ ./
-COPY --from=builder --chown=appuser:appuser /app/snapshot-dependencies/ ./
-COPY --from=builder --chown=appuser:appuser /app/spring-boot-loader/ ./
-COPY --from=builder --chown=appuser:appuser /app/application/ ./
+# Copy layers from builder - order matters for caching.
+# En Boot 4 la capa spring-boot-loader va vacía (el loader viaja dentro del jar).
+COPY --from=builder --chown=appuser:appuser /app/extracted/dependencies/ ./
+COPY --from=builder --chown=appuser:appuser /app/extracted/snapshot-dependencies/ ./
+COPY --from=builder --chown=appuser:appuser /app/extracted/application/ ./
 
 # Set JVM options for container
 ENV JAVA_OPTS="-XX:+UseContainerSupport \
@@ -43,5 +47,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
 
 USER appuser
 
-# exec replaces the shell with the JVM process so SIGTERM is forwarded correctly (graceful shutdown)
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher"]
+# exec replaces the shell with the JVM process so SIGTERM is forwarded correctly (graceful shutdown).
+# Boot 4: el jar extraído se lanza directo; JarLauncher ya no aplica a esta estructura.
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
