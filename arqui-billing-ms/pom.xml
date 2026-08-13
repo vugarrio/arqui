@@ -162,14 +162,13 @@
                 <scope>import</scope>
             </dependency>
 
-            <!-- Override: protobuf-java sin Unsafe deprecado en Java 25+.
-                 Spring Boot BOM 4.1.0 especifica 4.34.2 que usa sun.misc.Unsafe.
-                 Forzar 4.28.2+ que lo evita (viene transitiva de opentelemetry-proto). -->
-            <dependency>
-                <groupId>com.google.protobuf</groupId>
-                <artifactId>protobuf-java</artifactId>
-                <version>4.28.2</version>
-            </dependency>
+            <!-- protobuf-java: NO fijar versión aquí. Manda la del BOM de Boot (4.34.2).
+                 Hubo un override a 4.28.2 para silenciar el warning de sun.misc.Unsafe en
+                 Java 25+, y rompía el arranque: opentelemetry-proto trae gencode 4.34.0 y
+                 protobuf valida en runtime que runtime >= gencode, así que el micro moría
+                 con ProtobufRuntimeVersionException al crear el OtlpMeterRegistry. Además
+                 la premisa era al revés: quien dejó de usar Unsafe son las versiones NUEVAS
+                 de protobuf, no las viejas. Si el warning molesta, se SUBE, nunca se baja. -->
 
             <!-- ArchUnit: fronteras hexagonales y naming -->
             <dependency>

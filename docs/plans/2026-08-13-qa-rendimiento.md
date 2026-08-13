@@ -617,11 +617,16 @@ cifras de producción — la premisa del plan no cambia.
 - **El servicio `notification-backend` del compose llevaba desde la fase 3 sin poder
   arrancar**: su perfil `cloud` exige `KAFKA_BROKERS`, `REDIS_HOST`, `USER_MS_URL` y las
   credenciales de la cuenta de servicio, y ninguna estaba declarada.
-- **billing-ms no arranca hoy, ni en nativo ni en contenedor** (independiente de este plan):
-  el pin de `protobuf-java` a 4.28.2 del commit `33a4dfa` choca con el gencode 4.34.0 de
+- **billing-ms no arrancaba, ni en nativo ni en contenedor — CORREGIDO el 2026-08-13**: el pin
+  de `protobuf-java` a 4.28.2 (commit `33a4dfa`, puesto para silenciar el warning de
+  `sun.misc.Unsafe` en Java 25+) chocaba con el gencode 4.34.0 de
   `opentelemetry-proto:1.10.0-alpha` →
   `ProtobufRuntimeVersionException: runtime version cannot be older than the linked gencode`.
-  Solo le pasa a billing-ms: el resto resuelve 4.34.2. Es deuda aparte, no de QA.
+  La premisa del pin era la contraria de la real: quien dejó de usar `Unsafe` son las
+  versiones **nuevas** de protobuf. Retirado el override en `arqui-billing-ms/pom.xml` y en
+  `arqui-platform-bom` (manda el 4.34.2 del BOM de Boot). Verificado: billing-ms arranca en
+  3,4 s, `/actuator/health` UP, `OtlpMeterRegistry` publicando métricas — **y sin ningún
+  warning de `Unsafe`**, que era lo que el pin pretendía evitar.
 
 ---
 

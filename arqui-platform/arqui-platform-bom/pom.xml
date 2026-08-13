@@ -21,15 +21,13 @@
                 <artifactId>arqui-security-starter</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
-            <!-- Protobuf: fuerza versión que no usa sun.misc.Unsafe deprecado en Java 25+.
-                 Viene transitiva de opentelemetry-proto (usado en micrometer-registry-otlp
-                 del starter de OpenTelemetry). La versión por defecto 4.34.2 genera warnings
-                 de deprecación en Java 25; la 4.28.2+ resuelve el problema. -->
-            <dependency>
-                <groupId>com.google.protobuf</groupId>
-                <artifactId>protobuf-java</artifactId>
-                <version>4.28.2</version>
-            </dependency>
+            <!-- protobuf-java: NO se gestiona aquí a propósito. Manda el BOM de Boot.
+                 Hubo un pin a 4.28.2 para silenciar el warning de sun.misc.Unsafe en Java
+                 25+, y era una trampa: opentelemetry-proto (transitiva de
+                 micrometer-registry-otlp) trae gencode 4.34.0, y protobuf valida en runtime
+                 que runtime >= gencode. Cualquier micro que resolviera ese 4.28.2 no
+                 arrancaba (ProtobufRuntimeVersionException al crear el OtlpMeterRegistry).
+                 La dirección correcta para ese warning es SUBIR de versión, no bajar. -->
         </dependencies>
     </dependencyManagement>
 
