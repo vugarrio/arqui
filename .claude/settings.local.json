@@ -41,7 +41,10 @@
       "Bash(python3 -m json.tool)",
       "Bash(curl -s \"http://localhost:8080/api/v1/paises/999\" -w \"\\\\nHTTP %{http_code}\\\\n\")",
       "Bash(python3 -c ' *)",
-      "Bash(npx -y newman run docs/postman/ARQUI.postman_collection.json -e docs/postman/arqui-local.postman_environment.json --folder Catalog)"
+      "Bash(npx -y newman run docs/postman/ARQUI.postman_collection.json -e docs/postman/arqui-local.postman_environment.json --folder Catalog)",
+      "mcp__visualize__read_me",
+      "Bash(python3 -)",
+      "mcp__visualize__show_widget"
     ],
     "additionalDirectories": [
       "/Users/vugarrio_mnst/Trabajo/Tente/Test/2025-arquitectura-test/02-ia/workspace_arqui_ia/docker/postgres/init"
