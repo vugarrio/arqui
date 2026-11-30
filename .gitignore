@@ -57,6 +57,11 @@ HELP.md
 ### Backups y notas personales sueltas (no son fuente del proyecto) ###
 /_otros_/
 /__estado_final_.txt
+/__Pediente_hacer_esto_en_futuro/
+/Arqui*.pdf
+
+### Contenido de terceros (artículos externos: copyright, no se redistribuye) ###
+/docs/articulos-externos/
 
 ### Claude Code: ajustes personales (settings.json sí es del proyecto) ###
 .claude/settings.local.json
