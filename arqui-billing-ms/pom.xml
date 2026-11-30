@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.arqui.billing</groupId>
+    <groupId>es.ugarrio.arqui</groupId>
     <artifactId>arqui-billing-ms</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
@@ -16,7 +16,8 @@
         SIN MapStruct: mappers explícitos. Lombok SOLO @Slf4j en application/infrastructure
         (decisión 2026-08-10, unifica con product-ms y order-ms): domain sigue en Java puro,
         sin ninguna anotación de Lombok (conventions.md §Logging).
-        Raíz de paquete: com.arqui.billing. Puerto :8086. BD lógica billingdb.
+        Raíz de paquete: es.ugarrio.arqui.billing (D-13 migró desde com.arqui.billing,
+        revocado el 2026-08-12). Puerto :8086. BD lógica billingdb.
         Diseño completo en docs/analysis.md + docs/design.md (D-1…D-8, I-1…I-8).
     -->
 
@@ -62,7 +63,7 @@
             <!-- Plataforma arqui (fase 6): fija las versiones de la familia de starters;
                  los modulos los declaran SIN version (arqui-platform/README.md) -->
             <dependency>
-                <groupId>com.arqui.platform</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-platform-bom</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
                 <type>pom</type>
@@ -71,38 +72,38 @@
 
             <!-- Módulos internos -->
             <dependency>
-                <groupId>com.arqui.billing</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-billing-ms-domain</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.billing</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-billing-ms-application</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.billing</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-billing-ms-infrastructure-persistence-jdbc</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.billing</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-billing-ms-infrastructure-persistence-jdbc</artifactId>
                 <version>${project.version}</version>
                 <type>test-jar</type>
             </dependency>
             <dependency>
-                <groupId>com.arqui.billing</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-billing-ms-infrastructure-messaging</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.billing</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-billing-ms-infrastructure-rest</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.billing</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-billing-ms-infrastructure-pdf</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -160,6 +161,14 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+
+            <!-- protobuf-java: NO fijar versión aquí. Manda la del BOM de Boot (4.34.2).
+                 Hubo un override a 4.28.2 para silenciar el warning de sun.misc.Unsafe en
+                 Java 25+, y rompía el arranque: opentelemetry-proto trae gencode 4.34.0 y
+                 protobuf valida en runtime que runtime >= gencode, así que el micro moría
+                 con ProtobufRuntimeVersionException al crear el OtlpMeterRegistry. Además
+                 la premisa era al revés: quien dejó de usar Unsafe son las versiones NUEVAS
+                 de protobuf, no las viejas. Si el warning molesta, se SUBE, nunca se baja. -->
 
             <!-- ArchUnit: fronteras hexagonales y naming -->
             <dependency>

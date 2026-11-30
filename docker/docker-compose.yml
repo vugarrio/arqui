@@ -10,6 +10,7 @@
 #   - pgadmin   → http://localhost:5050  (admin@admin.com / admin)
 #   - redis     → localhost:6379 (caché de catalog, carrito de order y
 #                 Pub/Sub del push web SSE de notification)
+#   - redisinsight → http://localhost:5540 (UI de Redis, conexión ya cargada)
 #   - mailpit   → SMTP localhost:1025 · UI http://localhost:8025
 #                 (captura los emails que envía notification)
 #   - kafka     → localhost:9092 (KRaft, un broker; interno kafka:29092)
@@ -24,7 +25,9 @@
 #   docker compose --profile catalog up -d        → infra + catalog (8083, gRPC 9091)
 #   docker compose --profile user up -d           → infra + user (8081)
 #   docker compose --profile notification up -d   → infra + notification (8082)
-#   docker compose --profile all up -d            → infra + los TRES micros de arriba
+#   docker compose --profile micros up -d --build → infra + LOS 7 MICROS con límites
+#                                                   de cpu/memoria (ver más abajo)
+#   docker compose --profile all up -d            → infra + los siete micros
 #   docker compose --profile all up -d --build    → ídem, reconstruyendo imágenes
 #   docker compose --profile all down             → para TODO (con profiles activos)
 #   docker compose down -v                        → además borra volúmenes
@@ -32,27 +35,56 @@
 #                                                   los init scripts se re-ejecutan)
 #
 # ── REQUISITO PREVIO para los profiles de backends ──────────────
-# Los Dockerfiles copian el JAR desde target/, así que antes de construir:
-#   mvn -f ../arqui-catalog-ms/pom.xml clean package -DskipTests
-#   mvn -f ../arqui-user-ms/pom.xml clean package -DskipTests
-#   mvn -f ../arqui-notification-ms/pom.xml clean package -DskipTests
+# Los Dockerfiles copian el JAR desde target/, así que hay que construir antes.
+# Lo más cómodo: `../start-all.sh --docker`, que compila los 7 y levanta el perfil
+# 'micros'. A mano, uno a uno:
+#   mvn -f ../arqui-<micro>/pom.xml clean package -DskipTests
 #
-# ── QUÉ NO ESTÁ AQUÍ ────────────────────────────────────────────
-# Solo catalog, user y notification tienen imagen en este compose.
-# gateway, product-ms, order-ms y billing-ms se arrancan en NATIVO
-# (../start-all.sh o el IDE): para una demo punta a punta de la tienda
-# usa ../start-all.sh, no `--profile all`.
+# ── EL PERFIL 'micros': PARA QUÉ ES ─────────────────────────────
+# Es el modo de medición del plan docs/plans/2026-08-13-qa-rendimiento.md (opción B):
+# los 7 micros como contenedores CON `cpus:` y `mem_limit:`, de forma que la JVM lea
+# los cgroups y se dimensione como en un pod (availableProcessors, hilos de GC, pool
+# de virtual threads, heap por MaxRAMPercentage). En el arranque nativo cada JVM se
+# cree dueña de los 10 cores y 32 GB del Mac, que no es ningún entorno real.
+#
+# AVISO: la VM de Docker (Rancher Desktop) es el techo de todo esto. Con la asignación
+# por defecto (2 vCPU / 7,7 GB) los 7 micros NO caben junto a postgres, kafka y lgtm:
+# arrancarán, pero lo que midas será la VM saturada. Súbela a 8 vCPU / 20 GB antes, o
+# levanta solo los micros del escenario que vayas a medir. Los `cpus:` de abajo son
+# límites, no reservas: su suma puede superar las vCPU de la VM, y por eso conviene
+# apagar lo que no participe en la prueba.
 #
 # ── PUERTOS PUBLICADOS ──────────────────────────────────────────
-#   5432 postgres · 5050 pgadmin · 6379 redis · 1025/8025 mailpit
-#   9092 kafka · 8090 kafka-ui · 3000 grafana · 4317/4318 OTLP
-#   8083 catalog REST · 9091 catalog gRPC · 8081 user · 8082 notification
+#   5432 postgres · 5050 pgadmin · 6379 redis · 5540 redisinsight
+#   1025/8025 mailpit · 9092 kafka · 8090 kafka-ui · 3000 grafana
+#   4317/4318 OTLP
+#   8080 gateway · 8081 user · 8082 notification · 8083 catalog REST
+#   9091 catalog gRPC · 8084 order · 8085 product · 8086 billing
 #
 # Usuario único de BD: arqui_owner (local dev). La separación por
 # bounded context la dan las BDs lógicas, no los usuarios.
 # ================================================================
 
 name: arqui
+
+# Telemetría de los micros contenerizados: mismas 3 señales que en el arranque nativo,
+# pero apuntando al contenedor `lgtm` por su nombre de servicio (en la red del compose
+# 'localhost' es el propio contenedor del micro, no el LGTM — ese es el fallo silencioso
+# número uno al contenerizar: las señales se exportan a la nada).
+# Trazas y logs EXIGEN endpoint explícito; sin él Boot no crea el exporter y la señal
+# muere sin avisar (docs/observability.md, gotcha 1).
+#
+# PERF_SAMPLING: 1.0 por defecto (demo: todas las trazas). Para un run de CARGA, bájalo
+#   PERF_SAMPLING=0.01 docker compose --profile micros up -d
+# o el propio LGTM se convierte en el cuello de botella y mides al observador.
+x-otel-env: &otel-env
+  MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "true"
+  MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://lgtm:4318/v1/metrics
+  MANAGEMENT_TRACING_EXPORT_ENABLED: "true"
+  MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/traces
+  MANAGEMENT_LOGGING_EXPORT_OTLP_ENABLED: "true"
+  MANAGEMENT_OPENTELEMETRY_LOGGING_EXPORT_OTLP_ENDPOINT: http://lgtm:4318/v1/logs
+  MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "${PERF_SAMPLING:-1.0}"
 
 services:
 
@@ -109,6 +141,36 @@ services:
     networks:
       - arqui-network
 
+  # UI de Redis: lo que kafka-ui es a Kafka. Sirve para inspeccionar las
+  # claves cart:{cartId} de order-ms (con su TTL deslizante) y las de caché
+  # de catalog, y para ver EN VIVO el canal Pub/Sub 'web-notifications' del
+  # push web SSE (panel Pub/Sub → SUBSCRIBE).
+  #
+  # OJO con la analogía: Pub/Sub NO persiste. A diferencia de kafka-ui, aquí
+  # no hay histórico que consultar — solo se ve lo que pasa mientras la
+  # pestaña está suscrita. La durabilidad de las notificaciones la pone
+  # Postgres, no Redis (ver RedisWebNotification en notification-ms).
+  #
+  # Las RI_* precargan la conexión y el EULA: se abre y ya está la BD dentro,
+  # sin registrar nada a mano (a diferencia de pgAdmin, ver nota final).
+  redisinsight:
+    image: redis/redisinsight:latest
+    container_name: arqui_redisinsight
+    ports:
+      - "5540:5540"     # http://localhost:5540
+    environment:
+      RI_ACCEPT_TERMS_AND_CONDITIONS: "true"
+      RI_REDIS_HOST: redis      # nombre del servicio Docker, no localhost
+      RI_REDIS_PORT: "6379"
+      RI_REDIS_ALIAS: arqui-local
+    volumes:
+      - redisinsight_data:/data
+    depends_on:
+      redis:
+        condition: service_started
+    networks:
+      - arqui-network
+
   # ── SMTP de desarrollo ────────────────────────────────────────
   # Captura todos los emails salientes de notification sin enviarlos.
   mailpit:
@@ -125,11 +187,14 @@ services:
   # ════════════════════════════════════════════════════════════════
 
   catalog-backend:
-    profiles: ["catalog", "all"]
+    profiles: ["catalog", "micros", "all"]
     build:
       context: ../arqui-catalog-ms
       dockerfile: Dockerfile
     container_name: arqui_catalog
+    # Sin telemetría a propósito: catalog-ms es un micro externo y no se instrumenta
+    # (docs/technical-debt.md#d-6). Cualquier flujo que lo cruce pierde la correlación.
+    cpus: 1
     mem_limit: 1g
     ports:
       - "8083:8083"
@@ -152,15 +217,17 @@ services:
       - arqui-network
 
   user-backend:
-    profiles: ["user", "all"]
+    profiles: ["user", "micros", "all"]
     build:
       context: ../arqui-user-ms
       dockerfile: Dockerfile
     container_name: arqui_user
+    cpus: 1
     mem_limit: 1g
     ports:
       - "8081:8081"
     environment:
+      <<: *otel-env
       # Profile 'local': ddl-auto update + carga de data-postgres.sql
       # (user-ms no tiene migraciones; 'cloud' con validate fallaría en BD vacía).
       # Las vars SPRING_DATASOURCE_* tienen precedencia sobre el localhost
@@ -176,15 +243,17 @@ services:
       - arqui-network
 
   notification-backend:
-    profiles: ["notification", "all"]
+    profiles: ["notification", "micros", "all"]
     build:
       context: ../arqui-notification-ms
       dockerfile: Dockerfile
     container_name: arqui_notification
+    cpus: 1
     mem_limit: 1g
     ports:
       - "8082:8082"
     environment:
+      <<: *otel-env
       # Profile 'cloud': TODO por variables de entorno (BD_URL/BD_USER/BD_PD,
       # MAIL_*) y ejecuta Liquibase (db.changelog-master.xml) al arrancar.
       SPRING_PROFILES_ACTIVE: cloud
@@ -194,10 +263,156 @@ services:
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
       JWT_JWKS_URI: http://user-backend:8081/.well-known/jwks.json
+      # Fases 3-5: sin estas cuatro el perfil 'cloud' no arranca (los ${...} sin
+      # default fallan rápido, que es lo que se busca). Estaban solo en el arranque
+      # nativo, así que este servicio llevaba tiempo sin poder levantarse.
+      KAFKA_BROKERS: kafka:29092
+      REDIS_HOST: redis
+      USER_MS_URL: http://user-backend:8081
+      SVC_NOTIFICATION_EMAIL: svc-notification@empresa.com
+      SVC_NOTIFICATION_PASSWORD: Admin1234!
+      # La cuenta de servicio la siembra el seed 104 de user-ms con context 'local'
+      SPRING_LIQUIBASE_CONTEXTS: local
     depends_on:
       postgres:
         condition: service_healthy
       mailpit:
+        condition: service_started
+      kafka:
+        condition: service_started
+      redis:
+        condition: service_started
+    networks:
+      - arqui-network
+
+  # ── MICROS DE LA TIENDA (perfil 'micros') ─────────────────────
+  # Los cuatro que faltaban: hasta ahora solo se arrancaban en nativo. Están aquí
+  # para poder medir con límites reales de recursos (plan de QA de rendimiento,
+  # opción B). Todos usan el perfil Spring 'cloud': TODO por variables de entorno,
+  # sin defaults a localhost — un ${...} sin valor hace fallar el arranque, que es
+  # justo lo que queremos en un contenedor (mejor eso que apuntar a un localhost
+  # que dentro del contenedor es él mismo).
+  #
+  # Reparto de cpus: order-ms es quien más trabajo hace en el checkout (stock con
+  # locking, outbox, consumer de Kafka), el gateway es reactivo pero atraviesa TODO
+  # el tráfico, product-ms sirve el escenario de lectura. Son límites, no reservas.
+
+  product-backend:
+    profiles: ["product", "micros", "all"]
+    build:
+      context: ../arqui-product-ms
+      dockerfile: Dockerfile
+    container_name: arqui_product
+    cpus: 2
+    mem_limit: 1g
+    ports:
+      - "8085:8085"
+    environment:
+      <<: *otel-env
+      SPRING_PROFILES_ACTIVE: cloud
+      DB_URL: jdbc:postgresql://postgres:5432/productdb
+      DB_USER: arqui_owner
+      DB_PD: arqui_password
+      KAFKA_BROKERS: kafka:29092
+      JWT_JWKS_URI: http://user-backend:8081/.well-known/jwks.json
+      # 'local' y no el default 'cloud': el changeset 0005-masterdata-seed-local trae
+      # las categorías/masterdata que la tienda necesita para funcionar en desarrollo.
+      SPRING_LIQUIBASE_CONTEXTS: local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    networks:
+      - arqui-network
+
+  order-backend:
+    profiles: ["order", "micros", "all"]
+    build:
+      context: ../arqui-order-ms
+      dockerfile: Dockerfile
+    container_name: arqui_order
+    cpus: 2
+    mem_limit: 1536m
+    ports:
+      - "8084:8084"
+    environment:
+      <<: *otel-env
+      SPRING_PROFILES_ACTIVE: cloud
+      DB_URL: jdbc:postgresql://postgres:5432/orderdb
+      DB_USER: arqui_owner
+      DB_PD: arqui_password
+      REDIS_HOST: redis
+      KAFKA_BROKERS: kafka:29092
+      JWT_JWKS_URI: http://user-backend:8081/.well-known/jwks.json
+      # SIN esto no hay tipos de IVA (changeset 0012-tax-rate-seed-local, context
+      # 'local') y el checkout falla al calcular el total. El default 'cloud' del
+      # perfil deja la tabla md_tax_rate vacía a propósito: en producción los tipos
+      # llegarían por otra vía.
+      SPRING_LIQUIBASE_CONTEXTS: local
+      # El banco mock se llama a sí mismo por HTTP: dentro del contenedor, 'localhost'
+      # es el propio order-ms, así que la URL del callback debe ser su nombre de red.
+      BANK_CALLBACK_URL: http://order-backend:8084/api/payments/bank-callback
+      BANK_HMAC_SECRET: local-dev-bank-secret
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      kafka:
+        condition: service_started
+    networks:
+      - arqui-network
+
+  billing-backend:
+    profiles: ["billing", "micros", "all"]
+    build:
+      context: ../arqui-billing-ms
+      dockerfile: Dockerfile
+    container_name: arqui_billing
+    cpus: 1
+    mem_limit: 768m
+    ports:
+      - "8086:8086"
+    environment:
+      <<: *otel-env
+      SPRING_PROFILES_ACTIVE: cloud
+      DB_URL: jdbc:postgresql://postgres:5432/billingdb
+      DB_USER: arqui_owner
+      DB_PD: arqui_password
+      KAFKA_BROKERS: kafka:29092
+      JWT_JWKS_URI: http://user-backend:8081/.well-known/jwks.json
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    networks:
+      - arqui-network
+
+  gateway-backend:
+    profiles: ["gateway", "micros", "all"]
+    build:
+      context: ../arqui-gateway
+      dockerfile: Dockerfile
+    container_name: arqui_gateway
+    cpus: 2
+    mem_limit: 768m
+    ports:
+      - "8080:8080"
+    environment:
+      <<: *otel-env
+      SPRING_PROFILES_ACTIVE: cloud
+      # Rutas por nombre de servicio de la red del compose, no por localhost
+      SERVICES_USER_URI: http://user-backend:8081
+      SERVICES_CATALOG_URI: http://catalog-backend:8083
+      SERVICES_NOTIFICATION_URI: http://notification-backend:8082
+      SERVICES_PRODUCT_URI: http://product-backend:8085
+      SERVICES_ORDER_URI: http://order-backend:8084
+      SERVICES_BILLING_URI: http://billing-backend:8086
+      JWT_JWKS_URI: http://user-backend:8081/.well-known/jwks.json
+    depends_on:
+      user-backend:
         condition: service_started
     networks:
       - arqui-network
@@ -269,6 +484,7 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  redisinsight_data:
   kafka_data:
 
 networks:
@@ -286,3 +502,12 @@ networks:
 #        Database: userdb
 #        Username: arqui_owner
 #        Password: arqui_password
+#
+# ── CÓMO USAR RedisInsight ────────────────────────────────────
+# 1. Abrir http://localhost:5540 → la BD 'arqui-local' ya aparece cargada
+#    (si hiciera falta añadirla a mano: Host redis · Port 6379, sin auth)
+# 2. Browser  → claves cart:* (carrito de order-ms, con TTL), caché de catalog
+# 3. Pub/Sub  → suscribirse a 'web-notifications' y lanzar una compra:
+#               ahí se ve el JSON {userId, eventId, payload} que reparte el
+#               fanout multi-pod del SSE. Solo tráfico en vivo: si no estás
+#               suscrito cuando se publica, ese mensaje no se recupera.

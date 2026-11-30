@@ -14,8 +14,13 @@
       opcional del cliente externo, valor no confiable y sin sanear.
     - Tráfico directo a un micro sin pasar por el gateway → userId vacío
       (trade-off aceptado hasta el cutover de fase 1).
-    - En el gateway userId también sale vacío en sus propios logs: el traceId
-      une sus líneas con las del micro, que sí lo lleva.
+    - En el gateway lo rellena AccessLogFilter en su línea de access log, leyendo
+      el userId que UserIdPropagationFilter ya resolvió del JWT (atributo del
+      exchange, no cabecera del cliente). REVOCA el criterio anterior —"el gateway
+      no lo duplica, el traceId ya correlaciona con el micro"—: correlacionar
+      obligaba a saltar al log del micro para saber QUIÉN hizo cada petición del
+      edge, y el edge es el punto de auditoría. El resto de líneas del gateway
+      (arranque, errores fuera de petición) siguen sin userId: no hay usuario.
 
     Niveles por paquete: en application.yml (logging.level.*), no aquí.
 -->

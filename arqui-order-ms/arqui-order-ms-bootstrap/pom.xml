@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.arqui.order</groupId>
+        <groupId>es.ugarrio.arqui</groupId>
         <artifactId>arqui-order-ms</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
@@ -18,27 +18,27 @@
     <dependencies>
         <!-- El bootstrap ensambla el grafo completo -->
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-infrastructure-persistence-jdbc</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-infrastructure-persistence-redis</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-infrastructure-messaging</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-infrastructure-rest</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-infrastructure-client-rest</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-infrastructure-scheduling</artifactId>
         </dependency>
 
@@ -53,7 +53,7 @@
              unico. El chain propio de SecurityConfig se conserva (matchers por rol y
              entry points JSON); el del starter se retira solo. -->
         <dependency>
-            <groupId>com.arqui.platform</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-security-starter</artifactId>
         </dependency>
 
@@ -134,7 +134,40 @@
     </dependencies>
 
     <build>
+        <resources>
+            <!-- banner.txt lleva placeholders @project.version@: solo ese fichero se filtra,
+                 el resto (application.yml, etc.) se queda intacto para no chocar con los
+                 placeholders ${...} de Spring, que no son de Maven. -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>banner.txt</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>banner.txt</exclude>
+                </excludes>
+            </resource>
+        </resources>
         <plugins>
+            <!-- Delimitador de filtrado restringido a '@...@': por defecto este plugin
+                 también filtra ${...}, y banner.txt usa ${spring-boot.version}/${java.version}
+                 a propósito para que los resuelva Spring EN RUNTIME, no Maven en build time. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>3.4.0</version>
+                <configuration>
+                    <useDefaultDelimiters>false</useDefaultDelimiters>
+                    <delimiters>
+                        <delimiter>@</delimiter>
+                    </delimiters>
+                </configuration>
+            </plugin>
             <!-- Surefire incluye los IT (*IT) además de los *Test: en este monorepo la
                  verificacion es `mvn test` y los IT de flujo (Testcontainers) deben correr
                  ahi. Estan marcados con @Tag("it"): sin Docker se saltan limpiamente con
@@ -156,7 +189,7 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>${spring-boot.version}</version>
                 <configuration>
-                    <mainClass>com.arqui.order.bootstrap.OrderMsApplication</mainClass>
+                    <mainClass>es.ugarrio.arqui.order.bootstrap.OrderMsApplication</mainClass>
                 </configuration>
                 <executions>
                     <execution>

@@ -3,7 +3,7 @@
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <parent>
-        <groupId>com.empresa.user</groupId>
+        <groupId>es.ugarrio.arqui</groupId>
         <artifactId>arqui-user-ms-infrastructure</artifactId>
         <version>1.0.0-SNAPSHOT</version>
         <relativePath>../pom.xml</relativePath>
@@ -14,7 +14,7 @@
     <name>arqui-user-ms-infrastructure-rest</name>
     <dependencies>
         <dependency>
-            <groupId>com.empresa.user</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-user-ms-application</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -24,7 +24,7 @@
             <optional>true</optional>
         </dependency>
         <dependency>
-            <groupId>com.empresa.user</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-user-ms-infrastructure-security</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -52,6 +52,12 @@
             <groupId>org.mapstruct</groupId>
             <artifactId>mapstruct</artifactId>
         </dependency>
+        <!-- GlobalExceptionHandler traduce OptimisticLockingFailureException (org.springframework.dao)
+             a HTTP 409; el paquete dao vive en spring-tx -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
     </dependencies>
     <build>
         <plugins>
@@ -65,8 +71,8 @@
                         <configuration>
                             <inputSpec>${project.basedir}/src/main/resources/openapi/user-api.yaml</inputSpec>
                             <generatorName>spring</generatorName>
-                            <apiPackage>com.empresa.user.infrastructure.rest.api</apiPackage>
-                            <modelPackage>com.empresa.user.infrastructure.rest.model</modelPackage>
+                            <apiPackage>es.ugarrio.arqui.user.infrastructure.rest.api</apiPackage>
+                            <modelPackage>es.ugarrio.arqui.user.infrastructure.rest.model</modelPackage>
                             <configOptions>
                                 <delegatePattern>false</delegatePattern>
                                 <interfaceOnly>true</interfaceOnly>

@@ -7,7 +7,7 @@
     <!-- BOM puro: SIN parent de Boot ni del agregador. Participa en el reactor porque
          el pom padre lo lista como modulo, pero no hereda dependencyManagement ajeno:
          solo fija las versiones de la familia arqui-platform. -->
-    <groupId>com.arqui.platform</groupId>
+    <groupId>es.ugarrio.arqui</groupId>
     <artifactId>arqui-platform-bom</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
@@ -17,10 +17,17 @@
     <dependencyManagement>
         <dependencies>
             <dependency>
-                <groupId>com.arqui.platform</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-security-starter</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
             </dependency>
+            <!-- protobuf-java: NO se gestiona aquí a propósito. Manda el BOM de Boot.
+                 Hubo un pin a 4.28.2 para silenciar el warning de sun.misc.Unsafe en Java
+                 25+, y era una trampa: opentelemetry-proto (transitiva de
+                 micrometer-registry-otlp) trae gencode 4.34.0, y protobuf valida en runtime
+                 que runtime >= gencode. Cualquier micro que resolviera ese 4.28.2 no
+                 arrancaba (ProtobufRuntimeVersionException al crear el OtlpMeterRegistry).
+                 La dirección correcta para ese warning es SUBIR de versión, no bajar. -->
         </dependencies>
     </dependencyManagement>
 

@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.arqui.product</groupId>
+    <groupId>es.ugarrio.arqui</groupId>
     <artifactId>arqui-product-ms</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
@@ -17,7 +17,8 @@
         SIN MapStruct: product-ms sigue usando records y codigo explicito para mapeo.
         Lombok SI se usa (decision 2026-07-14, revierte la exclusion original): solo @Slf4j
         para logging en la capa de aplicacion, ver conventions.md.
-        Raiz de paquete: com.arqui.product (convencion objetivo del monorepo, ver docs/design.md).
+        Raiz de paquete: es.ugarrio.arqui.product (convencion del monorepo, ver docs/conventions.md;
+        D-13 migro desde com.arqui.product, revocado el 2026-08-12).
     -->
 
     <modules>
@@ -62,7 +63,7 @@
             <!-- Plataforma arqui (fase 6): fija las versiones de la familia de starters;
                  los modulos los declaran SIN version (arqui-platform/README.md) -->
             <dependency>
-                <groupId>com.arqui.platform</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-platform-bom</artifactId>
                 <version>0.1.0-SNAPSHOT</version>
                 <type>pom</type>
@@ -81,33 +82,33 @@
 
             <!-- Modulos internos -->
             <dependency>
-                <groupId>com.arqui.product</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-product-ms-domain</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.product</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-product-ms-application</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.product</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-product-ms-infrastructure-persistence-jdbc</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.product</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-product-ms-infrastructure-persistence-jdbc</artifactId>
                 <version>${project.version}</version>
                 <type>test-jar</type>
             </dependency>
             <dependency>
-                <groupId>com.arqui.product</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-product-ms-infrastructure-messaging</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.arqui.product</groupId>
+                <groupId>es.ugarrio.arqui</groupId>
                 <artifactId>arqui-product-ms-infrastructure-rest</artifactId>
                 <version>${project.version}</version>
             </dependency>

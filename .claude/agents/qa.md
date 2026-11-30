@@ -69,7 +69,7 @@ Regla: Si un test de dominio importa `org.springframework.*`, está mal ubicado.
 ## ARCHUNIT — ENFORCEMENT ARQUITECTÓNICO
 
 ```java
-@AnalyzeClasses(packages = "com.empresa.servicio")
+@AnalyzeClasses(packages = "es.ugarrio.arqui.servicio")
 class HexagonalArchitectureTest {
 
     @ArchTest
@@ -171,10 +171,10 @@ class KafkaOrderEventPublisherIT {
     </dependencies>
     <configuration>
         <targetClasses>
-            <param>com.empresa.servicio.domain.*</param>
+            <param>es.ugarrio.arqui.servicio.domain.*</param>
         </targetClasses>
         <targetTests>
-            <param>com.empresa.servicio.domain.*Test</param>
+            <param>es.ugarrio.arqui.servicio.domain.*Test</param>
         </targetTests>
         <mutationThreshold>80</mutationThreshold>
         <coverageThreshold>90</coverageThreshold>

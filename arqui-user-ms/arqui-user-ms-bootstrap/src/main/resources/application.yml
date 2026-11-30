@@ -59,8 +59,11 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     operationsSorter: method
+    enabled: true
   api-docs:
     path: /v3/api-docs
+    enabled: true
+
 
 # JWT — firma asimétrica RS256. user-ms firma con la clave privada y publica la
 # pública en GET /.well-known/jwks.json; el resto de micros validan como resource

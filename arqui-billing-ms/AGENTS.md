@@ -4,7 +4,7 @@ Facturación de la tienda: factura **simplificada inmutable** emitida automátic
 consumir `OrderPaid` (tercer consumer de `arqui.order.events`), fase 4 — segundo incremento
 (ver [../docs/architecture.md](../docs/architecture.md)). Después de emitirse solo se
 consulta (web: dueño; CMS: gestor) y se descarga en PDF **bajo demanda**.
-**Stack:** Java 25 · Spring Boot 4.1.x · Maven multi-módulo · paquetes `com.arqui.billing` · REST :8086 · BD `billingdb`.
+**Stack:** Java 25 · Spring Boot 4.1.x · Maven multi-módulo · paquetes `es.ugarrio.arqui.billing` · REST :8086 · BD `billingdb`.
 Convenciones comunes del monorepo: [../docs/conventions.md](../docs/conventions.md) (no se
 repiten aquí).
 

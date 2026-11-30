@@ -1,7 +1,7 @@
 # AGENTS.md — arqui-user-ms
 
 Microservicio de usuarios: autenticación JWT y autorización por roles.
-**Stack:** Java 21 · Spring Boot 3.5.x · Maven multi-módulo · paquetes `com.empresa.user`.
+**Stack:** Java 21 · Spring Boot 3.5.x · Maven multi-módulo · paquetes `es.ugarrio.arqui.user`.
 Convenciones comunes del monorepo: [../docs/conventions.md](../docs/conventions.md) (no se repiten aquí).
 
 ## Módulos

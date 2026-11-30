@@ -48,12 +48,13 @@ spring:
           writetimeout: 5000
 
   # Alternativa cloud (Mailtrap sandbox). Descomenta para usarla en vez de Mailpit.
-  # OJO: credenciales de prueba expuestas en repo — rota o muevelas a variables de entorno.
+  # Credenciales por variable de entorno (mismos nombres que application-cloud.yml):
+  # exporta MAIL_USER y MAIL_PD con las de tu inbox de Mailtrap. Nunca en el repo.
   # mail:
   #   host: sandbox.smtp.mailtrap.io
   #   port: 2525
-  #   username: ***REMOVED***
-  #   password: ***REMOVED***
+  #   username: ${MAIL_USER}
+  #   password: ${MAIL_PD}
   #   properties:
   #     mail:
   #       smtp:
@@ -107,7 +108,7 @@ management:
 
 logging:
   level:
-    com.empresa.notification: DEBUG
+    es.ugarrio.arqui.notification: DEBUG
     org.apache.kafka: WARN
     org.springframework.data.jdbc: DEBUG
     org.springframework.jdbc.core: DEBUG

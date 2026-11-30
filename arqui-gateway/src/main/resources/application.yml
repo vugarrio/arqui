@@ -59,7 +59,7 @@ spring:
 
 logging:
   level:
-    com.empresa.gateway: INFO
+    es.ugarrio.arqui.gateway: INFO
 
 management:
   endpoints:

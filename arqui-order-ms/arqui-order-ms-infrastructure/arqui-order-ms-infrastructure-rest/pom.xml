@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.arqui.order</groupId>
+        <groupId>es.ugarrio.arqui</groupId>
         <artifactId>arqui-order-ms-infrastructure</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
@@ -17,11 +17,11 @@
 
     <dependencies>
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-domain</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-application</artifactId>
         </dependency>
         <dependency>
@@ -33,7 +33,7 @@
         <!-- PaymentsController verifica la firma HMAC del callback con el HmacSigner del ACL
              del banco: el protocolo del banco lo posee el cliente saliente, no el controller -->
         <dependency>
-            <groupId>com.arqui.order</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-order-ms-infrastructure-client-rest</artifactId>
         </dependency>
 
@@ -57,7 +57,7 @@
         <!-- CurrentUser.fromContext() lee el userId del JWT validado (fase 6): sustituye
              al AuthenticatedUser local. La cadena de seguridad la ensambla bootstrap. -->
         <dependency>
-            <groupId>com.arqui.platform</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-security-starter</artifactId>
         </dependency>
 
@@ -87,8 +87,8 @@
                         <configuration>
                             <inputSpec>${project.basedir}/src/main/resources/openapi/order-api.yaml</inputSpec>
                             <generatorName>spring</generatorName>
-                            <apiPackage>com.arqui.order.infrastructure.rest.api</apiPackage>
-                            <modelPackage>com.arqui.order.infrastructure.rest.model</modelPackage>
+                            <apiPackage>es.ugarrio.arqui.order.infrastructure.rest.api</apiPackage>
+                            <modelPackage>es.ugarrio.arqui.order.infrastructure.rest.model</modelPackage>
                             <configOptions>
                                 <delegatePattern>false</delegatePattern>
                                 <interfaceOnly>true</interfaceOnly>

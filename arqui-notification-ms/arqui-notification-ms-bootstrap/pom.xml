@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.empresa.notification</groupId>
+        <groupId>es.ugarrio.arqui</groupId>
         <artifactId>arqui-notification-ms</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
@@ -18,19 +18,19 @@
     <dependencies>
         <!-- Todos los adaptadores: el bootstrap ensambla el grafo completo -->
         <dependency>
-            <groupId>com.empresa.notification</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-notification-ms-infrastructure-rest</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.empresa.notification</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-notification-ms-infrastructure-persistence-jdbc</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.empresa.notification</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-notification-ms-infrastructure-channels</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.empresa.notification</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-notification-ms-infrastructure-messaging</artifactId>
         </dependency>
 
@@ -45,7 +45,7 @@
              + CurrentUser. Sustituye a starter-security/oauth2-resource-server directos
              y al SecurityConfig local (su chain era identico al del starter). -->
         <dependency>
-            <groupId>com.arqui.platform</groupId>
+            <groupId>es.ugarrio.arqui</groupId>
             <artifactId>arqui-security-starter</artifactId>
         </dependency>
 
@@ -69,17 +69,57 @@
             <artifactId>opentelemetry-logback-appender-1.0</artifactId>
             <version>2.28.1-alpha</version>
         </dependency>
+
+        <!-- ArchUnit: fronteras hexagonales y naming (D-7) -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
+        <resources>
+            <!-- banner.txt lleva placeholders @project.version@: solo ese fichero se filtra,
+                 el resto (application.yml, etc.) se queda intacto para no chocar con los
+                 placeholders ${...} de Spring, que no son de Maven. -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>banner.txt</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>banner.txt</exclude>
+                </excludes>
+            </resource>
+        </resources>
         <plugins>
+            <!-- Delimitador de filtrado restringido a '@...@': por defecto este plugin
+                 también filtra ${...}, y banner.txt usa ${spring-boot.version}/${java.version}
+                 a propósito para que los resuelva Spring EN RUNTIME, no Maven en build time. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>3.4.0</version>
+                <configuration>
+                    <useDefaultDelimiters>false</useDefaultDelimiters>
+                    <delimiters>
+                        <delimiter>@</delimiter>
+                    </delimiters>
+                </configuration>
+            </plugin>
             <!-- Spring Boot Plugin: genera el uber-JAR ejecutable -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>${spring-boot.version}</version>
                 <configuration>
-                    <mainClass>com.empresa.notification.NotificationApplication</mainClass>
+                    <mainClass>es.ugarrio.arqui.notification.NotificationApplication</mainClass>
                     <image>
                         <builder>paketobuildpacks/builder-jammy-base</builder>
                         <env>

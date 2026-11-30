@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <changeSet id="002-add-version-to-users" author="vugarrio" labels="ddl">
+        <!-- Adopción sobre BDs existentes: si la columna ya está, marcar como ejecutado -->
+        <preConditions onFail="MARK_RAN">
+            <not><columnExists tableName="users" columnName="version"/></not>
+        </preConditions>
+
+        <comment>Control de concurrencia optimista de users (D-2): @Version de UserJpaEntity</comment>
+
+        <!-- defaultValueNumeric no es opcional: las filas ya sembradas (101-104) necesitan valor
+             para poder declarar la columna NOT NULL -->
+        <addColumn tableName="users">
+            <column name="version" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <rollback>
+            <dropColumn tableName="users" columnName="version"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

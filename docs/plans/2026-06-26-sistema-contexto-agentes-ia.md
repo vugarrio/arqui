@@ -238,7 +238,7 @@ Punto de entrada para agentes. Para el detalle de cada pieza, sigue los enlaces.
 - [x] **Step 1** — Documentar **la heterogeneidad de stack y su porqué** (esto es lo no-inferible):
       catalog/notification en Java 25/Boot 4, user en Java 21/Boot 3.5. Naming Ports & Adapters
       estricto. Patrón multi-módulo `domain→application→infrastructure→boot`. Política liquibase
-      (enlaza a `liquibase.md`). Virtual Threads. Convención de paquetes `com.empresa`/`com.empresa`
+      (enlaza a `liquibase.md`). Virtual Threads. Convención de paquetes `com.empresa`
       (verificar y unificar el criterio real en el código).
 
 ---

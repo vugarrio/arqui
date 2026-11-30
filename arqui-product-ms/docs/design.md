@@ -60,7 +60,16 @@ no partido en submódulos como hizo notification-ms: con 3 adapters y fase 1, pa
 overhead de POMs sin frontera de equipo que lo justifique. Si el módulo crece hasta
 estorbar, se parte entonces.
 
-## 2. Raíz de paquete: `com.arqui.product`
+## 2. Raíz de paquete: `es.ugarrio.arqui.product`
+
+> **Migrado el 2026-08-12 (D-13).** Esta sección fijó originalmente `com.arqui.product` como
+> convención del monorepo, y la heredaron order-ms, billing-ms y platform. Esa convención quedó
+> **revocada**; la vigente es `groupId` = `es.ugarrio.arqui` (plano) y paquete =
+> `es.ugarrio.arqui.<contexto>`, definida en
+> [conventions.md](../../docs/conventions.md#coordenadas-maven-y-raíces-de-paquete). El párrafo
+> de abajo se conserva como registro de por qué se eligió `com.arqui` y qué argumento resultó
+> flojo: **el reverse-DNS debe salir de un dominio que se controla** (`ugarrio.es`), y "nada se
+> publica a Maven Central" justifica que la colisión no duela, no que la coordenada sea correcta.
 
 Las tres raíces existentes son historia, no convención (`com.empresa.user`,
 `io.github.icesoft`, `com.empresa.notification`). Para un micro nuevo elijo la que quiero
@@ -73,7 +82,7 @@ que sea **la convención objetivo del monorepo**: `com.arqui.<contexto>`.
 - order-ms (fase 2) debería seguir `com.arqui.order`. Los micros viejos NO se migran
   (conventions.md: la unificación sería una tarea aparte).
 
-GroupId Maven: `com.arqui.product`. ArtifactIds: `arqui-product-ms[-domain|...]`.
+GroupId Maven: `es.ugarrio.arqui` (plano, igual en todos los micros). ArtifactIds: `arqui-product-ms[-domain|...]`.
 
 ## 3. Diseño del dominio
 
@@ -146,7 +155,7 @@ comandos/queries**: los adapters invocan el port in directamente, sin dispatcher
 — una indirección que en catalog-ms solo añadió curva de aprendizaje sin proteger nada.
 
 ```
-com.arqui.product.application/
+es.ugarrio.arqui.product.application/
 ├── port/in/product/          (un port por caso de uso; el REST adapter los invoca directo)
 │     CreateProductUseCase           UC-01 → ProductWithWarnings (aviso masterdata, I-6 blanda)
 │     UpdateProductUseCase           UC-02 → ProductWithWarnings

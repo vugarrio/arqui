@@ -1,7 +1,7 @@
 # AGENTS.md — arqui-notification-ms
 
 Microservicio de notificaciones multicanal: email, SMS y web en tiempo real (SSE).
-**Stack:** Java 25 · Spring Boot 4.0.x · Maven multi-módulo · paquetes `com.empresa.notification`.
+**Stack:** Java 25 · Spring Boot 4.0.x · Maven multi-módulo · paquetes `es.ugarrio.arqui.notification`.
 Convenciones comunes del monorepo: [../docs/conventions.md](../docs/conventions.md) (no se repiten aquí).
 
 ## Módulos

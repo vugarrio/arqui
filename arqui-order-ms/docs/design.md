@@ -86,8 +86,13 @@ arqui-order-ms/
 > El párrafo original de fase 2 decía que infrastructure iba **plano**, sin submódulos. Lo
 > superan las dos evoluciones de arriba: hoy son seis submódulos por tipo de adapter.
 
-Raíz de paquete: **`com.arqui.order`** (convención objetivo del monorepo fijada en el
-design.md de product-ms; los micros viejos no se migran). GroupId Maven: `com.arqui.order`.
+Raíz de paquete: `es.ugarrio.arqui.order`. GroupId Maven: `es.ugarrio.arqui` (plano, igual en todos los micros).
+
+> **Migrado el 2026-08-12 (D-13).** Este párrafo fijó originalmente `com.arqui.order`, citando
+> el design.md de product-ms como convención objetivo. Esa convención quedó **revocada**:
+> `com.arqui` presuponía la propiedad de `arqui.com`, que no se controla. Ver
+> [conventions.md](../../docs/conventions.md#coordenadas-maven-y-raíces-de-paquete) para la
+> convención vigente y su razonamiento.
 
 ### 1.1 Java 25 en el dominio: dónde SÍ y dónde NO
 
@@ -113,10 +118,10 @@ Esta es la decisión de estructura que el analista dejó abierta. **Opciones rea
 **Materialización en paquetes:**
 
 ```
-com.arqui.order.domain.payment/       ← PaymentIntent, PaymentIntentStatus, PaymentAuditEntry…
-com.arqui.order.domain.shared/        ← OrderId (lo ÚNICO del pedido que payment puede conocer)
-com.arqui.order.application.payment/  ← usecase (Start/HandleCallback/Abandon), command
-com.arqui.order.application.port.out.payment/  ← BankPaymentGateway (ACL)
+es.ugarrio.arqui.order.domain.payment/       ← PaymentIntent, PaymentIntentStatus, PaymentAuditEntry…
+es.ugarrio.arqui.order.domain.shared/        ← OrderId (lo ÚNICO del pedido que payment puede conocer)
+es.ugarrio.arqui.order.application.payment/  ← usecase (Start/HandleCallback/Abandon), command
+es.ugarrio.arqui.order.application.port.out.payment/  ← BankPaymentGateway (ACL)
 ```
 
 **Reglas ArchUnit que el dev configurará en bootstrap (ve todos los módulos):**
@@ -397,7 +402,7 @@ Define el patrón que los demás copiarán. Reparto adapter (infra) ↔ caso de 
 
 ```
 [Kafka arqui.product.events]
-        │  @KafkaListener (infra, com.arqui.order.infrastructure.messaging)
+        │  @KafkaListener (infra, es.ugarrio.arqui.order.infrastructure.messaging)
         ▼
   ProductEventsConsumer
     1. deserializa envelope + payload

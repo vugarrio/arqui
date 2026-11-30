@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="0017-outbox-traceparent" author="dev-backend-boot4">
+        <comment>El relay es @Scheduled: cuando publica, el contexto de traza de la petición que
+            escribió el evento ya murió con su hilo, así que el traceparent que la instrumentación
+            de Kafka inyecta en el mensaje es el del ciclo del relay, no el de la compra. Persistir
+            el traceparent CON el evento (mismo commit) es lo único que sobrevive a ese salto; el
+            relay lo convierte en un Span Link, no en un parent, porque un lote publica hasta 50
+            eventos de peticiones distintas y colgarlos de un padre cerrado hace minutos falsearía
+            la latencia. 55 chars = formato W3C fijo (00-{32}-{16}-{2}). NULL legítimo: eventos
+            emitidos fuera de un span (jobs @Scheduled) o anteriores a esta columna.</comment>
+        <sql dbms="postgresql">
+            ALTER TABLE outbox ADD COLUMN traceparent VARCHAR(55);
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">
+                ALTER TABLE outbox DROP COLUMN IF EXISTS traceparent;
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

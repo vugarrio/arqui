@@ -4,7 +4,7 @@ Carrito, checkout, pedidos, stock/reservas y pago (banco mock) de la tienda: seg
 microservicio nuevo, fase 2 (ver [../docs/architecture.md](../docs/architecture.md#ampliación-tienda--estado-real-por-fases-0-6-implementadas)).
 Es el **primer consumer real** del monorepo (`arqui.product.events`) y el dominio más rico:
 dos máquinas de estado (`OrderStatus`, `PaymentIntentStatus`), 18 invariantes.
-**Stack:** Java 25 · Spring Boot 4.1.x · Maven multi-módulo · paquetes `com.arqui.order`.
+**Stack:** Java 25 · Spring Boot 4.1.x · Maven multi-módulo · paquetes `es.ugarrio.arqui.order`.
 Convenciones comunes del monorepo: [../docs/conventions.md](../docs/conventions.md) (no se
 repiten aquí).
 

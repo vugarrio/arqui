@@ -42,25 +42,62 @@ arqui-<micro>/
 | Por qué los ports van en `application` y no en `domain` | [§4.1](hexagonal-microservices-conventions.md#41-por-qué-los-puertos-viven-en-application) |
 | Naming (`XxxUseCase`, `XxxRepository`, `JdbcXxxRepository`…) | [§5](hexagonal-microservices-conventions.md#5-convenciones-de-nombres) |
 | Composition root: `@Bean` + `ProxyFactory` transaccional | [§10](hexagonal-microservices-conventions.md#10-transacciones-seguridad-y-observabilidad) |
-| Identidad del agregado (UUID v4 del JDK; los micros actuales van con v7) | [§9.1](hexagonal-microservices-conventions.md#91-identificadores-uuid-v4-del-jdk-generado-en-el-dominio) |
+| Identidad del agregado (UUIDv7, RFC 9562, generada en el dominio) | [§9.1](hexagonal-microservices-conventions.md#91-identificadores-uuid-v7-generado-en-el-dominio) |
 | Qué micros la cumplen y con qué desviaciones | [§0](hexagonal-microservices-conventions.md#0-alcance-a-qué-micros-aplica-hoy) |
 
-## Raíces de paquete (estado real, aún sin unificar)
+## Coordenadas Maven y raíces de paquete
 
-| Micro | Raíz |
-|---|---|
-| user-ms | `com.empresa.user` |
-| catalog-ms | `io.github.icesoft` |
-| notification-ms | `com.empresa.notification` |
-| product-ms | `com.arqui.product` |
-| order-ms | `com.arqui.order` |
-| billing-ms | `com.arqui.billing` |
+**Convención vigente (decisión 2026-08-12, D-13, aplicada a los 7 módulos propios).** El
+`groupId` es el reverse-DNS del dominio de la organización (`ugarrio.es`) más el producto
+(`arqui`), y es **el mismo para todos los micros**:
 
-Cuatro raíces distintas por origen histórico (las tres primeras) o por ser la convención
-**objetivo** elegida para los micros nuevos (`com.arqui.<contexto>`, ver `product-ms` y
-`order-ms`). Al crear código nuevo, **respeta la raíz del micro donde trabajas**; la
-unificación de las raíces antiguas sería una migración aparte, no un efecto lateral de otra
-tarea.
+| Coordenada | Regla | Ejemplo |
+|---|---|---|
+| `groupId` | `es.ugarrio.arqui` — plano, idéntico en todos los módulos del monorepo | `es.ugarrio.arqui` |
+| `artifactId` | `arqui-<contexto>-ms` (sufijo `-ms` ya consolidado; los módulos internos heredan el prefijo) | `arqui-order-ms` |
+| `<name>` | Prosa legible, no una copia del `artifactId` | `Arqui Order Service` |
+| **paquete Java** | `es.ugarrio.arqui.<contexto>` — **sí lleva el contexto**, aunque el `groupId` no | `es.ugarrio.arqui.order.domain` |
+
+> **`groupId` plano pero paquete con contexto — no es una incoherencia, es deliberado.** El
+> `groupId` identifica *quién publica* (una sola organización, un solo repo de artefactos, sin
+> ACLs por dominio: no hay nada que separar). El paquete identifica *dónde vive el código*, y ahí
+> los 6 micros **no pueden compartir namespace** o colisionan. Deriva el paquete de esta tabla,
+> nunca del `groupId`.
+
+**Por qué `groupId` único y no `es.ugarrio.arqui.<contexto>`:** un `groupId` por bounded context
+solo se gana cuando Nexus/Artifactory concede permisos de publicación por `groupId` a equipos
+distintos. Un equipo y un monorepo → coste sin retorno.
+
+**Por qué se mantiene `-ms` y no se migra a `-service`:** ambos son igualmente estándar, la
+diferencia es estética, y `-ms` ya es consistente en los 6 micros y aparece ~1000 veces en
+`docker-compose.yml`, `start-all.sh`, los `application.yml`, `.claude/settings.json` y toda la
+carpeta `docs/`. Renombrar rompe esos enlaces sin cambiar nada del sistema.
+
+### Estado por microservicio (vigente desde el 2026-08-12 — D-13 cerrada)
+
+`artifactId` no cambió — ya era consistente en los 6 antes de D-13. Lo que cambió es `groupId`
+(pasa a ser plano e igual en todos), `<name>` (prosa legible, visible también en el banner de
+arranque de cada micro — `src/main/resources/banner.txt`) y el paquete Java (mismo valor que el
+`groupId`, con el contexto añadido para que los 6 no colisionen en el mismo namespace):
+
+| Microservicio | `groupId` | `artifactId` | `<name>` | Paquete base |
+|---|---|---|---|---|
+| Usuarios | `es.ugarrio.arqui` | `arqui-user-ms` | Arqui User Service | `es.ugarrio.arqui.user` |
+| Notificaciones | `es.ugarrio.arqui` | `arqui-notification-ms` | Arqui Notification Service | `es.ugarrio.arqui.notification` |
+| Pedidos | `es.ugarrio.arqui` | `arqui-order-ms` | Arqui Order Service | `es.ugarrio.arqui.order` |
+| Producto | `es.ugarrio.arqui` | `arqui-product-ms` | Arqui Product Service | `es.ugarrio.arqui.product` |
+| Facturación | `es.ugarrio.arqui` | `arqui-billing-ms` | Arqui Billing Service | `es.ugarrio.arqui.billing` |
+| Gateway | `es.ugarrio.arqui` | `arqui-gateway` | Arqui API Gateway | `es.ugarrio.arqui.gateway` |
+| Plataforma (BOM + starters) | `es.ugarrio.arqui` | `arqui-platform` | Arqui Platform | `es.ugarrio.arqui.platform` |
+
+**Catálogo queda fuera de esta tabla, no solo de la migración**: `io.github.icesoft` /
+`catalog-service` / `io.github.icesoft.catalog` es un microservicio **externo** que no
+mantenemos ([D-6](technical-debt.md#d-6--catalog-ms-fuera-de-la-plataforma-común)) — no se
+toca ni su `groupId` ni su paquete, y no cuenta como excepción a esta convención.
+
+**Para un micro nuevo:** copia la fila del que más se parezca (mismo `groupId` plano, paquete
+`es.ugarrio.arqui.<contexto-nuevo>`, `artifactId` `arqui-<contexto-nuevo>-ms`) y añade una fila
+aquí. No hace falta ninguna otra decisión — la convención ya está cerrada.
 
 ## API-first
 
@@ -216,11 +253,18 @@ order-ms :8084, product-ms :8085.
 - **Persistencia**: los micros legacy (user-ms, catalog-ms) usan JPA; **los nuevos usan
   Spring Data JDBC** (decisión 2026-07-06, empezando por product-ms) — persistencia orientada
   al agregado, sin proxies ni lazy-loading entre agregados. No mezcles JPA y JDBC dentro de un
-  mismo micro. Bajar a SQL a mano (`JdbcClient` / `NamedParameterJdbcTemplate`) es legítimo en
-  tres casos y solo tres → **tabla por micro y criterio completo** en
-  [architecture.md § Persistencia](architecture.md#persistencia); comparativa JPA / Spring Data
-  JDBC / Spring JDBC y cómo se aísla en el adaptador, en
+  mismo micro. Bajar a SQL a mano es legítimo en tres casos y solo tres → **tabla por micro y
+  criterio completo** en [architecture.md § Persistencia](architecture.md#persistencia);
+  comparativa JPA / Spring Data JDBC / Spring JDBC y cómo se aísla en el adaptador, en
   [§9](hexagonal-microservices-conventions.md#9-persistencia-selección-de-tecnología).
+- **`JdbcClient` preferente para SQL a mano** (decisión 2026-08-11, cierra D-9): API moderna
+  y más legible que `NamedParameterJdbcTemplate` para el caso común (una fila, un
+  `query`/`update`). **Excepción explícita: escritura por lotes.**
+  `JdbcClient.StatementSpec` no tiene `batchUpdate` (verificado contra `spring-jdbc` 7.0.8) —
+  un adapter que escribe N filas en una sola sentencia (`stock_movement`, upsert de
+  `stock_reservation`) se queda en `NamedParameterJdbcTemplate.batchUpdate`, no se fuerza a
+  JdbcClient a costa de convertir un batch en N round-trips. Nombra la excepción en vez de
+  dejarla implícita: es la única razón legítima para no usar JdbcClient en un adapter nuevo.
 - **Optimistic locking (`@Version`) correcto**: la versión de concurrencia viaja CON el
   agregado (se carga en `reconstitute`, nunca se relee de BD antes de guardar) y se sincroniza
   tras `save`. Releerla de BD en el adapter anula la detección de conflictos — bug real cazado

@@ -2,7 +2,7 @@
 
 Fuente de verdad de ficha de producto y precio de la tienda: primer microservicio nuevo de
 la fase 1 (ver [../docs/architecture.md](../docs/architecture.md#ampliación-tienda--estado-real-por-fases-0-6-implementadas)).
-**Stack:** Java 25 · Spring Boot 4.1.x · Maven multi-módulo · paquetes `com.arqui.product`.
+**Stack:** Java 25 · Spring Boot 4.1.x · Maven multi-módulo · paquetes `es.ugarrio.arqui.product`.
 Convenciones comunes del monorepo: [../docs/conventions.md](../docs/conventions.md) (no se
 repiten aquí).
 

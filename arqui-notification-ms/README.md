@@ -110,7 +110,7 @@ public sealed interface NotificationStatus
 
 ## Casos de uso
 
-Package: `com.empresa.notification.usecase`
+Package: `es.ugarrio.arqui.notification.usecase`
 
 | Puerto IN (interfaz) | Implementación | Descripción |
 |---|---|---|
@@ -124,7 +124,7 @@ Package: `com.empresa.notification.usecase`
 
 ## Puertos OUT
 
-Package: `com.empresa.notification.output`
+Package: `es.ugarrio.arqui.notification.output`
 
 **Persistencia:**
 - `SaveNotificationOutPort` — persistir/actualizar una notificación
@@ -405,7 +405,7 @@ Actuator expuesto: `health`, `info`, `metrics`, `env`, `loggers`.
 | `BD_URL` / `BD_USER` / `BD_PD` | — (perfil `cloud`) | Conexión JDBC |
 | `HIKARI_MAX_POOL_SIZE` | `10` | Tamaño máximo del pool |
 | `HIKARI_MIN_IDLE` | `2` | Conexiones idle mínimas |
-| `HIKARI_CONN_TIMEOUT` | `30000` | Timeout de conexión (ms) |
+| `HIKARI_CONN_TIMEOUT` | `5000` | Timeout de conexión (ms) |
 | `LIQUIBASE_CONTEXTS` | `cloud` | Contextos de Liquibase: filtra las semillas de desarrollo |
 | `KAFKA_BROKERS` | `localhost:9092` | Brokers de Kafka |
 | `JWT_JWKS_URI` | `http://localhost:8081/.well-known/jwks.json` | JWKS de user-ms |
