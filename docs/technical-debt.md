@@ -22,8 +22,8 @@ tiene un coste real o lo tendrá bajo carga.
   → `SpringDataNotificationRepository`, hallazgo nuevo que el propio test sacó a la luz).
   **D-13 cerrada:** los 7 módulos raíz propios (user, notification, order, product, billing,
   gateway, platform) migrados a `groupId` plano `es.ugarrio.arqui` + paquete
-  `es.ugarrio.arqui.<contexto>` — incluye el caso grave (`com.empresa.notification`, dominio de
-  una organización ajena) y revoca `com.arqui.<contexto>` (convención objetivo anterior, fijada
+  `es.ugarrio.arqui.<contexto>` — incluye notification-ms (`com.empresa.notification`, paquete
+  genérico heredado) y revoca `com.arqui.<contexto>` (convención objetivo anterior, fijada
   en el design.md de product-ms y heredada por order-ms/billing-ms/platform, incorrecta por
   presuponer la propiedad de `arqui.com`). 541 `.java` reubicados, `ArchitectureTest` de cada
   micro actualizado en el mismo commit, y las referencias cruzadas a `arqui-platform-bom`/
