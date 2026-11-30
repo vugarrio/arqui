@@ -58,6 +58,9 @@ HELP.md
 /_otros_/
 /__estado_final_.txt
 
+### Claude Code: ajustes personales (settings.json sí es del proyecto) ###
+.claude/settings.local.json
+
 
 ### Residuo del modo offline de Liquibase (liquibase:updateSQL) ###
 # Es el sustituto en disco de DATABASECHANGELOG cuando no hay conexión. Se escribe en el
