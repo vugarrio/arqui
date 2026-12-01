@@ -4,7 +4,9 @@ Registro único de lo que sabemos que está mal o incompleto, con **por qué imp
 se cierra**. No es un backlog de mejoras ni una lista de deseos: aquí solo entra lo que ya
 tiene un coste real o lo tendrá bajo carga.
 
-- **Última revisión:** 2026-08-12 (D-5 cerrada: `StockItem` pasa a raíz plana, reservas por
+- **Última revisión:** 2026-09-30 (D-14 abierta: los carritos de order-ms comparten instancia
+  Redis y política de expulsión `allkeys-lru` con la caché de catalog-ms). Anterior, 2026-08-12
+  (D-5 cerrada: `StockItem` pasa a raíz plana, reservas por
   INSERT/UPDATE directo. D-9 cerrada: `JdbcClient` preferente documentado y adoptado en los
   11 adapters mecánicos; los 2 que escriben por lotes se quedan en
   `NamedParameterJdbcTemplate.batchUpdate`, excepción nombrada en conventions.md. D-10 cerrada:
@@ -49,6 +51,48 @@ tiene un coste real o lo tendrá bajo carga.
 | # | Deuda | Micro(s) | Severidad | Por qué sigue abierta |
 |---|---|---|---|---|
 | [D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) | Sin BOM, sin security-starter, sin observabilidad | catalog-ms | Media | **APARCADA — decisión, no pendiente.** Es un micro **externo**, no lo mantenemos nosotros y de momento no se adapta al estándar de arqui (2026-08-11). El coste se asume, no se resuelve |
+| [D-14](#d-14--carritos-en-un-redis-configurado-como-caché) | Carritos (datos) en un Redis configurado como caché: expulsables por LRU y sin AOF | order-ms (+ catalog-ms, notification-ms comparten instancia) | Baja hoy · Media con despliegue real | **Sin bloqueo: nadie lo ha abordado todavía.** Detectada el 2026-09-30. Solo hay configuración de Redis en el compose local; la decisión real llega con el primer despliegue |
+
+---
+
+## D-14 — Carritos en un Redis configurado como caché
+
+**Severidad: baja hoy, media con despliegue real** · `arqui-order-ms` (instancia compartida con
+`arqui-catalog-ms` y `arqui-notification-ms`) · Detectada 2026-09-30
+
+**Qué pasa.** Hay **una sola** instancia de Redis para tres usos de naturaleza distinta. En
+[`docker/docker-compose.yml`](../docker/docker-compose.yml) arranca con
+`--maxmemory 256mb --maxmemory-policy allkeys-lru` y sin AOF (persistencia por defecto: solo
+instantáneas RDB):
+
+| Uso | Micro | Naturaleza | ¿Le va bien `allkeys-lru`? |
+|---|---|---|---|
+| Caché de catálogo (TTL 10 min) | catalog-ms | Caché: se puede regenerar | ✅ Sí, es su política natural |
+| Pub/Sub `web-notifications` | notification-ms | Mensajería efímera, no ocupa claves | ✅ Indiferente |
+| Carrito `cart:{cartId}` (TTL deslizante 7 días) | order-ms | **Dato**: Redis es su única copia ([`RedisCartRepository`](../arqui-order-ms/arqui-order-ms-infrastructure/arqui-order-ms-infrastructure-persistence-redis/src/main/java/es/ugarrio/arqui/order/infrastructure/persistence/cart/adapter/RedisCartRepository.java)) | ❌ No |
+
+**Por qué importa.** Si la memoria llega al límite, Redis expulsa claves **de cualquier tipo**:
+un carrito vivo compite con entradas de caché y puede desaparecer sin error ni log; el cliente
+simplemente lo encuentra vacío. Y sin AOF, una caída del proceso pierde lo escrito desde la
+última instantánea. Hoy el riesgo es bajo (volumen de desarrollo muy por debajo de 256 MB y
+compose solo local), pero **es la única configuración de Redis del repo**: en cloud los micros
+solo reciben `REDIS_HOST`, sin decisión escrita sobre política ni persistencia. El primer
+despliegue real heredará esta configuración si nadie la revisa.
+
+**Separar bases lógicas (`SELECT n`) no lo arregla**: `maxmemory` y la política de expulsión son
+de la instancia, no de la base.
+
+**Cómo se cierra** (de menor a mayor coste):
+
+1. **Mitigación barata:** `volatile-ttl` en lugar de `allkeys-lru`. Expulsa primero las claves
+   con **menos** TTL restante, así que la caché (10 min) cae mucho antes que un carrito (días).
+   Reduce el riesgo, no lo elimina.
+2. **Solución:** separar instancias por naturaleza del dato. Una de **caché** (`allkeys-lru`, sin
+   persistencia) para catalog-ms y, si se quiere, el Pub/Sub; otra de **datos** para los
+   carritos, con `noeviction` (Redis rechaza escrituras antes que borrar) y
+   `appendonly yes` + `appendfsync everysec`.
+3. En ambos casos, dejar escrita la decisión en [architecture.md](architecture.md) para que el
+   despliegue cloud la herede, y una alerta sobre `used_memory` frente a `maxmemory`.
 
 ---
 

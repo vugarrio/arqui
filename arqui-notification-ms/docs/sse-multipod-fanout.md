@@ -6,6 +6,21 @@
 > por identidad (`remove(userId, emitter)`, evita que el callback tardío de una conexión
 > reemplazada borre la nueva) y el catch-up de no leídas (§6) entrega SIEMPRE por el registro
 > local del pod que abre el stream — nunca atraviesa el fanout.
+>
+> **Nombres (actualizado 2026-09-30):** el diseño se escribió antes de D-1 (puertos y adapters
+> renombrados a `<Tecnología><Puerto>`) y D-13 (paquete `com.empresa.notification` →
+> `es.ugarrio.arqui.notification`). Las §3 a §9 ya usan los nombres del código; la §1 conserva
+> los del MVP porque describe ese estado. Correspondencia:
+>
+> | En el diseño original | En el código |
+> |---|---|
+> | `WebSseNotificationOutAdapter` | [`SseWebNotification`](../arqui-notification-ms-infrastructure/arqui-notification-ms-infrastructure-channels/src/main/java/es/ugarrio/arqui/notification/channels/web/SseWebNotification.java) (fanout `local`) |
+> | `RedisPublishingWebAdapter` | [`RedisWebNotification`](../arqui-notification-ms-infrastructure/arqui-notification-ms-infrastructure-channels/src/main/java/es/ugarrio/arqui/notification/channels/web/RedisWebNotification.java) (fanout `redis`) |
+> | `LocalSseEmitterRegistry` | [`LocalSseConnectionRegistry`](../arqui-notification-ms-infrastructure/arqui-notification-ms-infrastructure-channels/src/main/java/es/ugarrio/arqui/notification/channels/web/LocalSseConnectionRegistry.java) |
+> | `WebNotificationOutPort` | [`WebNotification`](../arqui-notification-ms-application/src/main/java/es/ugarrio/arqui/notification/output/WebNotification.java) |
+> | `SseEmitterRegistryPort` | [`SseConnectionRegistry`](../arqui-notification-ms-application/src/main/java/es/ugarrio/arqui/notification/output/SseConnectionRegistry.java) (ya no expone `SseEmitter`: usa `SseConnection`) |
+> | `SaveNotificationOutPort` | [`NotificationSaver`](../arqui-notification-ms-application/src/main/java/es/ugarrio/arqui/notification/output/NotificationSaver.java) |
+>
 > **Ámbito:** `arqui-notification-ms`, canal Web (Server-Sent Events)
 > **Decisión final (arquitectura mixta, cada tecnología en su sitio):**
 > - **Ingesta dual** — REST (actual) **+** Kafka (opcional), dos adapters de entrada
@@ -17,9 +32,9 @@
 ## 1. Contexto y problema
 
 El canal Web entrega notificaciones en tiempo real al navegador mediante
-**Server-Sent Events (SSE)**. La implementación actual
-([`WebSseNotificationOutAdapter`](../arqui-notification-ms-infrastructure/arqui-notification-ms-infrastructure-channels/src/main/java/com/empresa/notification/channels/web/WebSseNotificationOutAdapter.java))
-mantiene las conexiones activas en un mapa **en memoria del proceso**:
+**Server-Sent Events (SSE)**. La implementación del MVP
+(`WebSseNotificationOutAdapter`, hoy [`SseWebNotification`](../arqui-notification-ms-infrastructure/arqui-notification-ms-infrastructure-channels/src/main/java/es/ugarrio/arqui/notification/channels/web/SseWebNotification.java))
+mantenía las conexiones activas en un mapa **en memoria del proceso**:
 
 ```java
 private final ConcurrentMap<String, SseEmitter> activeEmitters = new ConcurrentHashMap<>();
@@ -47,7 +62,7 @@ procesa el Pod 2, el `push()` del Pod 2 busca a Ana en su mapa local, no la
 encuentra (`null`), registra "no hay emitter activo" y **persiste la notificación
 como enviada**. Ana nunca la ve en tiempo real. Bug silencioso — el peor tipo.
 
-El propio código ya documenta la limitación (líneas 29-31 del adapter):
+El propio código del MVP documentaba la limitación (comentario ya retirado del adapter):
 
 ```java
 // Limitaciones conocidas del MVP:
@@ -99,11 +114,11 @@ flowchart TB
     KAFKA --> UC
 
     DOM["Notification.create()<br/>(dominio puro)"]
-    PG[("Postgres<br/>SaveNotificationOutPort")]
+    PG[("Postgres<br/>NotificationSaver")]
     UC -->|"2 · crea"| DOM
     UC -->|"3 · persiste (durabilidad)"| PG
 
-    PUB["RedisPublishingWebAdapter<br/>WebNotificationOutPort.push()"]
+    PUB["RedisWebNotification<br/>WebNotification.push()"]
     UC -->|"4 · push"| PUB
 
     REDIS{{"5 · Redis Pub/Sub<br/>channel: web-notifications"}}
@@ -111,12 +126,12 @@ flowchart TB
 
     subgraph POD1["Pod 1 · tiene la conexión de Ana"]
         L1["RedisWebNotificationListener"]
-        R1["LocalSseEmitterRegistry<br/>{ana → emitter} ✓"]
+        R1["LocalSseConnectionRegistry<br/>{ana → emitter} ✓"]
         L1 --> R1
     end
     subgraph POD2["Pod 2 · no la tiene"]
         L2["RedisWebNotificationListener"]
-        R2["LocalSseEmitterRegistry = {} ✗ ignora"]
+        R2["LocalSseConnectionRegistry = {} ✗ ignora"]
         L2 --> R2
     end
     REDIS -->|"6 · broadcast"| L1
@@ -145,10 +160,10 @@ entregara en vivo*. Cuando Ana reabre la web, el `stream` hace catch-up:
 ```mermaid
 flowchart LR
     ANA["🌐 Web Vue (Ana)<br/>reconecta"] -->|"GET /notifications/stream"| CTRL["NotificationRestController<br/>.streamNotifications()"]
-    CTRL -->|"a · registerEmitter"| REG["LocalSseEmitterRegistry<br/>(este pod)"]
+    CTRL -->|"a · register"| REG["LocalSseConnectionRegistry<br/>(este pod)"]
     CTRL -->|"b · consulta NO LEÍDAS"| PG[("Postgres")]
     PG -->|"c · notificaciones pendientes"| CTRL
-    CTRL -->|"d · emitter.send() de cada pendiente"| ANA
+    CTRL -->|"d · catchUp(): send() de cada pendiente"| ANA
 
     classDef store fill:#22543d,stroke:#68d391,color:#fff
     class PG store
@@ -247,7 +262,7 @@ Hay que añadir tres cosas:
 
 3. **Beans de Pub/Sub** en una `@Configuration` de `infra-output-channels`:
    - `StringRedisTemplate` (o `RedisTemplate`) para el **PUBLISH** desde
-     `RedisPublishingWebAdapter`.
+     `RedisWebNotification`.
    - `RedisMessageListenerContainer` para el **SUBSCRIBE**, registrando el
      `RedisWebNotificationListener` sobre el canal `web-notifications`.
 
@@ -258,7 +273,7 @@ Hay que añadir tres cosas:
 ## 6. Durabilidad y replay: Postgres (no Redis List)
 
 Para que un usuario desconectado recupere lo que se generó en su ausencia, **se
-reutiliza la persistencia que ya existe** (`SaveNotificationOutPort` → Postgres).
+reutiliza la persistencia que ya existe** (`NotificationSaver` → Postgres).
 **No** se introduce una Redis List de pendientes.
 
 ```mermaid
@@ -298,8 +313,8 @@ siendo `Web`. Los cambios son detalle de infraestructura.
 
 ### Lo que NO cambia (la fuerza de hexagonal)
 
-- [`WebNotificationOutPort`](../arqui-notification-ms-application/src/main/java/com/empresa/notification/output/WebNotificationOutPort.java) (el port) — intacto.
-- [`SendNotificationUseCaseImpl`](../arqui-notification-ms-application/src/main/java/com/empresa/notification/usecase/SendNotificationUseCaseImpl.java) — intacto, sigue llamando `webNotificationPort.push()`.
+- [`WebNotification`](../arqui-notification-ms-application/src/main/java/es/ugarrio/arqui/notification/output/WebNotification.java) (el port) — intacto.
+- [`SendNotificationUseCaseImpl`](../arqui-notification-ms-application/src/main/java/es/ugarrio/arqui/notification/usecase/SendNotificationUseCaseImpl.java) — intacto, sigue llamando `webNotificationPort.push()`.
 - El dominio — ni se entera.
 
 ### Piezas nuevas / modificadas en infraestructura
@@ -307,9 +322,9 @@ siendo `Web`. Los cambios son detalle de infraestructura.
 | Pieza | Módulo | Responsabilidad |
 |---|---|---|
 | **Conexión Redis** (dependencia + config + beans Pub/Sub) | `infra-output-channels` + `boot` | *Prerequisito*: hoy no existe. `spring-boot-starter-data-redis`, `spring.data.redis.*`, `StringRedisTemplate` + `RedisMessageListenerContainer` (§5) |
-| `RedisPublishingWebAdapter implements WebNotificationOutPort` | `infra-output-channels` | El `push()` ya no busca local: `redisTemplate.convertAndSend("web-notifications", payload)` |
+| `RedisWebNotification implements WebNotification` | `infra-output-channels` | El `push()` ya no busca local: `redisTemplate.convertAndSend("web-notifications", payload)` |
 | `RedisWebNotificationListener` (`MessageListener`) | `infra-output-channels` | Suscrito al canal; al recibir, delega en el registro **local** (entrega solo si este pod tiene la conexión) |
-| `LocalSseEmitterRegistry` | `infra-output-channels` | Extrae el `ConcurrentHashMap` + `registerEmitter`/`removeEmitter` actuales (sigue implementando `SseEmitterRegistryPort`) |
+| `LocalSseConnectionRegistry` | `infra-output-channels` | Extrae el `ConcurrentHashMap` + `register`/`remove` (implementa `SseConnectionRegistry`), el heartbeat y el `catchUp()` |
 | Catch-up de no leídas | `infra-input-rest` (`streamNotifications`) | Al abrir el SSE, consulta Postgres y empuja pendientes (§6) |
 | `KafkaNotificationConsumer` (adapter in) | `infra-input-kafka` (módulo nuevo) | *Opcional*: segunda ingesta → `SendNotificationUseCase` (§4) |
 
@@ -347,7 +362,7 @@ cubre el hueco que SSE no puede (app cerrada).
 
 El día que exista una **APK Android / app iOS nativa** con avisos en background, se
 **añade** —no se migra— un canal nuevo: `NotificationChannel.Push` (dominio sealed)
-+ `PushNotificationOutPort` (application) + `FcmNotificationAdapter` (infra), con el
++ `PushNotification` (puerto, application) + `FcmPushNotification` (infra), con el
 `device_token` en BD. Convivirá con el canal Web/SSE. Decisión **aditiva y futura**.
 
 ## 10. Resumen
