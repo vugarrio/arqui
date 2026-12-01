@@ -11,7 +11,7 @@ import sys
 from xml.sax.saxutils import escape
 
 OUT = sys.argv[1]
-W, H = 1000, 620
+W, H = 1160, 650
 CHAR = 6.4  # ancho medio aproximado por carácter a 11px
 
 C = {
@@ -81,7 +81,8 @@ add('<desc id="dsc">arqui-web (web y cms) entra por el gateway, que enruta a use
     'order-ms, notification-ms y billing-ms. product-ms y order-ms publican eventos en Kafka con '
     'outbox; order-ms consume los de producto, y notification-ms y billing-ms los de pedido. '
     'order-ms usa Redis para el carrito y el banco mock para cobrar; notification-ms usa Redis '
-    'Pub/Sub para el push web SSE. Cada micro tiene su propia base de datos en PostgreSQL.</desc>')
+    'Pub/Sub para el push web SSE y un servidor SMTP para el email. Cada micro tiene su propia base de '
+    'datos en PostgreSQL, y los seis servicios exportan trazas, logs y métricas a otel-lgtm.</desc>')
 add('<defs>')
 for k, col in C.items():
     add(f'<marker id="a-{k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" '
@@ -159,7 +160,7 @@ pill(X["product"], 372, "Product* · outbox", C["product"])
 pill(X["order"], 372, "Order* · outbox", C["order"])
 pill(X["notif"], 360, "Paid · Shipped · Delivered", C["order"])
 pill(X["billing"], 372, "OrderPaid → factura", C["order"])
-add(f'<text x="{X["billing"] + 60}" y="{BUS + 26}" font-size="10.5" text-anchor="end" fill="{MUTED}">'
+add(f'<text x="{W - 45}" y="{BUS + 26}" font-size="10.5" text-anchor="end" fill="{MUTED}">'
     f'consumidores idempotentes + DLQ</text>')
 
 # ── Infraestructura ────────────────────────────────────────────────────
@@ -176,7 +177,16 @@ path(f"M{ox + MW/2} {MY + 18} L{gr - r} {MY + 18} Q{gr} {MY + 18} {gr} {MY + 18 
 # notification → Redis (Pub/Sub)
 path(f"M{X['notif'] + 34} {MBOT + 2} L{X['notif'] + 34} {IY - 25}", C["notif"], 2.5,
      dashed=True, arrow="notif")
+# notification → SMTP (email)
+SMTPX, LGTMX = 920, 1065
+nx = X["notif"] + 62
+path(f"M{nx} {MBOT + 2} L{nx} {IY - 60} Q{nx} {IY - 46} {nx + r} {IY - 46} L{SMTPX - r} {IY - 46} "
+     f"Q{SMTPX} {IY - 46} {SMTPX} {IY - 32} L{SMTPX} {IY - 25}", C["notif"], 2.5, dashed=True, arrow="notif")
 node(PGX, IY, 150, 46, "infra", [("PostgreSQL :5432", "title"), ("una BD por micro", "sub")])
+node(SMTPX, IY, 130, 46, "infra", [("SMTP", "title"), ("email", "sub")])
+node(LGTMX, IY, 140, 46, "infra", [("Observabilidad", "title"), ("otel-lgtm · Grafana", "sub")])
+add(f'<text x="{LGTMX}" y="{IY + 40}" font-size="10.5" text-anchor="middle" fill="{MUTED}">'
+    f'trazas · logs · métricas</text>')
 node(BANKX, IY, 140, 46, "infra", [("banco (mock)", "title"), ("callback HMAC", "sub")])
 node(REDX, IY, 140, 46, "infra", [("Redis :6379", "title"), ("carrito · Pub/Sub SSE", "sub")])
 

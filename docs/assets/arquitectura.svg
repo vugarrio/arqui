@@ -1,6 +1,6 @@
-<svg viewBox="0 0 1000 620" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ttl dsc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<svg viewBox="0 0 1160 650" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ttl dsc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
 <title id="ttl">Arquitectura de arqui tras la fase 6</title>
-<desc id="dsc">arqui-web (web y cms) entra por el gateway, que enruta a user-ms, product-ms, order-ms, notification-ms y billing-ms. product-ms y order-ms publican eventos en Kafka con outbox; order-ms consume los de producto, y notification-ms y billing-ms los de pedido. order-ms usa Redis para el carrito y el banco mock para cobrar; notification-ms usa Redis Pub/Sub para el push web SSE. Cada micro tiene su propia base de datos en PostgreSQL.</desc>
+<desc id="dsc">arqui-web (web y cms) entra por el gateway, que enruta a user-ms, product-ms, order-ms, notification-ms y billing-ms. product-ms y order-ms publican eventos en Kafka con outbox; order-ms consume los de producto, y notification-ms y billing-ms los de pedido. order-ms usa Redis para el carrito y el banco mock para cobrar; notification-ms usa Redis Pub/Sub para el push web SSE y un servidor SMTP para el email. Cada micro tiene su propia base de datos en PostgreSQL, y los seis servicios exportan trazas, logs y métricas a otel-lgtm.</desc>
 <defs>
 <marker id="a-gw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6B7280"/></marker>
 <marker id="a-user" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7C5CD6"/></marker>
@@ -12,12 +12,12 @@
 <marker id="a-infra" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6B7280"/></marker>
 <marker id="a-front" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#374151"/></marker>
 </defs>
-<rect x="1" y="1" width="998" height="618" rx="14" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5"/>
-<line x1="170" y1="70" x2="975" y2="70" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
-<line x1="170" y1="168" x2="975" y2="168" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
-<line x1="170" y1="300" x2="975" y2="300" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
-<line x1="170" y1="430" x2="975" y2="430" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
-<line x1="170" y1="545" x2="975" y2="545" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
+<rect x="1" y="1" width="1158" height="648" rx="14" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5"/>
+<line x1="170" y1="70" x2="1135" y2="70" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
+<line x1="170" y1="168" x2="1135" y2="168" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
+<line x1="170" y1="300" x2="1135" y2="300" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
+<line x1="170" y1="430" x2="1135" y2="430" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
+<line x1="170" y1="545" x2="1135" y2="545" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
 <rect x="74.1" y="58" width="75.9" height="24" rx="5" fill="#F3F4F6"/>
 <text x="112.1" y="74.5" font-size="12.5" font-weight="500" text-anchor="middle" fill="#374151">Frontend</text>
 <rect x="102.1" y="156" width="47.9" height="24" rx="5" fill="#F3F4F6"/>
@@ -53,7 +53,7 @@
 <text x="480" y="74" font-size="13" font-weight="600" text-anchor="middle" fill="#1F2937"></text>
 <rect x="630.5" y="108.8" width="75.1" height="18.5" rx="9.2" fill="#FFFFFF" stroke="#374151" stroke-width="1"/>
 <text x="668.0" y="121.8" font-size="10.5" text-anchor="middle" fill="#374151">REST + JWT</text>
-<line x1="345" y1="430" x2="955" y2="430" stroke="#9CA3AF" stroke-width="10" stroke-linecap="round"/>
+<line x1="345" y1="430" x2="1115" y2="430" stroke="#9CA3AF" stroke-width="10" stroke-linecap="round"/>
 <path d="M410 335.0 L410 421" fill="none" stroke="#2F6FD6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-product)"/>
 <path d="M536 421 L536 335.0" fill="none" stroke="#2F6FD6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-product)"/>
 <path d="M570 335.0 L570 421" fill="none" stroke="#E8603C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-order)"/>
@@ -72,13 +72,21 @@
 <text x="730.0" y="364.0" font-size="11" text-anchor="middle" fill="#E8603C">Paid · Shipped · Delivered</text>
 <rect x="822.2" y="362.5" width="135.6" height="19" rx="9.5" fill="#FFFFFF" stroke="#E8603C" stroke-width="1"/>
 <text x="890.0" y="376.0" font-size="11" text-anchor="middle" fill="#E8603C">OrderPaid → factura</text>
-<text x="950" y="456" font-size="10.5" text-anchor="end" fill="#6B7280">consumidores idempotentes + DLQ</text>
+<text x="1115" y="456" font-size="10.5" text-anchor="end" fill="#6B7280">consumidores idempotentes + DLQ</text>
 <path d="M499.0 318 L504.0 318 Q490.0 318 490.0 332 L490.0 520" fill="none" stroke="#E8603C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#a-order)"/>
 <path d="M641.0 318 L636.0 318 Q650.0 318 650.0 332 L650.0 531 Q650.0 545 664.0 545 L688 545" fill="none" stroke="#E8603C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#a-order)"/>
 <path d="M764 335.0 L764 520" fill="none" stroke="#0F9D8F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#a-notif)"/>
+<path d="M792 335.0 L792 485 Q792 499 806 499 L906 499 Q920 499 920 513 L920 520" fill="none" stroke="#0F9D8F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#a-notif)"/>
 <rect x="175.0" y="522.0" width="150" height="46" rx="10" fill="#F6F6F4" stroke="#6B7280" stroke-width="2"/>
 <text x="250" y="541" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2937">PostgreSQL :5432</text>
 <text x="250" y="557" font-size="11.5" text-anchor="middle" fill="#6B7280">una BD por micro</text>
+<rect x="855.0" y="522.0" width="130" height="46" rx="10" fill="#F6F6F4" stroke="#6B7280" stroke-width="2"/>
+<text x="920" y="541" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2937">SMTP</text>
+<text x="920" y="557" font-size="11.5" text-anchor="middle" fill="#6B7280">email</text>
+<rect x="995.0" y="522.0" width="140" height="46" rx="10" fill="#F6F6F4" stroke="#6B7280" stroke-width="2"/>
+<text x="1065" y="541" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2937">Observabilidad</text>
+<text x="1065" y="557" font-size="11.5" text-anchor="middle" fill="#6B7280">otel-lgtm · Grafana</text>
+<text x="1065" y="585" font-size="10.5" text-anchor="middle" fill="#6B7280">trazas · logs · métricas</text>
 <rect x="400.0" y="522.0" width="140" height="46" rx="10" fill="#F6F6F4" stroke="#6B7280" stroke-width="2"/>
 <text x="470" y="541" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2937">banco (mock)</text>
 <text x="470" y="557" font-size="11.5" text-anchor="middle" fill="#6B7280">callback HMAC</text>
@@ -108,12 +116,12 @@
 <text x="890" y="288" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2937">billing-ms :8086</text>
 <text x="890" y="304" font-size="11.5" text-anchor="middle" fill="#6B7280">billingdb</text>
 <text x="890" y="320" font-size="11.5" text-anchor="middle" fill="#6B7280">facturas · PDF</text>
-<line x1="40" y1="596" x2="70" y2="596" stroke="#6B7280" stroke-width="4" stroke-linecap="round"/>
-<text x="78" y="600" font-size="11" fill="#6B7280">REST síncrono vía gateway</text>
-<circle cx="262" cy="596" r="6" fill="#E8603C"/>
-<text x="274" y="600" font-size="11" fill="#6B7280">publica en Kafka</text>
-<circle cx="388" cy="596" r="6" fill="#FFFFFF" stroke="#E8603C" stroke-width="3"/>
-<text x="400" y="600" font-size="11" fill="#6B7280">consume (color = micro que publica)</text>
-<line x1="624" y1="596" x2="654" y2="596" stroke="#6B7280" stroke-width="2.5" stroke-dasharray="6 5"/>
-<text x="662" y="600" font-size="11" fill="#6B7280">usa infraestructura</text>
+<line x1="40" y1="626" x2="70" y2="626" stroke="#6B7280" stroke-width="4" stroke-linecap="round"/>
+<text x="78" y="630" font-size="11" fill="#6B7280">REST síncrono vía gateway</text>
+<circle cx="262" cy="626" r="6" fill="#E8603C"/>
+<text x="274" y="630" font-size="11" fill="#6B7280">publica en Kafka</text>
+<circle cx="388" cy="626" r="6" fill="#FFFFFF" stroke="#E8603C" stroke-width="3"/>
+<text x="400" y="630" font-size="11" fill="#6B7280">consume (color = micro que publica)</text>
+<line x1="624" y1="626" x2="654" y2="626" stroke="#6B7280" stroke-width="2.5" stroke-dasharray="6 5"/>
+<text x="662" y="630" font-size="11" fill="#6B7280">usa infraestructura</text>
 </svg>

@@ -34,7 +34,7 @@ tráfico de arqui-web pasa por el gateway** (cutover cerrado en fase 1). El deta
 [docs/architecture.md](docs/architecture.md) y las premisas que justifican el diseño en
 [docs/design-drivers.md](docs/design-drivers.md).
 
-![Arquitectura de arqui: arqui-web entra por el gateway, que enruta a los cinco micros; product-ms y order-ms publican en Kafka con outbox, y order-ms, notification-ms y billing-ms consumen; order-ms usa Redis y el banco mock; cada micro tiene su BD en PostgreSQL](docs/assets/arquitectura.svg)
+![Arquitectura de arqui: arqui-web entra por el gateway, que enruta a los cinco micros; product-ms y order-ms publican en Kafka con outbox, y order-ms, notification-ms y billing-ms consumen; order-ms usa Redis y el banco mock, notification-ms Redis Pub/Sub y SMTP; cada micro tiene su BD en PostgreSQL y todos exportan trazas, logs y métricas a otel-lgtm](docs/assets/arquitectura.svg)
 
 <sub>Diagrama generado por [`scripts/gen-arquitectura-svg.py`](scripts/gen-arquitectura-svg.py): si cambia la arquitectura, edita el script y regenera el SVG. Detalle de rutas y eventos en [docs/architecture.md](docs/architecture.md).</sub>
 
