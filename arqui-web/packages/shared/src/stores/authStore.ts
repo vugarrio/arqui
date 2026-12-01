@@ -61,6 +61,11 @@ export const selectUserName = (s: AuthState) => {
 
 let expirationTimer: ReturnType<typeof setInterval> | null = null;
 
+// Un único refresh en vuelo: el watcher de expiración corre cada segundo y sin
+// esta guarda dispararía un POST /auth/refresh por tick mientras el anterior
+// sigue pendiente.
+let refreshInFlight: Promise<boolean> | null = null;
+
 export const useAuthStore = create<AuthState>()((set, get) => ({
   user: null,
   token: localStorage.getItem('token'),
@@ -127,22 +132,36 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   },
 
   async tryRefresh(): Promise<boolean> {
+    if (refreshInFlight) return refreshInFlight;
+
     const { refreshToken } = get();
-    if (!refreshToken) return false;
-    try {
-      const response = await authApi.refresh(refreshToken);
-      localStorage.setItem('token', response.token);
-      localStorage.setItem('refreshToken', response.refreshToken);
-      set({
-        token: response.token,
-        refreshToken: response.refreshToken,
-        sessionWarning: false,
-      });
-      return true;
-    } catch {
+    if (!refreshToken) {
+      // Token caducado y sin refresh token: la sesión terminó, no hay nada que
+      // reintentar. Sin el logout el watcher seguiría girando indefinidamente.
       get().logout();
       return false;
     }
+
+    refreshInFlight = (async () => {
+      try {
+        const response = await authApi.refresh(refreshToken);
+        localStorage.setItem('token', response.token);
+        localStorage.setItem('refreshToken', response.refreshToken);
+        set({
+          token: response.token,
+          refreshToken: response.refreshToken,
+          sessionWarning: false,
+        });
+        return true;
+      } catch {
+        get().logout();
+        return false;
+      }
+    })().finally(() => {
+      refreshInFlight = null;
+    });
+
+    return refreshInFlight;
   },
 
   startExpirationWatch() {
