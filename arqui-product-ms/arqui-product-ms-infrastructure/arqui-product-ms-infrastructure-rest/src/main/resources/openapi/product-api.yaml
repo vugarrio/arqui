@@ -101,7 +101,7 @@ paths:
             $ref: '#/components/schemas/ProductStatus'
         - name: categoryId
           in: query
-          description: Filtro por id de categoría (referencia opaca de catalog-ms)
+          description: Filtro por id de categoría (referencia opaca del servicio de masterdata, fase futura)
           required: false
           schema:
             type: string
@@ -345,7 +345,7 @@ paths:
       parameters:
         - name: categoryId
           in: query
-          description: Filtro por id de categoría (referencia opaca de catalog-ms)
+          description: Filtro por id de categoría (referencia opaca del servicio de masterdata, fase futura)
           required: false
           schema:
             type: string
@@ -538,15 +538,15 @@ components:
           example: Teclado mecánico compacto con switches intercambiables en caliente.
         categoryId:
           type: string
-          description: Referencia opaca a la categoría del masterdata de catalog-ms
+          description: Referencia opaca a la categoría del servicio de masterdata (fase futura)
           example: cat-001
         brandId:
           type: string
-          description: Referencia opaca a la marca del masterdata de catalog-ms
+          description: Referencia opaca a la marca del servicio de masterdata (fase futura)
           example: brand-042
         taxRateId:
           type: string
-          description: Referencia opaca al tipo de IVA del masterdata de catalog-ms
+          description: Referencia opaca al tipo de IVA del servicio de masterdata (fase futura)
           example: iva-general
         mainImageUrl:
           type: string

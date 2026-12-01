@@ -6,9 +6,11 @@
         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
 
     <!-- Esquema inicial de productdb (esquema lógico: analysis.md sección 7).
-         Los *_id hacia masterdata son referencias LÓGICAS sin FK real (viven en catalogdb);
+         Los *_id hacia masterdata son referencias LÓGICAS sin FK real (vivirán en el
+         servicio de masterdata, fase futura);
          dentro de productdb sí hay FK reales entre tablas propias.
-         processed_events NO se crea aún: llegará con el consumer de catalog-ms (fase 2). -->
+         processed_events NO se crea aún: llegará con el consumer del servicio de
+         masterdata (fase futura). -->
 
     <changeSet id="0001-product" author="dev-backend-boot4">
         <comment>Agregado Product: ficha comercial + precio vigente desnormalizado + ciclo de vida</comment>
@@ -66,7 +68,7 @@
     </changeSet>
 
     <changeSet id="0003-masterdata-replicas" author="dev-backend-boot4">
-        <comment>Réplicas locales de masterdata de catalog-ms (solo lectura de negocio; las escribe el consumidor de eventos o la semilla local)</comment>
+        <comment>Réplicas locales del servicio de masterdata, fase futura (solo lectura de negocio; las escribe el consumidor de eventos o la semilla local)</comment>
         <sql dbms="postgresql">
             CREATE TABLE md_categoria (
                 id             VARCHAR(64)  PRIMARY KEY,   -- el id de catalog-ms

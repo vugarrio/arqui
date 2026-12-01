@@ -8,8 +8,8 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Resuelve las referencias de masterdata contra las réplicas locales (md_categoria,
- * md_marca, md_tipo_iva) de productdb. Nunca llama a catalog-ms: masterdata jamás en
- * camino crítico (driver). Un solo roundtrip con tres EXISTS.
+ * md_marca, md_tipo_iva) de productdb. Nunca llama al servicio de masterdata (fase
+ * futura): masterdata jamás en camino crítico (driver). Un solo roundtrip con tres EXISTS.
  *
  * Nota: se comprueba EXISTENCIA, no el flag activo — qué hacer con categorías
  * desactivadas que aún tienen productos publicados es decisión de negocio pendiente

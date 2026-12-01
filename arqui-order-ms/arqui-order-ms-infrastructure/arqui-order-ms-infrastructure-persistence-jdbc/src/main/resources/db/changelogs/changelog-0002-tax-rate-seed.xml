@@ -5,8 +5,8 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
 
-    <!-- Semilla de desarrollo de md_tax_rate (design.md §7, A-3): mientras catalog-ms no
-         publique TaxRateChanged, los tipos de IVA se siembran por migración. SOLO contexto
+    <!-- Semilla de desarrollo de md_tax_rate (design.md §7, A-3): mientras el servicio de
+         masterdata (fase futura) no publique TaxRateChanged, los tipos de IVA se siembran por migración. SOLO contexto
          local — jamás en el changelog incondicional (spring.liquibase.contexts=local).
          Los ids coinciden con la semilla de md_tipo_iva de product-ms para que los snapshots
          de línea del checkout resuelvan el % correctamente. -->

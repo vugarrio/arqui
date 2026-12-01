@@ -6,7 +6,8 @@
         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
 
     <!-- Semilla de desarrollo de las réplicas de masterdata (design.md §6, A-3):
-         mientras catalog-ms no publique CategoryChanged/TaxRateChanged, las réplicas
+         mientras el servicio de masterdata (fase futura) no publique
+         CategoryChanged/TaxRateChanged, las réplicas
          se siembran por migración. SOLO contexto local — jamás en el changelog
          incondicional (spring.liquibase.contexts=local en el perfil local). -->
 
