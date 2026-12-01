@@ -34,7 +34,7 @@ el que más se poda.
 
 ### Nivel 2 — enrutado, ≤ 40 líneas por salto
 
-- **`AGENTS.md`** (raíz) — mapa de los proyectos del monorepo (6 microservicios + gateway, el
+- **`AGENTS.md`** (raíz) — mapa de los proyectos del monorepo (5 microservicios + gateway, el
   frontend React y la plataforma compartida) con su stack y un enlace a su contexto interno,
   más las "reglas de oro" que aplican a todos (database-per-service, API-first).
 - **`docs/index.md`** — router en formato "¿qué buscas? → dónde está": arranque local, migraciones,
@@ -59,8 +59,8 @@ Una tarea que toca a un solo micro no necesita cargar nada de este nivel. Una ta
 
 ### Nivel 4 — nivel repo, solo el proyecto afectado
 
-Cada proyecto (`arqui-user-ms`, `arqui-catalog-ms`, `arqui-notification-ms`, `arqui-product-ms`,
-`arqui-order-ms`, `arqui-billing-ms`, `arqui-gateway` y `arqui-web`) tiene su propio `AGENTS.md`
+Cada proyecto (`arqui-user-ms`, `arqui-notification-ms`, `arqui-product-ms`, `arqui-order-ms`,
+`arqui-billing-ms`, `arqui-gateway` y `arqui-web`) tiene su propio `AGENTS.md`
 que enruta a un conjunto de fichas temáticas en su `docs/`, con el mismo tope de 120 líneas cada
 una:
 
@@ -88,7 +88,7 @@ Esta capa no es conocimiento sobre el proyecto, sino **procedimiento y ejecució
 - **`.claude/agents/`** (7 subagentes: `analyst`, `arch21`, `dev-java`, `dev-backend-boot4`,
   `api-designer`, `react-expert`, `qa`) — cada uno arranca con su propia ventana de contexto,
   así que una investigación larga de `arch21` no consume tokens de la conversación principal.
-  El frontend Vue (`front-vue`) se retiró junto con `arqui-web-vue` (legado, ver más abajo); el
+  El frontend Vue (`front-vue`) se retiró junto con `arqui-web-vue` (legado, ya fuera del repo); el
   agente Java 25/Boot 4 quedó unificado en `dev-backend-boot4`.
 - **`.claude/skills/`** (10 skills de proyecto) — el **cuerpo** de cada skill se carga solo al
   invocarse (`arch-review`, `decision-tree`, `gen-domain`, `kafka-curso`, etc.). Las skills de
@@ -130,7 +130,7 @@ Ejemplos concretos ya aplicados:
   `order-ms`, y consumidores en `notification-ms` y `billing-ms`. `architecture.md` refleja el
   estado real por fases, no la intención original.
 - El frontend documentado es el React actual (`arqui-web`), no el Vue con el que arrancó el
-  proyecto (`arqui-web-vue`, marcado como legado en retirada).
+  proyecto (`arqui-web-vue`, retirado y fuera del repo).
 - El gap de JWT en catalog-ms y notification-ms se cerró en la fase 6: ambos validan token
   —notification-ms vía `arqui-security-starter`, catalog-ms con su propio `SecurityConfig`—.
   Lo que sigue abierto es que catalog-ms no ha adoptado el starter, que es deuda distinta.

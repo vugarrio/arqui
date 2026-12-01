@@ -73,7 +73,6 @@ Todas las llamadas pasan por el **gateway** (`:8080`), nunca directas a los micr
 | Prefijo | Micro | Reescritura |
 |---|---|---|
 | `/api/auth/**`, `/api/users/**` | user-ms | `StripPrefix=1` |
-| `/api/catalog/**` | catalog-ms | → `/api/v1/…` |
 | `/api/notifications/**` (incluido el stream SSE) | notification-ms | → `/notifications/…` |
 | `/api/products/**` | product-ms | sin rewrite |
 | `/api/cart|orders|stock|coupons|payments|admin/**` | order-ms | sin rewrite |

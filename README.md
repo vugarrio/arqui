@@ -7,7 +7,6 @@ Workspace de referencia con arquitectura hexagonal multi-módulo (Java 21/25 + S
 | Directorio | Descripción | Stack |
 |---|---|---|
 | `arqui-gateway/` | Punto único de entrada `/api/**` — Spring Cloud Gateway (reactivo), CORS, JWT en el edge, tracing | Java 25 · Boot 4.1 |
-| `arqui-catalog-ms/` | Catálogo de datos de referencia (países, provincias, localidades...) — REST + gRPC | Java 25 · Boot 4 |
 | `arqui-user-ms/` | Gestión de usuarios, roles y autenticación JWT | Java 21 · Boot 3.5 |
 | `arqui-notification-ms/` | Notificaciones por email, SMS y **push web en tiempo real (SSE multi-pod)** | Java 25 · Boot 4 |
 | `arqui-product-ms/` | Ficha de producto y precio — fuente de verdad de la tienda | Java 25 · Boot 4.1 |
@@ -15,28 +14,31 @@ Workspace de referencia con arquitectura hexagonal multi-módulo (Java 21/25 + S
 | `arqui-billing-ms/` | Facturación: factura simplificada inmutable desde `OrderPaid`, PDF bajo demanda | Java 25 · Boot 4.1 |
 | `arqui-platform/` | Plataforma compartida (librería, no se despliega): BOM + `arqui-security-starter` | Java 25 · Boot 4.1 |
 | `arqui-web/` | Frontend (React 19 + Vite + TanStack Router + shadcn/ui) | Node |
-| `arqui-web-vue/` | Frontend legado (Vue 3 + PrimeVue) — reemplazado por `arqui-web/` | Node |
 | `docker/` | Entorno local unificado (compose con profiles) | — |
 | `docs/` | Documentación transversal del workspace | — |
 
 Cada micro sigue el patrón multi-módulo Maven: `domain` (Java puro) → `application` → `infrastructure` → `bootstrap`.
 
+> **Fuera de este repo.** `catalog-ms`, el micro de datos de referencia (países, provincias,
+> localidades), es un proyecto de terceros ([icesoft/arquitectura-hexagonal](https://github.com/icesoft/arquitectura-hexagonal),
+> GPL-3.0) que se usó en local como referencia y no se redistribuye aquí. Ningún flujo de la
+> tienda depende de él: product-ms y order-ms trabajan con réplicas locales de la masterdata,
+> sembradas por migración. Cuando los docs hablan de catalog-ms se refieren a ese papel de
+> diseño (masterdata), no a código de este repo. El frontend Vue legado (`arqui-web-vue`),
+> sustituido por `arqui-web`, tampoco se incluye.
+
 ## Arquitectura
 
-Estado tras **fase 6** (trazo continuo = operativo, punteado = diseñado pero sin cablear).
+Estado tras **fase 6**.
 La compra completa funciona punta a punta: checkout en order-ms → `OrderPaid` por Kafka →
 notification-ms (email + push web SSE) y billing-ms (factura + PDF); el envío desde el CMS
 publica `OrderShipped`/`OrderDelivered` y llega como toast a la web sin recargar. **Todo el
-tráfico de arqui-web pasa por el gateway** (cutover cerrado en fase 1); solo el legado
-`arqui-web-vue` sigue atacando a user-ms en directo. Lo único que sigue punteado es la
-masterdata de catalog-ms, que aún no publica eventos. El detalle vive en
+tráfico de arqui-web pasa por el gateway** (cutover cerrado en fase 1). El detalle vive en
 [docs/architecture.md](docs/architecture.md) y las premisas que justifican el diseño en
 [docs/design-drivers.md](docs/design-drivers.md).
 
 ```mermaid
 flowchart TB
-    classDef disenado stroke-dasharray: 5 5
-
     subgraph FRONT["arqui-web (React)"]
         WEB["web · tienda :5174"]
         CMS["cms · gestión :5175"]
@@ -45,7 +47,6 @@ flowchart TB
     subgraph HOY["Operativo hoy"]
         GW["gateway :8080 — punto único /api/**<br/>SCG reactivo · JWT edge · X-Trace-Id"]
         USER["user-ms :8081<br/>emite JWT RS256 · publica JWKS"]
-        CAT["catalog-ms :8083<br/>masterdata · resource server"]
         NOTIF["notification-ms :8082<br/>emails · push web SSE · resource server"]
         PROD["product-ms :8085<br/>fichas y precios · productdb · outbox"]
         ORDER["order-ms :8084<br/>carrito · pedidos · stock · cupones · módulo payment · orderdb"]
@@ -57,12 +58,10 @@ flowchart TB
 
     WEB & CMS -->|"REST + JWT · todo por el gateway"| GW
     GW -->|"/api/auth · /api/users · /api/roles"| USER
-    GW -->|"/api/catalog"| CAT
     GW -->|"/api/notifications · SSE"| NOTIF
     GW -->|"/api/products"| PROD
     GW -->|"/api/cart · /api/orders · /api/stock · /api/coupons · /api/payments · /api/admin"| ORDER
     GW -->|"/api/invoices"| BILL
-    CAT -.->|"eventos masterdata — no implementado"| KAFKA
     PROD -->|"ProductPublished · PriceChanged · outbox"| KAFKA
     ORDER -->|"OrderPaid v2 · OrderExpired · OrderShipped · OrderDelivered · outbox"| KAFKA
     KAFKA -->|"OrderPaid · OrderShipped · OrderDelivered"| NOTIF
@@ -71,16 +70,14 @@ flowchart TB
     ORDER --> PAY
     ORDER --> REDIS
     NOTIF -->|"push SSE a la web"| REDIS
-
-    class CAT disenado
 ```
 
 Reglas clave: solo user-ms emite tokens (RS256; los demás validan contra su JWKS — el gateway
 valida en el edge pero cada micro re-valida), cero llamadas síncronas entre micros en el
 checkout (el stock es transacción local de order-ms), pagos es un **módulo** de order-ms con
 frontera vigilada por ArchUnit (no un micro: sus disparadores de extracción están escritos en
-[docs/architecture.md](docs/architecture.md)), y catalog-ms (masterdata) nunca está en un
-camino crítico — hoy además catalog-ms aún no publica esos eventos (marcado punteado arriba).
+[docs/architecture.md](docs/architecture.md)), y la masterdata (réplicas locales en product-ms
+y order-ms) nunca está en un camino crítico.
 
 ## Documentación
 
@@ -117,11 +114,11 @@ Qué hace, en orden:
    PostgreSQL responda.
 2. **Builds**: instala primero `arqui-platform` (BOM + `arqui-security-starter` de la fase 6 —
    los micros Boot 4 dependen de sus artefactos) y después compila gateway y
-   los micros con su JDK correcto (catalog, notification, product, order,
+   los micros con su JDK correcto (notification, product, order,
    billing y gateway con Java 25; user con Java 21), más `npm install` si
    falta. Los quality gates (SpotBugs, Checkstyle...) se saltan — eso es
    trabajo del CI. Si un build falla, muestra el error y para.
-3. **Una ventana de Terminal, una pestaña por servicio**: gateway, catalog, user,
+3. **Una ventana de Terminal, una pestaña por servicio**: gateway, user,
    notification, product, order, billing, web y cms corren cada uno en su propia
    pestaña de la misma ventana, con los logs en vivo. **Ctrl+C en una pestaña
    cancela solo ese servicio.** Cada log se duplica en `.logs/`.
@@ -135,7 +132,6 @@ Qué hace, en orden:
   ✓ user-ms listo           http://localhost:8081/swagger-ui/index.html
   ✓ gateway listo           http://localhost:8080/actuator/health
   ✓ notification-ms listo   http://localhost:8082/swagger-ui/index.html
-  ✓ catalog-ms listo        http://localhost:8083/api/v1/openapi/ui.html
   ✓ product-ms listo        http://localhost:8085/swagger-ui/index.html
   ✓ order-ms listo          http://localhost:8084/swagger-ui/index.html
   ✓ billing-ms listo        http://localhost:8086/swagger-ui/index.html
@@ -164,11 +160,10 @@ cd docker
 docker compose up -d
 
 # Infra + un micro concreto containerizado
-docker compose --profile catalog up -d
 docker compose --profile user up -d
 docker compose --profile notification up -d
 
-# Todos los micros que tienen imagen (catalog, user y notification)
+# Los seis micros containerizados (gateway, user, notification, product, order, billing)
 docker compose --profile all up -d
 
 # Reset total (borra volúmenes; las BDs se re-inicializan)
@@ -179,9 +174,8 @@ docker compose down -v
 > desde `target/`, así que antes compila el micro correspondiente:
 > `mvn clean package -DskipTests`
 >
-> **Solo catalog-ms, user-ms y notification-ms tienen imagen en el compose.** Gateway,
-> product-ms, order-ms y billing-ms se arrancan en nativo (`start-all.sh` o el IDE): para una
-> demo punta a punta usa `./start-all.sh`, no `--profile all`.
+> Lo más cómodo es `./start-all.sh --docker`: compila los seis y levanta el perfil `micros`
+> (con límites de cpu/memoria como en un pod).
 
 La infraestructura levanta **un solo PostgreSQL** con una base de datos lógica
 por micro (`userdb`, `notificationdb`, `catalogdb`, `productdb`, `orderdb`,
@@ -225,13 +219,12 @@ Más detalle en [arqui-user-ms/docs/security_design.md](arqui-user-ms/docs/secur
 |---|---|---|
 | PostgreSQL 16 | 5432 | `arqui_owner` / `arqui_password` |
 | pgAdmin | 5050 | http://localhost:5050 — `admin@admin.com` / `admin` |
-| Redis (caché de catalog, carrito de order, Pub/Sub del push web) | 6379 | — |
+| Redis (carrito de order, Pub/Sub del push web) | 6379 | — |
 | Mailpit (SMTP dev) | 1025 / 8025 | UI: http://localhost:8025 |
 | Kafka (KRaft) | 9092 | interno entre contenedores: `kafka:29092` |
 | kafka-ui | 8090 | http://localhost:8090 |
 | otel-lgtm (Grafana + Loki + Tempo + Prometheus) | 3000 · 4317/4318 (OTLP) | http://localhost:3000 — ver [docs/observability.md](docs/observability.md) |
 | gateway (`/api/**`) | 8080 | http://localhost:8080/actuator/health |
-| catalog REST / gRPC | 8083 / 9090¹ | http://localhost:8083/api/v1/openapi/ui.html |
 | user | 8081 | http://localhost:8081/swagger-ui/index.html |
 | notification | 8082 | http://localhost:8082/swagger-ui/index.html |
 | product | 8085 | http://localhost:8085/swagger-ui/index.html |
@@ -239,9 +232,6 @@ Más detalle en [arqui-user-ms/docs/security_design.md](arqui-user-ms/docs/secur
 | billing | 8086 | http://localhost:8086/swagger-ui/index.html |
 | web (Vite) | 5174 | http://localhost:5174 |
 | cms (Vite) | 5175 | http://localhost:5175 |
-
-¹ catalog sirve todo (API, actuator, swagger) bajo el context-path `/api/v1`.
-El gRPC usa el 9090 en nativo; containerizado se publica como 9091.
 
 El detalle completo de cada modo de ejecución, variables de entorno y
 comportamiento en el primer arranque está comentado en el propio

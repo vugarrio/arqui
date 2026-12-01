@@ -4,20 +4,22 @@ Topología **real y verificada** a fecha 2026-08 (fases 0-6 cerradas y mergeadas
 diseñado-pero-no-cableado se marca explícitamente como tal: un agente no debe asumir
 infraestructura que no existe.
 
+> **catalog-ms y arqui-web-vue no están en este repo** (ver [README](../README.md#estructura)).
+> catalog-ms aparece más abajo por su papel de **diseño** (masterdata: réplicas locales en
+> product-ms y order-ms, nunca en camino crítico), no como código que se pueda arrancar aquí.
+
 ## Topología
 
 ```mermaid
 flowchart TB
     subgraph FRONT["Frontends"]
         WEB["arqui-web · React 19<br/>web :5174 · cms :5175"]
-        VUE["arqui-web-vue<br/>LEGADO :5173, en retirada"]
     end
 
     GW["gateway :8080 · /api/** (SCG reactivo)<br/>CORS · JWT edge · X-Trace-Id · traza W3C"]
 
     subgraph MICROS["Microservicios"]
         USER["user-ms · REST :8081<br/>emite JWT RS256 · publica JWKS"]
-        CAT["catalog-ms · REST :8083 · gRPC :9090<br/>masterdata"]
         NOTIF["notification-ms · REST + SSE :8082<br/>email · SMS · push web"]
         PROD["product-ms · REST :8085<br/>fichas y precios"]
         ORDER["order-ms · REST :8084<br/>carrito · pedidos · stock<br/>payment · cupones"]
@@ -34,13 +36,11 @@ flowchart TB
     end
 
     WEB --> GW
-    VUE -->|REST + JWT directo| USER
-    GW --> USER & CAT & NOTIF & PROD & ORDER & BILL
+    GW --> USER & NOTIF & PROD & ORDER & BILL
     WEB -.->|SSE vía gateway| NOTIF
 
     PLAT -.->|dependencia| NOTIF & PROD & ORDER & BILL
 
-    CAT -->|caché| REDIS
     ORDER -->|carrito| REDIS
     NOTIF -->|Pub/Sub fanout SSE| REDIS
     PROD -->|outbox| KAFKA
@@ -51,18 +51,17 @@ flowchart TB
     GW & USER & NOTIF & PROD & ORDER & BILL -.->|OTLP| LGTM
 ```
 
-El gateway rutea `/api/auth|users|roles → user-ms`, `/api/catalog → catalog-ms (/api/v1)`,
+El gateway rutea `/api/auth|users|roles → user-ms`,
 `/api/notifications → notification-ms`, `/api/products → product-ms`,
 `/api/cart|orders|stock|coupons|payments|admin → order-ms` y `/api/invoices → billing-ms`
-(sin rewrite salvo catalog y notification; `/api/products/published/**` y
+(sin rewrite salvo notification; `/api/products/published/**` y
 `/api/payments/bank-callback` son públicas también en el edge). **El cutover está hecho
 (fase 1)**: los tres `.env` de arqui-web apuntan a `http://localhost:8080/api` y ninguna
-pantalla de React llama a un micro en directo. El único cliente que sigue atacando a un micro
-es el legado arqui-web-vue. El CORS por-micro sigue configurado como red de seguridad, pero
+pantalla de React llama a un micro en directo. El CORS por-micro sigue configurado como red de seguridad, pero
 en el flujo real solo actúa el del gateway.
 
-BDs (database-per-service lógico, 6 BDs en un Postgres local):
-`user-ms → userdb` · `catalog-ms → catalogdb` · `notification-ms → notificationdb` ·
+BDs (database-per-service lógico, 5 BDs en un Postgres local):
+`user-ms → userdb` · `notification-ms → notificationdb` ·
 `product-ms → productdb` · `order-ms → orderdb` · `billing-ms → billingdb`.
 
 ## Comunicación síncrona (REST / gRPC)
@@ -70,17 +69,15 @@ BDs (database-per-service lógico, 6 BDs en un Postgres local):
 | Llamante | Llamado | Protocolo | Para qué |
 |---|---|---|---|
 | arqui-web (web y cms) | user-ms :8081 (vía gateway) | REST + JWT | login, gestión de usuarios y roles (`VITE_API_BASE_URL=http://localhost:8080/api`) |
-| arqui-web-vue (legado) | user-ms :8081 (directo) | REST + JWT | login del front en retirada; no pasa por el gateway |
 | arqui-web (web) | order-ms :8084 (vía gateway) | REST + JWT | carrito, checkout, pago, consulta de pedidos |
 | arqui-web (cms) | order-ms :8084 (vía gateway) | REST + JWT (ROLE_ADMIN) | backoffice: listado/detalle de pedidos, ship/deliver (`/api/admin/orders/**`) y consulta/entrada de stock (`/api/stock/**`) — fase 4 |
 | arqui-web (web) | billing-ms :8086 (vía gateway) | REST + JWT | factura del pedido y descarga del PDF (dueño) — fase 4 |
 | arqui-web (cms) | billing-ms :8086 (vía gateway) | REST + JWT (ROLE_ADMIN) | listado paginado de facturas (`GET /api/invoices`) — fase 4 |
 | arqui-web (cms) | product-ms :8085 (vía gateway) | REST + JWT (ROLE_ADMIN) | alta y gestión de fichas de producto y precios — fase 1 |
 | arqui-web (web) | notification-ms :8082 (vía gateway) | SSE + JWT | stream de notificaciones en tiempo real (toasts) — fase 5 |
-| — | catalog-ms :8083 / :9090 | REST / gRPC | **expuesto sin consumidor interno hoy**; clientes externos o futuros |
 | banco mock (ACL de order-ms) | order-ms :8084 (`/api/payments/bank-callback`) | REST, sin JWT (HMAC) | callback asíncrono del cobro |
 
-gRPC solo lo expone catalog-ms (:9090). Ningún módulo del monorepo lo consume todavía.
+Ningún micro del repo expone ni consume gRPC (solo lo hacía catalog-ms, que no está aquí).
 **Cero llamadas síncronas entre micros en el checkout**: order-ms valida precio y stock
 contra su réplica/datos locales, nunca contra product-ms en caliente (design-drivers.md).
 

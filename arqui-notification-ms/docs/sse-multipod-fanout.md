@@ -247,7 +247,7 @@ Hay que añadir tres cosas:
    ```
 
 2. **Configuración de conexión** en `bootstrap/application.yml`, con variables de entorno
-   (mismo estilo que [`catalog application.yaml`](../../arqui-catalog-ms/catalog-bootstrap/src/main/resources/application.yaml)):
+   (mismo estilo que el `application.yaml` de catalog-ms):
 
    ```yaml
    spring:

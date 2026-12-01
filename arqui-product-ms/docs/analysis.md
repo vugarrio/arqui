@@ -30,8 +30,8 @@ precio— nace, cambia y muere aquí. El resto del sistema **replica** este dato
 
 ### Frontera con catalog-ms redefinido
 
-Verificado contra el dominio actual de catalog-ms
-([../../arqui-catalog-ms/docs/domain-model.md](../../arqui-catalog-ms/docs/domain-model.md)):
+Verificado contra el dominio actual de catalog-ms (su `docs/domain-model.md`; catalog-ms no está
+en este repo):
 hoy gestiona **solo referencia geográfica** (`Pais → ComunidadAutonoma → Provincia →
 Localidad`, `TipoVia`). **No tiene productos**: no hay solape real ni nada que migrar de
 código o datos hacia product-ms.

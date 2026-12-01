@@ -31,7 +31,6 @@ sobre Boot 4.1 / Java 25 — la única pieza del monorepo con WebFlux (excepció
 | Entrada | Destino | Transformación |
 |---|---|---|
 | `/api/auth/**`, `/api/users/**` | user-ms :8081 | `StripPrefix=1` (→ `/auth/**`, `/users/**`) |
-| `/api/catalog/**` | catalog-ms :8083 | rewrite a `/api/v1/**` (context-path de catalog) |
 | `/api/notifications/**` | notification-ms :8082 | rewrite a `/notifications/**` |
 
 ## Estructura

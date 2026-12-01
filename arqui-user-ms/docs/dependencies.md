@@ -6,7 +6,7 @@ Qué expone este micro y quién depende de él. Si cambias un contrato, esta es 
 
 | Qué | Dónde | Consumidores conocidos |
 |---|---|---|
-| REST `/auth/*` (login, register, refresh) | :8081 | arqui-web (`web` y `cms`), arqui-web-vue (legado) |
+| REST `/auth/*` (login, register, refresh) | :8081 | arqui-web (`web` y `cms`) |
 | REST `/users/*`, `/roles` (JWT requerido) | :8081 | arqui-web (`cms` principalmente) |
 | Tokens JWT (identidad del producto) | claim `roles` | cualquier pieza que en el futuro valide JWT |
 

@@ -179,7 +179,7 @@ Punto de entrada para agentes. Para el detalle de cada pieza, sigue los enlaces.
 ## Mapa de proyectos
 | Proyecto | Qué es | Stack | Contexto de agente |
 |---|---|---|---|
-| arqui-catalog-ms | Datos de referencia (REST+gRPC) | Java 25 · Boot 4 | [AGENTS.md](arqui-catalog-ms/AGENTS.md) |
+| arqui-catalog-ms | Datos de referencia (REST+gRPC) | Java 25 · Boot 4 | `arqui-catalog-ms/AGENTS.md` |
 | arqui-user-ms | Usuarios, JWT, roles | Java 21 · Boot 3.5 | [AGENTS.md](arqui-user-ms/AGENTS.md) |
 | arqui-notification-ms | Email/SMS/SSE, eventos Kafka | Java 25 · Boot 4 | [AGENTS.md](arqui-notification-ms/AGENTS.md) |
 | arqui-web | Frontend SPA | Vue 3 · Vite | [AGENTS.md](arqui-web/AGENTS.md) |

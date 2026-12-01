@@ -22,8 +22,8 @@ tiene su propio login.
 
 ## Relación con el Vue legado
 
-`../arqui-web-vue` (:5173) fue el frontend original; sigue arrancable pero está en retirada.
-Decisiones y estado de la migración: [MIGRATION.md](../MIGRATION.md). No añadas funcionalidad allí.
+El frontend original era Vue (`arqui-web-vue`), ya retirado y fuera de este repo. Decisiones e
+historia de la migración: [MIGRATION.md](../MIGRATION.md).
 
 ## Fuente de verdad operativa
 

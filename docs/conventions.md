@@ -8,7 +8,7 @@ no copian. Si un micro se desvía, su `docs/decisions.md` debe decir por qué.
 | Micro | Java | Spring Boot | Por qué |
 |---|---|---|---|
 | arqui-user-ms | 21 | 3.5.x | línea conservadora/LTS: referencia de lo que corre hoy en producción corporativa |
-| arqui-catalog-ms | 25 | 4.0.x | línea adelantada: valida la convivencia de Boot 4 en el mismo producto |
+| arqui-catalog-ms | 25 | 4.0.x | línea adelantada: valida la convivencia de Boot 4 en el mismo producto (**no incluido en el repo**: proyecto de terceros, solo local) |
 | arqui-notification-ms | 25 | 4.0.x | ídem catalog |
 | arqui-product-ms | 25 | 4.1.x | primer micro nuevo de la tienda: valida Boot 4.1 en convivencia con el 4.0.x de catalog/notification |
 | arqui-order-ms | 25 | 4.1.x | segundo micro nuevo: mismo Boot 4.1 que product-ms, dominio más rico del monorepo |

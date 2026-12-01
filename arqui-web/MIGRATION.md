@@ -1,6 +1,9 @@
 # Migración arqui-web → React
 
 ## Contexto
+> **Estado (2026-12-01): migración cerrada.** `arqui-web-vue/` y `arqui-catalog-ms/` ya no forman
+> parte del repo (ver [README](../README.md#estructura)). Lo que sigue es el registro histórico.
+
 Migración del frontend `arqui-web-vue/` (Vue 3 + PrimeVue) a React.
 `arqui-web-vue/` se mantiene activa durante la migración (sigue arrancando en start-all.sh en :5173).
 `arqui-web/` (esta carpeta) es el nuevo frontend React — aún vacío, pendiente de scaffold.

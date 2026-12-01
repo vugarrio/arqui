@@ -1,7 +1,7 @@
 # AGENTS.md — arqui-web
 
 Frontend oficial del producto: monorepo npm workspaces con **dos apps React independientes**
-y un paquete compartido. Sustituye al Vue legado (`../arqui-web-vue`, en retirada).
+y un paquete compartido. Sustituye al frontend Vue legado, ya retirado y fuera del repo.
 **Stack:** React 19 · Vite 7 · TanStack Router/Query · Zustand · shadcn/ui · Tailwind 4 · Vitest · Biome.
 
 ## Estructura

@@ -100,6 +100,9 @@ de la instancia, no de la base.
 
 **Severidad: media** · `arqui-catalog-ms` · **APARCADA (2026-08-11): no se va a adaptar**
 
+> **Desde 2026-12-01 no forma parte del repo publicado**: es un proyecto de terceros (GPL-3.0)
+> que solo existe en local, así que esta deuda solo aplica a esa copia.
+>
 > **Decisión.** catalog-ms es un **microservicio externo**: no es de los 5 propios, no lo
 > mantenemos nosotros y **de momento no se adapta al estándar de arqui**. No se toca — ni el
 > BOM, ni el starter, ni la instrumentación. Esta entrada se queda aquí, y no se borra como

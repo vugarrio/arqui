@@ -27,7 +27,6 @@
 | Frontend React (web pública + CMS) | [arqui-web/AGENTS.md](../arqui-web/AGENTS.md) |
 | Seguridad JWT en detalle | [arqui-user-ms/docs/security_design.md](../arqui-user-ms/docs/security_design.md) |
 | Seguridad hoy vs futuro OAuth2 (Keycloak, Google federado) | [security-oauth2.md](security-oauth2.md) |
-| Doc de producto del catálogo (AsciiDoc) | `arqui-catalog-ms/catalog-doc/` |
 | Qué dicen las **fuentes externas** sobre Spring Boot 4 (modularización, Jackson 3, HTTP Service Clients, resiliencia, testing, checklist de migración) — referencia neutra, **no** las reglas de este repo | [references/spring-boot-4-best-practices.md](references/spring-boot-4-best-practices.md) |
 | Otras guías técnicas de referencia (pattern matching Java 21, Kafka+Avro, plantilla multi-módulo, Spring Boot 3 → solo user-ms) | [references/](references/) |
 

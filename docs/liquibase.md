@@ -40,6 +40,9 @@ Liquibase es la herramienta de **migración versionada de esquemas de base de da
 
 ### arqui-catalog-ms — changelogs en el módulo de persistencia
 
+> catalog-ms no está en este repo (proyecto de terceros, solo en local): esta sección y las
+> demás que lo citan describen esa copia local.
+
 | Pieza | Fichero | Qué hace |
 |---|---|---|
 | Dependencia runtime | `catalog-infrastructure-persistence-jpa/pom.xml` → `spring-boot-starter-liquibase` | Activa la autoconfiguración: Liquibase corre al arrancar la app |
