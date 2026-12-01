@@ -212,3 +212,45 @@ npm run dev        # http://localhost:5174
 ```
 
 Stack: React 19 · TanStack Router (file-based) · TanStack Query · shadcn/ui · Tailwind CSS v4 · Zustand · TypeScript · Vitest.
+
+## Contexto de producto para agentes de IA
+
+El repo incluye un sistema equivalente a un *product context*: un conjunto de documentos
+estructurados que describen el producto y que un agente de IA lee antes de trabajar. Así conoce
+la arquitectura, las convenciones y las decisiones ya tomadas sin leer todo el repositorio, y no
+propone algo que el equipo ya descartó.
+
+Está organizado en **5 niveles**. Cada nivel se carga solo cuando la tarea lo necesita, lo que
+mejora el criterio del agente y reduce el consumo de tokens.
+
+![Sistema de contexto para IA en cinco niveles: auto-carga, enrutado, producto, proyecto y capacidades](docs/assets/sistema-contexto-ia.svg)
+
+| Nivel | Qué aporta | Ficheros | Cuándo se carga | Tope |
+|---|---|---|---|---|
+| 1. Auto-carga | Idioma y estilo, la persona del agente (ARCH-21) y dónde está el contexto | `CLAUDE.md` raíz, `.claude/CLAUDE.md` (y el `~/.claude/CLAUDE.md` personal) | Siempre, en cada sesión | 25 líneas el raíz |
+| 2. Enrutado | Mapa de proyectos, reglas de oro y «¿qué buscas? → dónde está» | [`AGENTS.md`](AGENTS.md), [`docs/index.md`](docs/index.md) | Al empezar una tarea | 40 líneas |
+| 3. Producto | Lo transversal: arquitectura, convenciones, drivers de diseño, mensajería, seguridad, observabilidad, deuda técnica | `docs/*.md` | Solo el documento que pide la tarea | 120 líneas |
+| 4. Proyecto | Lo propio de cada micro: fichas temáticas (`overview`, `architecture`, `decisions`, `dependencies`, `testing`…) o `analysis` + `design` en los micros de la tienda | `AGENTS.md` y `docs/` de cada micro | Solo el micro afectado | 40 / 120 líneas |
+| 5. Capacidades | Procedimiento y ejecución: 7 subagentes por rol y 10 skills de proyecto | `.claude/agents/`, `.claude/skills/` | La descripción, siempre; el cuerpo, al invocarse | — |
+
+Lo que más aporta son las **decisiones que no se deducen del código** —el nombre del claim de
+roles en el JWT, dónde se permite Lombok y dónde no—, que viven en el `decisions.md` o el
+`design.md` de cada micro.
+
+**Cómo lo recorre un agente:** los `CLAUDE.md` se cargan solos y solo le dicen dónde mirar;
+`AGENTS.md` y `docs/index.md` le indican a qué documento saltar; para una tarea entre servicios
+lee el documento transversal (por ejemplo `architecture.md`) y, para una tarea dentro de un micro,
+su `AGENTS.md` y la ficha concreta. Si necesita un procedimiento, invoca un subagente o una skill,
+que leen el mismo árbol de contexto.
+
+**Reglas para que no se desactualice:**
+
+- **Un hecho, una sola fuente.** Lo común vive en [`docs/conventions.md`](docs/conventions.md); los micros lo enlazan, no lo copian.
+- **El documento apunta al código, no lo copia.** Los contratos se enlazan al `openapi.yaml` real.
+- **Límite de líneas por nivel.** Superarlo suele indicar que se ha copiado código en lugar de enlazarlo.
+- **Se documenta lo que es, no lo que se planeó.** Si un documento contradice al código, gana el código y se corrige el documento.
+
+A diferencia de un *product context* de negocio, no incluye usuarios objetivo, KPIs ni roadmap:
+se centra en la parte técnica y en las decisiones. La visión de producto más cercana está en
+[`docs/design-drivers.md`](docs/design-drivers.md), y el detalle del sistema, en
+[`docs/context-system.md`](docs/context-system.md).
