@@ -28,7 +28,7 @@ saberlo antes de tomar uno como ejemplo:
 | `arqui-catalog-ms` | ❌ No la sigue | Puertos y `*UseCase` en `domain`; mediator (`SpringMediator`, `PipelineBehavior`) en `application`; `@Transactional` en los adaptadores; sin traducción de errores gRPC. **No está en el repo** (contraejemplo) |
 
 **catalog-ms no está en este repo**: es un proyecto de terceros que se usó en local como
-referencia (ver [README](../README.md#estructura)). Aparece en esta guía como **contraejemplo**:
+referencia. Aparece en esta guía como **contraejemplo**:
 lo que hace distinto y por qué aquí no se adopta.
 
 **No copies de catalog-ms.** Es el micro más antiguo y el único con gRPC, lo que lo convierte en

@@ -4,7 +4,7 @@ Topología **real y verificada** a fecha 2026-08 (fases 0-6 cerradas y mergeadas
 diseñado-pero-no-cableado se marca explícitamente como tal: un agente no debe asumir
 infraestructura que no existe.
 
-> **catalog-ms y arqui-web-vue no están en este repo** (ver [README](../README.md#estructura)).
+> **catalog-ms y arqui-web-vue no están en este repo.**
 > La masterdata de la tienda (categorías, tipos de IVA, marcas) la publicará un **servicio de
 > masterdata en una fase futura**; hoy product-ms y order-ms usan réplicas locales sembradas por
 > migración, y la masterdata nunca está en camino crítico.

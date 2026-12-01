@@ -19,8 +19,7 @@ Punto de entrada para agentes. Para el detalle de cada pieza, sigue los enlaces.
 
 > **No están en este repo:** `arqui-catalog-ms` (masterdata; proyecto de terceros que solo se usa
 > en local como referencia) y `arqui-web-vue` (frontend Vue legado, sustituido por `arqui-web`).
-> Ver la nota en [README.md](README.md#estructura). Si un doc los menciona, habla de su papel en
-> el diseño, no de código que puedas abrir aquí.
+> Si un doc los menciona, habla de su papel en el diseño, no de código que puedas abrir aquí.
 
 ## Contexto transversal
 

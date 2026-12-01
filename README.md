@@ -19,14 +19,6 @@ Workspace de referencia con arquitectura hexagonal multi-módulo (Java 21/25 + S
 
 Cada micro sigue el patrón multi-módulo Maven: `domain` (Java puro) → `application` → `infrastructure` → `bootstrap`.
 
-> **Fuera de este repo.** `catalog-ms`, el micro de datos de referencia (países, provincias,
-> localidades), es un proyecto de terceros ([icesoft/arquitectura-hexagonal](https://github.com/icesoft/arquitectura-hexagonal),
-> GPL-3.0) que se usó en local como referencia y no se redistribuye aquí. Ningún flujo de la
-> tienda depende de él: product-ms y order-ms trabajan con réplicas locales de la masterdata,
-> sembradas por migración. Cuando los docs hablan de catalog-ms se refieren a ese papel de
-> diseño (masterdata), no a código de este repo. El frontend Vue legado (`arqui-web-vue`),
-> sustituido por `arqui-web`, tampoco se incluye.
-
 ## Arquitectura
 
 Estado tras **fase 6**.
