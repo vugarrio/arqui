@@ -26,13 +26,6 @@ spring:
                 - Path=/api/auth/**,/api/users/**,/api/roles/**
               filters:
                 - StripPrefix=1
-            # catalog sirve todo bajo el context-path /api/v1
-            - id: catalog
-              uri: ${services.catalog}
-              predicates:
-                - Path=/api/catalog/**
-              filters:
-                - RewritePath=/api/catalog/(?<segment>.*), /api/v1/$\{segment}
             - id: notification
               uri: ${services.notification}
               predicates:
