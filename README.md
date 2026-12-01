@@ -254,3 +254,7 @@ A diferencia de un *product context* de negocio, no incluye usuarios objetivo, K
 se centra en la parte técnica y en las decisiones. La visión de producto más cercana está en
 [`docs/design-drivers.md`](docs/design-drivers.md), y el detalle del sistema, en
 [`docs/context-system.md`](docs/context-system.md).
+
+## Licencia
+
+[MIT](LICENSE) © 2026 Vicente Ugarrio.
