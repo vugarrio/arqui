@@ -16,7 +16,6 @@
 #   gateway          :8080  (Java 25, punto único de entrada /api/**)
 #   user-ms          :8081  (Java 21)
 #   notification-ms  :8082  (Java 25)
-#   catalog-ms       :8083  (Java 25, gRPC :9090)
 #   product-ms       :8085  (Java 25, Boot 4)
 #   order-ms         :8084  (Java 25, Boot 4)
 #   billing-ms       :8086  (Java 25, Boot 4, facturación fase 4)
@@ -122,7 +121,6 @@ perf_size() {
     billing-ms)      echo "1 512m"  ;;
     notification-ms) echo "1 512m"  ;;
     user-ms)         echo "1 512m"  ;;
-    catalog-ms)      echo "1 768m"  ;;   # cachea localidades en memoria
     *)               echo "1 512m"  ;;
   esac
 }
@@ -213,7 +211,6 @@ build() {
 
 # La plataforma va PRIMERO: los micros Boot 4 consumen sus artefactos del repo local
 build "arqui-platform"  "$WORKSPACE_DIR/arqui-platform"        "$JAVA25"
-build "catalog-ms"      "$WORKSPACE_DIR/arqui-catalog-ms"      "$JAVA25"
 build "user-ms"         "$WORKSPACE_DIR/arqui-user-ms"         "$JAVA21"
 build "notification-ms" "$WORKSPACE_DIR/arqui-notification-ms" "$JAVA25"
 build "product-ms"      "$WORKSPACE_DIR/arqui-product-ms"      "$JAVA25"
@@ -346,14 +343,13 @@ container_of() {
     gateway)         echo arqui_gateway ;;
     user-ms)         echo arqui_user ;;
     notification-ms) echo arqui_notification ;;
-    catalog-ms)      echo arqui_catalog ;;
     product-ms)      echo arqui_product ;;
     order-ms)        echo arqui_order ;;
     billing-ms)      echo arqui_billing ;;
   esac
 }
 
-# Modo --docker: los 7 micros como contenedores del compose, con cpus/mem_limit reales.
+# Modo --docker: los 6 micros como contenedores del compose, con cpus/mem_limit reales.
 # Los jars ya están construidos (paso 2) y los Dockerfiles los copian desde target/.
 docker_up_micros() {
   # La VM de Rancher es el techo de TODO lo que corre en Docker. Con la asignación por
@@ -376,7 +372,7 @@ docker_up_micros() {
   if docker compose -f "$WORKSPACE_DIR/docker/docker-compose.yml" --profile micros \
        up -d --build > "$log" 2>&1; then
     ok "Contenedores levantados (imágenes reconstruidas desde los jars de target/)"
-    LAUNCHED="$LAUNCHED gateway user-ms notification-ms catalog-ms product-ms order-ms billing-ms"
+    LAUNCHED="$LAUNCHED gateway user-ms notification-ms product-ms order-ms billing-ms"
   else
     fail "Fallo al levantar los micros en Docker — últimas líneas de $log:"
     tail -15 "$log" | sed 's/^/      /'
@@ -393,7 +389,7 @@ else
   info ""
   if [ "$PERF_MODE" -eq 1 ]; then
     info "Modo --perf: cada JVM arranca con su tamaño de pod (sampling ${PERF_SAMPLING})"
-    for m in gateway user-ms notification-ms catalog-ms product-ms order-ms billing-ms; do
+    for m in gateway user-ms notification-ms product-ms order-ms billing-ms; do
       read -r c h <<<"$(perf_size "$m")"
       echo "      ${m}: ${c} cpu · heap ${h}"
     done
@@ -408,9 +404,6 @@ else
 
   launch "notification-ms" 8082 \
     "cd '$WORKSPACE_DIR/arqui-notification-ms/arqui-notification-ms-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run $(perf_mvn_opts notification-ms)"
-
-  launch "catalog-ms" 8083 \
-    "cd '$WORKSPACE_DIR/arqui-catalog-ms/catalog-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run $(perf_mvn_opts catalog-ms)"
 
   launch "product-ms" 8085 \
     "cd '$WORKSPACE_DIR/arqui-product-ms/arqui-product-ms-bootstrap' && JAVA_HOME='$JAVA25' mvn spring-boot:run $(perf_mvn_opts product-ms)"
@@ -510,9 +503,6 @@ check_service "user-ms"         "http://localhost:8081/actuator/health" 120 \
 check_service "gateway"         "http://localhost:8080/actuator/health" 120
 check_service "notification-ms" "http://localhost:8082/actuator/health" 120 \
   "http://localhost:8082/swagger-ui/index.html"
-# catalog sirve TODO bajo el context-path /api/v1 (también actuator y swagger)
-check_service "catalog-ms"      "http://localhost:8083/api/v1/actuator/health" 150 \
-  "http://localhost:8083/api/v1/openapi/ui.html"
 check_service "product-ms"      "http://localhost:8085/actuator/health" 120 \
   "http://localhost:8085/swagger-ui/index.html"
 check_service "order-ms"        "http://localhost:8084/actuator/health" 120 \
