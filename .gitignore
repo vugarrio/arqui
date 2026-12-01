@@ -66,6 +66,9 @@ HELP.md
 ### Frontend Vue legado: solo local, no se publica (sustituido por arqui-web) ###
 /arqui-web-vue/
 
+### catalog-ms: proyecto de terceros (icesoft/arquitectura-hexagonal, GPL-3.0), solo local ###
+/arqui-catalog-ms/
+
 ### Claude Code: ajustes personales (settings.json sí es del proyecto) ###
 .claude/settings.local.json
 
