@@ -4,8 +4,10 @@ Registro único de lo que sabemos que está mal o incompleto, con **por qué imp
 se cierra**. No es un backlog de mejoras ni una lista de deseos: aquí solo entra lo que ya
 tiene un coste real o lo tendrá bajo carga.
 
-- **Última revisión:** 2026-09-30 (D-14 abierta: los carritos de order-ms comparten instancia
-  Redis y política de expulsión `allkeys-lru` con la caché de catalog-ms). Anterior, 2026-08-12
+- **Última revisión:** 2026-12-01 (**D-6 cerrada**: catalog-ms sale del repo — es un proyecto de
+  terceros que solo se usa en local —, así que la deuda deja de aplicar. **D-14 reescrita**: sin
+  la caché de catalog-ms el carrito ya no compite con una caché, pero `allkeys-lru` y la falta
+  de AOF le siguen aplicando). Anterior, 2026-09-30 (D-14 abierta). Anterior, 2026-08-12
   (D-5 cerrada: `StockItem` pasa a raíz plana, reservas por
   INSERT/UPDATE directo. D-9 cerrada: `JdbcClient` preferente documentado y adoptado en los
   11 adapters mecánicos; los 2 que escriben por lotes se quedan en
@@ -29,8 +31,8 @@ tiene un coste real o lo tendrá bajo carga.
   en el design.md de product-ms y heredada por order-ms/billing-ms/platform, incorrecta por
   presuponer la propiedad de `arqui.com`). 541 `.java` reubicados, `ArchitectureTest` de cada
   micro actualizado en el mismo commit, y las referencias cruzadas a `arqui-platform-bom`/
-  `arqui-security-starter` corregidas en los 4 micros que los consumen. `catalog-ms` fuera de
-  alcance (D-6). Tabla final en
+  `arqui-security-starter` corregidas en los 4 micros que los consumen. `catalog-ms` quedó fuera
+  de alcance (proyecto de terceros). Tabla final en
   [conventions.md](conventions.md#coordenadas-maven-y-raíces-de-paquete). Se descartó, por
   estética pura contra ~1000 ocurrencias, el rename de los `artifactId` `-ms` → `-service`.
 - **Regla:** una deuda que se **cierra** (el problema deja de existir) **se borra de aquí**, no
@@ -38,7 +40,7 @@ tiene un coste real o lo tendrá bajo carga.
   renumeran**: un hueco en la serie (hoy falta D-8) significa que esa deuda se cerró.
 - **Aparcada ≠ cerrada.** Una deuda cuyo arreglo se descarta conscientemente **sigue aquí**,
   marcada como aparcada y con el coste que se asume escrito: el problema no ha desaparecido,
-  solo hemos decidido convivir con él. Borrarla haría creer que se resolvió. Hoy: D-6.
+  solo hemos decidido convivir con él. Borrarla haría creer que se resolvió. Hoy no hay ninguna.
 - **Toda entrada declara por qué sigue abierta** (columna del índice), y la respuesta honesta
   suele ser una de tres: *alcance* (es grande), *bloqueo* (depende de otra), o *decisión* (no
   se va a hacer). "Falta tiempo" no es un motivo — si nadie lo ha escrito todavía y no hay
@@ -50,30 +52,30 @@ tiene un coste real o lo tendrá bajo carga.
 
 | # | Deuda | Micro(s) | Severidad | Por qué sigue abierta |
 |---|---|---|---|---|
-| [D-6](#d-6--catalog-ms-fuera-de-la-plataforma-común) | Sin BOM, sin security-starter, sin observabilidad | catalog-ms | Media | **APARCADA — decisión, no pendiente.** Es un micro **externo**, no lo mantenemos nosotros y de momento no se adapta al estándar de arqui (2026-08-11). El coste se asume, no se resuelve |
-| [D-14](#d-14--carritos-en-un-redis-configurado-como-caché) | Carritos (datos) en un Redis configurado como caché: expulsables por LRU y sin AOF | order-ms (+ catalog-ms, notification-ms comparten instancia) | Baja hoy · Media con despliegue real | **Sin bloqueo: nadie lo ha abordado todavía.** Detectada el 2026-09-30. Solo hay configuración de Redis en el compose local; la decisión real llega con el primer despliegue |
+| [D-14](#d-14--carritos-en-un-redis-configurado-como-caché) | Carritos (datos) en un Redis configurado como caché: expulsables por LRU y sin AOF | order-ms (+ notification-ms comparte instancia) | Baja hoy · Media con despliegue real | **Sin bloqueo: nadie lo ha abordado todavía.** Detectada el 2026-09-30. Solo hay configuración de Redis en el compose local; la decisión real llega con el primer despliegue |
 
 ---
 
 ## D-14 — Carritos en un Redis configurado como caché
 
 **Severidad: baja hoy, media con despliegue real** · `arqui-order-ms` (instancia compartida con
-`arqui-catalog-ms` y `arqui-notification-ms`) · Detectada 2026-09-30
+`arqui-notification-ms`) · Detectada 2026-09-30 · Reescrita 2026-12-01
 
-**Qué pasa.** Hay **una sola** instancia de Redis para tres usos de naturaleza distinta. En
+**Qué pasa.** Hay **una sola** instancia de Redis para dos usos de naturaleza distinta. En
 [`docker/docker-compose.yml`](../docker/docker-compose.yml) arranca con
 `--maxmemory 256mb --maxmemory-policy allkeys-lru` y sin AOF (persistencia por defecto: solo
 instantáneas RDB):
 
 | Uso | Micro | Naturaleza | ¿Le va bien `allkeys-lru`? |
 |---|---|---|---|
-| Caché de catálogo (TTL 10 min) | catalog-ms | Caché: se puede regenerar | ✅ Sí, es su política natural |
 | Pub/Sub `web-notifications` | notification-ms | Mensajería efímera, no ocupa claves | ✅ Indiferente |
 | Carrito `cart:{cartId}` (TTL deslizante 7 días) | order-ms | **Dato**: Redis es su única copia ([`RedisCartRepository`](../arqui-order-ms/arqui-order-ms-infrastructure/arqui-order-ms-infrastructure-persistence-redis/src/main/java/es/ugarrio/arqui/order/infrastructure/persistence/cart/adapter/RedisCartRepository.java)) | ❌ No |
 
-**Por qué importa.** Si la memoria llega al límite, Redis expulsa claves **de cualquier tipo**:
-un carrito vivo compite con entradas de caché y puede desaparecer sin error ni log; el cliente
-simplemente lo encuentra vacío. Y sin AOF, una caída del proceso pierde lo escrito desde la
+**Por qué importa.** Si la memoria llega al límite, Redis expulsa claves por LRU, y hoy las
+únicas claves son carritos: un carrito vivo puede desaparecer sin error ni log; el cliente
+simplemente lo encuentra vacío. Hasta 2026-12-01 además competía con la caché de catalog-ms;
+ese conflicto volverá si algún día se añade una caché a esta instancia (p. ej. la del
+servicio de masterdata de una fase futura). Y sin AOF, una caída del proceso pierde lo escrito desde la
 última instantánea. Hoy el riesgo es bajo (volumen de desarrollo muy por debajo de 256 MB y
 compose solo local), pero **es la única configuración de Redis del repo**: en cloud los micros
 solo reciben `REDIS_HOST`, sin decisión escrita sobre política ni persistencia. El primer
@@ -84,49 +86,11 @@ de la instancia, no de la base.
 
 **Cómo se cierra** (de menor a mayor coste):
 
-1. **Mitigación barata:** `volatile-ttl` en lugar de `allkeys-lru`. Expulsa primero las claves
-   con **menos** TTL restante, así que la caché (10 min) cae mucho antes que un carrito (días).
-   Reduce el riesgo, no lo elimina.
-2. **Solución:** separar instancias por naturaleza del dato. Una de **caché** (`allkeys-lru`, sin
-   persistencia) para catalog-ms y, si se quiere, el Pub/Sub; otra de **datos** para los
-   carritos, con `noeviction` (Redis rechaza escrituras antes que borrar) y
-   `appendonly yes` + `appendfsync everysec`.
+1. **Mientras Redis solo guarde carritos (hoy):** `noeviction` (Redis rechaza escrituras antes
+   que borrar) y `appendonly yes` + `appendfsync everysec` en la misma instancia.
+2. **Si vuelve a haber una caché:** separar instancias por naturaleza del dato. Una de **caché**
+   (`allkeys-lru`, sin persistencia) y, si se quiere, el Pub/Sub; otra de **datos** para los
+   carritos, con la configuración del punto 1.
 3. En ambos casos, dejar escrita la decisión en [architecture.md](architecture.md) para que el
    despliegue cloud la herede, y una alerta sobre `used_memory` frente a `maxmemory`.
 
----
-
-## D-6 — catalog-ms fuera de la plataforma común
-
-**Severidad: media** · `arqui-catalog-ms` · **APARCADA (2026-08-11): no se va a adaptar**
-
-> **Desde 2026-12-01 no forma parte del repo publicado**: es un proyecto de terceros (GPL-3.0)
-> que solo existe en local, así que esta deuda solo aplica a esa copia.
->
-> **Decisión.** catalog-ms es un **microservicio externo**: no es de los 5 propios, no lo
-> mantenemos nosotros y **de momento no se adapta al estándar de arqui**. No se toca — ni el
-> BOM, ni el starter, ni la instrumentación. Esta entrada se queda aquí, y no se borra como
-> las deudas cerradas, porque **el coste sigue existiendo**: lo que cambia es que se asume, no
-> que se haya resuelto. Mismo criterio que ya aplican
-> [liquibase.md](liquibase.md) y [architecture.md](architecture.md#optimistic-locking-por-micro).
-
-Lo que queda fuera de la plataforma:
-
-- No adopta el **BOM** de `arqui-platform` (declara `spring-boot.version` 4.0.6 por su cuenta,
-  mientras el resto va por el BOM).
-- No adopta **`arqui-security-starter`** (fase 6 lo desplegó en los otros 4 micros).
-- **Sin observabilidad**: es el único de los 6 servicios sin las 3 señales LGTM
-  (ver [observability.md](observability.md)).
-
-**Qué nos cuesta mientras siga así** (esto no desaparece por haberlo decidido):
-
-- Es el agujero del waterfall de trazas: cualquier flujo que lo atraviese pierde la
-  correlación. Es un límite conocido del diagnóstico, no una sorpresa que descubrir en una
-  incidencia.
-- Una subida del BOM **no lo cubre**. Cuando se toque la versión de Boot del monorepo, hay que
-  comprobar a mano que catalog-ms sigue interoperando; no lo avisa la build.
-
-**Si algún día se reabre**, el orden es: primero el BOM (alinea versiones), después el starter,
-después las señales según [observability.md](observability.md), siguiendo
-[arqui-platform/README.md](../arqui-platform/README.md). Y antes de nada, confirmar que la
-propiedad del micro ha cambiado — mientras siga siendo externo, esto no se ejecuta.

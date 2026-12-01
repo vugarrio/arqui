@@ -25,13 +25,11 @@ saberlo antes de tomar uno como ejemplo:
 | `arqui-billing-ms` | ✅ Referencia | — |
 | `arqui-user-ms` | ⚠️ Parcial | Boot 3.5 + JPA; declara beans sin proxy transaccional; raíz `es.ugarrio.arqui.user`; naming de puertos/adapters con sufijo `Port`/`Adapter` (escuela *Get Your Hands Dirty*, deliberado — ver más abajo). Con `ArchitectureTest` desde D-7 (cerrada 2026-08-12): 7 reglas, sin las 3 de naming de tecnología a propósito |
 | `arqui-notification-ms` | ✅ Referencia | Paquetes planos (`output`/`usecase`/`channels`/`messaging`/`persistence`/`rest`, sin segmento `application`/`infrastructure`/`bootstrap` literal) — funcionalmente equivalente, el `ArchitectureTest` de D-7 (cerrada 2026-08-12) está adaptado a esa forma |
-| `arqui-catalog-ms` | ❌ No la sigue | Puertos y `*UseCase` en `domain`; mediator (`SpringMediator`, `PipelineBehavior`) en `application`; `@Transactional` en los adaptadores; sin traducción de errores gRPC ([D-6](technical-debt.md#d-6--catalog-ms-fuera-de-la-plataforma-común)) |
+| `arqui-catalog-ms` | ❌ No la sigue | Puertos y `*UseCase` en `domain`; mediator (`SpringMediator`, `PipelineBehavior`) en `application`; `@Transactional` en los adaptadores; sin traducción de errores gRPC. **No está en el repo** (contraejemplo) |
 
-**catalog-ms es un micro externo.** No es de los 5 propios, no lo mantenemos nosotros y **de
-momento no se adapta al estándar de arqui** (decisión 2026-08-11): no se toca ni para el BOM, ni
-para el security-starter, ni para observabilidad — el coste que eso deja abierto está escrito en
-[D-6](technical-debt.md#d-6--catalog-ms-fuera-de-la-plataforma-común). Es la razón por la que
-aparece como ❌ y no como deuda a ejecutar.
+**catalog-ms no está en este repo**: es un proyecto de terceros que se usó en local como
+referencia (ver [README](../README.md#estructura)). Aparece en esta guía como **contraejemplo**:
+lo que hace distinto y por qué aquí no se adopta.
 
 **No copies de catalog-ms.** Es el micro más antiguo y el único con gRPC, lo que lo convierte en
 una trampa: su estructura de módulos es correcta, su reparto de responsabilidades no.
@@ -329,8 +327,8 @@ Notas sobre esta estructura:
 - **El código generado no se versiona ni se edita**: las interfaces `api/` y los `model/` de
   OpenAPI salen del plugin de build en `target/generated-sources/`. El codegen vive **siempre en
   `-rest`**, junto al contrato del que sale (§8.1).
-- **gRPC no aparece aquí a propósito**: hoy solo lo expone catalog-ms, que no sigue esta
-  convención. Su estructura y sus reglas están aisladas en §8.6.
+- **gRPC no aparece aquí a propósito**: ningún micro del repo lo usa; solo lo exponía
+  catalog-ms, que no sigue esta convención. Su estructura y sus reglas están aisladas en §8.6.
 
 ### 3.1 Contratos públicos
 
@@ -372,7 +370,7 @@ generar entera:
 - Los tres implementan el mismo puerto `UserRepository` y comparten el mismo paquete Java
   (`…infrastructure.persistence`), de modo que sustituir uno por otro no toca ni el dominio, ni
   los casos de uso, ni el resto de infraestructura.
-- Hoy en el monorepo: JPA en los legacy (user-ms, catalog-ms), **Spring Data JDBC en los nuevos**
+- Hoy en el monorepo: JPA en user-ms (legacy), **Spring Data JDBC en los nuevos**
   (decisión 2026-07-06), MongoDB en ninguno.
 
 ### 3.3 El almacén efímero es otro módulo, no una tecnología alternativa

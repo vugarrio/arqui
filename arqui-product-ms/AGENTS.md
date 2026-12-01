@@ -33,5 +33,5 @@ repiten aquí).
 - Publicación de eventos siempre vía **outbox** (misma transacción que el agregado); nunca
   publicar directo a Kafka desde un caso de uso.
 - Masterdata (categoría/marca/IVA) se referencia **solo por id + réplica local**, nunca con
-  llamada síncrona a catalog-ms (regla dura de [design-drivers.md](../docs/design-drivers.md)).
+  llamada síncrona al servicio de masterdata, de una fase futura (regla dura de [design-drivers.md](../docs/design-drivers.md)).
 - Evento de alta = `ProductPublished` (se emite al publicar, no al crear el borrador).

@@ -8,9 +8,8 @@ no copian. Si un micro se desvía, su `docs/decisions.md` debe decir por qué.
 | Micro | Java | Spring Boot | Por qué |
 |---|---|---|---|
 | arqui-user-ms | 21 | 3.5.x | línea conservadora/LTS: referencia de lo que corre hoy en producción corporativa |
-| arqui-catalog-ms | 25 | 4.0.x | línea adelantada: valida la convivencia de Boot 4 en el mismo producto (**no incluido en el repo**: proyecto de terceros, solo local) |
-| arqui-notification-ms | 25 | 4.0.x | ídem catalog |
-| arqui-product-ms | 25 | 4.1.x | primer micro nuevo de la tienda: valida Boot 4.1 en convivencia con el 4.0.x de catalog/notification |
+| arqui-notification-ms | 25 | 4.0.x | línea adelantada: valida la convivencia de Boot 4 en el mismo producto |
+| arqui-product-ms | 25 | 4.1.x | primer micro nuevo de la tienda: valida Boot 4.1 en convivencia con el 4.0.x de notification |
 | arqui-order-ms | 25 | 4.1.x | segundo micro nuevo: mismo Boot 4.1 que product-ms, dominio más rico del monorepo |
 | arqui-billing-ms | 25 | 4.1.x | tercer micro nuevo (fase 4): consumidor puro de `OrderPaid`, agregado insert-only |
 
@@ -90,11 +89,6 @@ arranque de cada micro — `src/main/resources/banner.txt`) y el paquete Java (m
 | Gateway | `es.ugarrio.arqui` | `arqui-gateway` | Arqui API Gateway | `es.ugarrio.arqui.gateway` |
 | Plataforma (BOM + starters) | `es.ugarrio.arqui` | `arqui-platform` | Arqui Platform | `es.ugarrio.arqui.platform` |
 
-**Catálogo queda fuera de esta tabla, no solo de la migración**: `io.github.icesoft` /
-`catalog-service` / `io.github.icesoft.catalog` es un microservicio **externo** que no
-mantenemos ([D-6](technical-debt.md#d-6--catalog-ms-fuera-de-la-plataforma-común)) — no se
-toca ni su `groupId` ni su paquete, y no cuenta como excepción a esta convención.
-
 **Para un micro nuevo:** copia la fila del que más se parezca (mismo `groupId` plano, paquete
 `es.ugarrio.arqui.<contexto-nuevo>`, `artifactId` `arqui-<contexto-nuevo>-ms`) y añade una fila
 aquí. No hace falta ninguna otra decisión — la convención ya está cerrada.
@@ -134,20 +128,6 @@ billing-ms. Fuera, con motivo:
 |---|---|---|
 | user-ms | Boot 3.5, y además es el **emisor** del token, no un resource server | cuando migre a Boot 4 |
 | gateway | WebFlux; el starter es servlet-only (`@ConditionalOnWebApplication(SERVLET)`) | haría falta una variante reactiva, hoy para un único consumidor |
-| **catalog-ms** | **DEUDA, no decisión** | ver abajo |
-
-> **Deuda: catalog-ms mantiene el converter duplicado.** Es servlet y es Boot 4, así que
-> cumple los requisitos del starter, pero la fase 6 lo dejó fuera **por omisión** — no
-> aparecía ni en el alcance ni en el "fuera de alcance" de su plan. Sigue con su copia
-> literal del `JwtGrantedAuthoritiesConverter` (claim `roles`, prefijo `""`) en su
-> `SecurityConfig`: exactamente la divergencia que el starter existe para evitar.
->
-> **No es un cambio de una línea**: catalog va en Boot **4.0.6** (Spring Security 7.0.5) y
-> el starter se compila contra Boot 4.1 (Security 7.1.0) — hay que comprobar la
-> compatibilidad binaria, no darla por hecha. Como catalog es también el único servicio
-> que falta en LGTM, y por el mismo motivo (Boot 4.0/SDK OTel 1.55, ver
-> [observability.md](observability.md)), lo sensato es **agrupar los tres trabajos**: subir
-> catalog-ms a Boot 4.1, adoptar el security-starter e instrumentarlo, en ese orden.
 
 ## Perfiles de configuración (los 3+ micros)
 
@@ -164,7 +144,7 @@ Cada micro estructura su configuración en tres capas de Spring profiles:
 - Si un valor está duplicado entre `local` y `cloud`, pertenece a `application.yml`.
 - Ver el porqué (aplazamiento consciente de K8s/entornos) en [design-drivers.md](design-drivers.md#aplazado-no-ahora--sí-más-adelante-cuando-el-sistema-lo-pida).
 
-## Logging (unificado en los 7 servicios)
+## Logging (unificado en los 6 servicios)
 
 - **Logback en los 7** (el default de Boot: sin exclusiones ni starters extra) con un
   `logback-spring.xml` **idéntico** en cada `src/main/resources` (el nombre de app sale
@@ -250,7 +230,7 @@ order-ms :8084, product-ms :8085.
   estado de BD; serialización manual con `JsonMapper` (Jackson 3) contra JSON Schema, no
   deserializer automático → criterio completo en [messaging-patterns.md](messaging-patterns.md).
 - **Database-per-service**: ver [architecture.md](architecture.md#persistencia).
-- **Persistencia**: los micros legacy (user-ms, catalog-ms) usan JPA; **los nuevos usan
+- **Persistencia**: user-ms (legacy) usa JPA; **los nuevos usan
   Spring Data JDBC** (decisión 2026-07-06, empezando por product-ms) — persistencia orientada
   al agregado, sin proxies ni lazy-loading entre agregados. No mezcles JPA y JDBC dentro de un
   mismo micro. Bajar a SQL a mano es legítimo en tres casos y solo tres → **tabla por micro y
@@ -283,7 +263,6 @@ order-ms :8084, product-ms :8085.
   classpath (`domainIsPureJava` en ArchUnit es el segundo guardarraíl, para product-ms,
   order-ms y billing-ms). Los Value Objects del dominio siguen siendo records, nunca
   `@Value`/`@Data` de Lombok — eso sería justo la anotación que la regla anterior prohíbe.
-  catalog-ms (fuera de esta convención) usa Lombok más allá de `@Slf4j`; no es plantilla.
 - Frontend oficial: `arqui-web/` (npm workspaces, React 19); su stack y estructura interna
   viven en su propio [AGENTS.md](../arqui-web/AGENTS.md), no aquí.
 - **Diagramas en Mermaid, no ASCII** (bloques ` ```mermaid `): se renderizan en GitHub, VS

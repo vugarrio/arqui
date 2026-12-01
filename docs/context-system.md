@@ -48,9 +48,9 @@ Estos ficheros no explican nada por sí mismos: son índices. Su función es que
 Documentación transversal a todos los proyectos, cada fichero con un tope de ≤ 120 líneas:
 
 - **`docs/architecture.md`** — topología real del sistema: qué habla con qué (REST/gRPC/Kafka),
-  qué está implementado por fases y qué sigue solo diseñado (hoy, la masterdata de catalog-ms).
+  qué está implementado por fases y qué sigue solo diseñado (hoy, el servicio de masterdata, de una fase futura).
 - **`docs/conventions.md`** — lo común a todos los proyectos: por qué hay heterogeneidad de
-  stack (Java 21/Boot 3.5 en user-ms vs Java 25/Boot 4 en catalog y notification), naming
+  stack (Java 21/Boot 3.5 en user-ms vs Java 25/Boot 4 en notification y los micros nuevos), naming
   Ports & Adapters, patrón multi-módulo, Virtual Threads.
 - **`docs/liquibase.md`**, **`docs/postman/`** — ya existían; ahora están enlazados desde el router.
 
@@ -131,9 +131,8 @@ Ejemplos concretos ya aplicados:
   estado real por fases, no la intención original.
 - El frontend documentado es el React actual (`arqui-web`), no el Vue con el que arrancó el
   proyecto (`arqui-web-vue`, retirado y fuera del repo).
-- El gap de JWT en catalog-ms y notification-ms se cerró en la fase 6: ambos validan token
-  —notification-ms vía `arqui-security-starter`, catalog-ms con su propio `SecurityConfig`—.
-  Lo que sigue abierto es que catalog-ms no ha adoptado el starter, que es deuda distinta.
+- El gap de JWT en notification-ms se cerró en la fase 6: valida token vía
+  `arqui-security-starter`.
 
 Si un agente confía en esta documentación, no debe encontrarse con una sorpresa al leer el
 código real. Eso es lo que separa a este sistema de un `README.md` bonito que nadie actualiza.

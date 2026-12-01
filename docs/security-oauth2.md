@@ -30,8 +30,7 @@ consecuencia: **la migración casi no toca código de los micros.**
 ## Cómo valida un token cada micro (mecánica, implementado)
 
 **No hay código de validación escrito a mano en los micros** — es el resource server
-estándar de Spring Security. Las piezas, tomando notification-ms como ejemplo
-(catalog-ms es idéntico):
+estándar de Spring Security. Las piezas, tomando notification-ms como ejemplo:
 
 1. **Dependencia**: `spring-boot-starter-oauth2-resource-server` en el
    [pom del bootstrap](../arqui-notification-ms/arqui-notification-ms-bootstrap/pom.xml).

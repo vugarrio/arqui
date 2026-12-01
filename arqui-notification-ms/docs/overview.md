@@ -6,7 +6,7 @@ Microservicio de notificaciones multicanal: recibe peticiones de notificación (
 las persiste, y las entrega por el canal que corresponda — **email** (SMTP), **SMS** o
 **web en tiempo real** (SSE). Mantiene el estado de cada notificación (enviada, leída, fallida).
 
-Línea "adelantada" del monorepo (Java 25 / Boot 4), junto a catalog-ms.
+Línea "adelantada" del monorepo (Java 25 / Boot 4), junto a los micros nuevos de la tienda.
 
 ## Módulos
 

@@ -32,27 +32,9 @@ Liquibase es la herramienta de **migración versionada de esquemas de base de da
 >
 > **La cumplen product-ms, order-ms, billing-ms y notification-ms** desde 2026-08-10. Fuera:
 > **user-ms**, cuyo layout ya es correcto pero declara `liquibase-core` porque va en Boot 3.5, y
-> ahí el starter no existe ni hace falta; y **catalog-ms**, que es externo y no se toca — su
-> `src/main/liquibase/` obliga además a un bloque `<resources>` en el pom que la ruta estándar no
-> necesita.
+> ahí el starter no existe ni hace falta.
 >
 > Lo de abajo describe **el estado de cada micro**, ya no un catálogo de alternativas.
-
-### arqui-catalog-ms — changelogs en el módulo de persistencia
-
-> catalog-ms no está en este repo (proyecto de terceros, solo en local): esta sección y las
-> demás que lo citan describen esa copia local.
-
-| Pieza | Fichero | Qué hace |
-|---|---|---|
-| Dependencia runtime | `catalog-infrastructure-persistence-jpa/pom.xml` → `spring-boot-starter-liquibase` | Activa la autoconfiguración: Liquibase corre al arrancar la app |
-| Changelogs | `catalog-infrastructure-persistence-jpa/src/main/liquibase/` | `db.changelog-master.xml` + `changelog/ddl/` + `changelog/dml/` + `data/*.csv` |
-| Empaquetado | mismo `pom.xml`, bloque `<resources>` | Los changelogs se copian al JAR para que Spring los encuentre en runtime |
-| Config runtime | `catalog-bootstrap/src/main/resources/application.yaml` → `spring.liquibase.change-log: classpath:db.changelog-master.xml` | Indica el changelog maestro al arrancar |
-| Plugin Maven | mismo `pom.xml`, `liquibase-maven-plugin` (fase `prepare-package`, goal `updateSQL`) | Genera `target/liquibase/migration.sql` en **modo offline** (sin BD) usando `liquibase-offline.properties` — útil para revisión por DBAs o despliegues que exigen SQL plano |
-| Tests | `src/test/resources/application.yaml` | Liquibase ejecuta el mismo master contra H2 en modo PostgreSQL (`ddl-auto: none`) — los tests validan también las migraciones |
-
-Convención de catalog: changesets **XML estructurado** (`createTable`, `addForeignKeyConstraint`, `loadData`), separación `ddl/` (numerados 001-0xx) y `dml/` (numerados 101-1xx), `labels="ddl"` / `labels="data,dml"`.
 
 ### arqui-notification-ms — master único + `contexts`
 
@@ -77,7 +59,7 @@ Convención de notification: changesets con `<sql dbms="postgresql">` crudo + `<
 | Tests | `…-infrastructure-jpa/src/test/…/LiquibaseMigrationsIntegrationTest` | Postgres real con Testcontainers, master completo con `contexts: local` y **`ddl-auto: validate`**: valida además que las `@Entity` cuadran con el esquema migrado. Los tests del módulo `bootstrap` siguen con H2 + `create-drop` y Liquibase apagado — ahí no se prueban migraciones, y no hace falta |
 | Adopción de BDs legacy | `preConditions onFail="MARK_RAN"` en DDL y seeds | Las BDs creadas en la era `ddl-auto: update` no fallan: el changeset se marca como ejecutado sin tocar nada |
 
-Convención de user-ms: igual que catalog (XML estructurado, `ddl/` numerado 001-0xx, `dml/` 101-1xx) pero con dos añadidos didácticos: **`context` para separar seeds por entorno** y **`preConditions` de adopción** para migrar una BD que ya existía.
+Convención de user-ms: XML estructurado (`createTable`, `addForeignKeyConstraint`, `loadData`), `ddl/` numerado 001-0xx y `dml/` 101-1xx, con dos añadidos didácticos: **`context` para separar seeds por entorno** y **`preConditions` de adopción** para migrar una BD que ya existía.
 
 > Histórico: user-ms usaba `ddl-auto: update` + `data-postgres.sql` (sin gestión de
 > esquema en cloud). Migrado a Liquibase en junio 2026; el `data-postgres.sql` se
@@ -90,7 +72,7 @@ Convención de user-ms: igual que catalog (XML estructurado, `ddl/` numerado 001
 | Dependencia runtime | `arqui-product-ms-infrastructure-persistence-jdbc/pom.xml` → **`spring-boot-starter-liquibase`** | Ver gotcha abajo |
 | Changelogs | `arqui-product-ms-infrastructure-persistence-jdbc/src/main/resources/db/changelogs/` | `changelog-0001-schema.xml` (product, price_history, outbox, réplicas masterdata) + `changelog-0002-masterdata-seed.xml` |
 | Config runtime | `application.yml` → `spring.liquibase.change-log: classpath:db/changelog.xml` | Agregador único |
-| Filtro por entorno | `application-local.yml` → `contexts: local` | Las semillas de réplicas de masterdata solo en local (en cloud llegarán por eventos de catalog-ms) |
+| Filtro por entorno | `application-local.yml` → `contexts: local` | Las semillas de réplicas de masterdata solo en local (en cloud llegarán por eventos del servicio de masterdata, fase futura) |
 | Tests | `…-persistence-jdbc/src/test/resources/application.yml` → `change-log: classpath:db/changelog.xml` | Los ITs ejecutan las **migraciones reales** (§6.8). Se eliminó el `schema-test.sql` espejo, que podía divergir. Excepción: `OutboxRelayIntegrationTest`, que no levanta contexto Spring y usa un `outbox-schema-test.sql` acotado a esa tabla |
 
 > **Gotcha Boot 4 (mismo patrón que el del tracing):** las autoconfiguraciones están
@@ -163,19 +145,9 @@ Hibernate arranca con ddl-auto: validate
 
 Las dos tablas `DATABASECHANGELOG*` las crea Liquibase automáticamente la primera vez. No se tocan a mano jamás.
 
-### En build (solo catalog): generación de SQL para revisión
+### En tests
 
-```bash
-cd arqui-catalog-ms
-mvn -pl catalog-infrastructure/catalog-infrastructure-persistence-jpa prepare-package -DskipTests
-# → catalog-infrastructure/catalog-infrastructure-persistence-jpa/target/liquibase/migration.sql
-```
-
-Genera el SQL completo **sin conectarse a ninguna BD** (modo `offline:postgresql`). Es el artefacto que se entrega cuando un DBA debe aprobar el cambio antes de producción.
-
-### En tests (catalog)
-
-Los tests de integración (`@DataJpaTest` / Testcontainers) ejecutan el mismo `db.changelog-master.xml`. Esto significa que **una migración rota rompe la build**, que es exactamente donde quieres enterarte.
+Los tests de integración (Testcontainers) ejecutan el mismo changelog master del micro. Esto significa que **una migración rota rompe la build**, que es exactamente donde quieres enterarte.
 
 ---
 
@@ -184,17 +156,16 @@ Los tests de integración (`@DataJpaTest` / Testcontainers) ejecutan el mismo `d
 | Escenario | Comando |
 |---|---|
 | BD local limpia + migraciones | `cd docker && docker compose up -d` y arrancar el micro desde el IDE — Liquibase migra al arrancar |
-| Micro containerizado | `docker compose --profile catalog up -d` (ídem: migra al arrancar el contenedor) |
+| Micro containerizado | `docker compose --profile <micro> up -d` (ídem: migra al arrancar el contenedor) |
 | Reset total de la BD | `docker compose down -v && docker compose up -d` + arrancar el micro |
-| Ver SQL que se aplicaría (catalog) | `mvn -pl catalog-infrastructure/catalog-infrastructure-persistence-jpa liquibase:updateSQL` |
-| Desactivar temporalmente (catalog) | variable de entorno `LIQUIBASE_ENABLED=false` |
+| Desactivar temporalmente | variable de entorno `SPRING_LIQUIBASE_ENABLED=false` |
 | Filtrar seeds por entorno | `LIQUIBASE_CONTEXTS=cloud` (o el `contexts` del profile) |
 
 ---
 
 ## 4. Recetario: cambios de columnas
 
-Los ejemplos siguen la convención XML de catalog. **Cada cambio = un changeset nuevo en un fichero nuevo** (p. ej. `changelog/ddl/006-ddl-add-pais-iso3.xml`), que se registra al final del `db.changelog-master.xml`. **NUNCA se edita un changeset ya aplicado** (ver §6).
+Los ejemplos usan XML estructurado (la convención de user-ms). **Cada cambio = un changeset nuevo en un fichero nuevo** (p. ej. `changelog/ddl/006-ddl-add-pais-iso3.xml`), que se registra al final del `db.changelog-master.xml`. **NUNCA se edita un changeset ya aplicado** (ver §6).
 
 ### 4.1 Añadir una columna
 
@@ -382,7 +353,7 @@ Pocos registros → `insert` explícito:
 </changeSet>
 ```
 
-Volumen grande → `loadData` desde CSV (es como catalog carga las ~8000 localidades):
+Volumen grande → `loadData` desde CSV:
 
 ```xml
 <changeSet id="107-load-nuevas-localidades" author="vugarrio" labels="data,dml">
@@ -443,7 +414,7 @@ La `preCondition` con `sqlCheck` protege la integridad referencial: si alguien c
 
 5. **`ddl-auto: validate` siempre que haya Liquibase.** Es el cinturón de seguridad: si una `@Entity` y el esquema divergen, la app no arranca. `update` + Liquibase juntos es la receta para esquemas fantasma que ninguna migración documenta.
 
-6. **DDL y DML separados, con `labels`/`context`.** Catalog separa `ddl/` de `dml/` y etiqueta los changesets. User-ms va un paso más allá: sus seeds de desarrollo llevan `context="local"` y cada profile fija `spring.liquibase.contexts`, de modo que los usuarios de prueba **no pueden** llegar a cloud. Notification lo hacía con agregadores por entorno hasta 2026-08-10; hoy usa `contexts` como los demás. **El patrón del monorepo es `contexts`; no lo mezcles con agregadores dentro de un mismo micro.** Ojo: `contexts` vacío significa "ejecutar TODO" — por eso cada profile debe declararlo.
+6. **DDL y DML separados, con `labels`/`context`.** User-ms separa `ddl/` de `dml/` y además: sus seeds de desarrollo llevan `context="local"` y cada profile fija `spring.liquibase.contexts`, de modo que los usuarios de prueba **no pueden** llegar a cloud. Notification lo hacía con agregadores por entorno hasta 2026-08-10; hoy usa `contexts` como los demás. **El patrón del monorepo es `contexts`; no lo mezcles con agregadores dentro de un mismo micro.** Ojo: `contexts` vacío significa "ejecutar TODO" — por eso cada profile debe declararlo.
 
 7. **`preConditions` en todo lo destructivo.** `columnExists`, `tableExists`, `sqlCheck` antes de drops y deletes. Convierte fallos crípticos en no-ops controlados (`MARK_RAN`) o errores claros (`HALT`).
 
@@ -461,7 +432,7 @@ correctas en su contexto.
 | Micros | Formato | Changesets con `<rollback>` |
 |---|---|---|
 | product, order, billing, notification | `<sql dbms="postgresql">` | 27 de 27 |
-| catalog, user-ms | XML estructurado (`createTable`, `addForeignKeyConstraint`) | todos |
+| user-ms | XML estructurado (`createTable`, `addForeignKeyConstraint`) | todos |
 
 **Los micros nuevos usan SQL crudo a propósito**, no por pereza:
 
@@ -475,26 +446,6 @@ correctas en su contexto.
 
 **Qué NO hacer**: mezclar los dos formatos dentro de un mismo micro, o escribir un `<sql>` sin
 su `<rollback>`.
-
-### Lo que no funciona: el `updateSQL` offline de catalog-ms
-
-catalog-ms configura el `liquibase-maven-plugin` con `liquibase-offline.properties` para generar
-`target/liquibase/migration.sql` en cada `prepare-package`, pensado como artefacto de revisión
-para DBAs. **Desde junio de 2026 genera un fichero con solo la cabecera y ninguna sentencia.**
-
-La causa: sin conexión, Liquibase sustituye la tabla `DATABASECHANGELOG` por un
-`databasechangelog.csv` en disco. La primera ejecución generó el SQL bueno y de paso marcó los 10
-changesets como aplicados en ese CSV; desde entonces cada ejecución responde *"Database is up to
-date, no changesets to execute"*.
-
-Dos consecuencias, y ninguna se arregla aquí porque **catalog-ms es externo y no se toca**:
-
-1. El `migration.sql` que hay en `target/` **no sirve para revisar nada**. No te apoyes en él.
-2. El CSV se escribe en el directorio desde el que lanzas Maven, así que aparecía en la raíz del
-   monorepo y en la de catalog. Está en `.gitignore` desde 2026-08-10.
-
-Si algún día se retoma: el estado offline debe vivir bajo `target/` para que `mvn clean` lo
-resetee, o el plugin sobra.
 
 ### Cuando haya Kubernetes: la migración sale del arranque
 

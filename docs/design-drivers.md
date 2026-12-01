@@ -27,13 +27,14 @@ Sin esto escrito, es imposible distinguir un requisito de una sobreingeniería.
   sin esto, depurar consistencia eventual es sufrimiento sin aprendizaje.
 - **Contract testing** entre productor y consumidor (además de: dominio puro sin framework,
   integración con Testcontainers, fronteras hexagonales con ArchUnit).
-- **Seguridad por defecto: todos los micros validan JWT.** El gap actual de catalog-ms y
-  notification-ms pasa de "conocido" a **bloqueante** para la tienda.
+- **Seguridad por defecto: todos los micros validan JWT.** El gap que tenía
+  notification-ms pasó de "conocido" a **bloqueante** para la tienda (cerrado en la fase 6).
 - **Asíncrono por defecto entre micros.** Ninguna llamada síncrona inter-servicio en el camino
   crítico de compra: el checkout no puede depender de que otro micro esté vivo.
 - **Event-carried state transfer.** Los consumidores mantienen réplicas locales de los datos
   ajenos que necesitan (quien publica es la fuente de verdad).
-- **Masterdata nunca en camino crítico**: catalog-ms se consume por eventos o caché, jamás con
+- **Masterdata nunca en camino crítico**: el servicio de masterdata (fase futura) se consumirá
+  por eventos o caché, jamás con
   llamada síncrona en caliente — evita el antipatrón *entity service*.
 
 ## Aplazado (no ahora — sí más adelante, cuando el sistema lo pida)
@@ -51,5 +52,5 @@ que las necesite; montarlas antes sería coste sin retorno. El diseño no debe i
 
 ## Dónde está el diseño que aplica estos drivers
 
-La topología objetivo de la tienda (product-ms, order-ms, catalog-ms como masterdata, flujos de
+La topología objetivo de la tienda (product-ms, order-ms, servicio de masterdata de una fase futura, flujos de
 eventos y fases) vive en [architecture.md](architecture.md#ampliación-tienda--estado-real-por-fases-0-6-implementadas).

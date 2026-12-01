@@ -4,7 +4,7 @@ Creado: 2026-07-03. Contexto no inferible del código. Si una propuesta contradi
 primero se cambia la decisión aquí.
 
 ## 1. Stack adelantado: Java 25 / Boot 4 — deliberado
-- Línea Boot 4 del monorepo (con catalog-ms). No bajar de versión "por consistencia"
+- Línea Boot 4 del monorepo. No bajar de versión "por consistencia"
   ([../../docs/conventions.md](../../docs/conventions.md)).
 
 ## 2. SSE single-pod asumido — límite conocido, no bug

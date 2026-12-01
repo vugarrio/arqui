@@ -265,7 +265,7 @@ Devuelve el perfil del usuario autenticado. El backend extrae el UUID del `sub` 
 
 - **Clase**: `JwksController` — `GET /.well-known/jwks.json` (público, formato RFC 7517)
 - Endpoint técnico de infraestructura (como actuator): fuera del contrato OpenAPI de negocio.
-- Consumidores: catalog-ms y notification-ms (y futuros product-ms/order-ms) vía
+- Consumidores: gateway, notification-ms, product-ms, order-ms y billing-ms vía
   `spring.security.oauth2.resourceserver.jwt.jwk-set-uri: http://localhost:8081/.well-known/jwks.json`
 
 ### D. Gestión de Roles (RBAC)

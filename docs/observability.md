@@ -1,24 +1,15 @@
 # Observabilidad — LGTM (Grafana + Loki + Tempo + Prometheus)
 
 > **Estado (2026-08-01): gateway, user-ms, product-ms, order-ms, notification-ms y billing-ms
-> instrumentados y verificados E2E — solo falta catalog-ms.** Las 3 señales de cada uno
+> instrumentados y verificados E2E.** Las 3 señales de cada uno
 > llegan a Grafana con correlación traza↔logs. **El criterio de hecho del plan está
 > cumplido**: una compra por el gateway produce el waterfall `gateway → order-ms` en Tempo,
 > localizable con el `X-Trace-Id` que el edge devuelve al cliente, y desde ahí se salta a
 > los logs de Loki de ambos servicios ([plan](plans/2026-07-12-observabilidad-lgtm.md)).
 > **Plantillas: gateway/order-ms/notification-ms para Boot 4; user-ms para Boot 3.5.**
 >
-> **El que falta, y se queda así**: **catalog-ms** es un **micro externo** y **de momento no se
-> adapta al estándar de arqui** (decisión 2026-08-11) — no se instrumenta. Asumimos el hueco:
-> **cualquier flujo que lo atraviese pierde la correlación en Tempo**, y eso es un límite
-> conocido del diagnóstico, no un fallo que investigar cuando aparezca. Estado y coste en
-> [D-6](technical-debt.md#d-6--catalog-ms-fuera-de-la-plataforma-común).
->
-> Si algún día se reabre, el trabajo se agrupa por una razón técnica: es Boot **4.0.6** (SDK
-> OTel 1.55) y el appender alineado a ese SDK no es el 2.28.x de Boot 4.1, así que conviene
-> instrumentarlo **al subirlo a 4.1** para no arrastrar un pin como el de product-ms. Esa misma
-> versión lo deja fuera del `arqui-security-starter`, de modo que el orden sería: subir a Boot
-> 4.1 → adoptar el starter de seguridad → instrumentar.
+> catalog-ms, que nunca se instrumentó, ya no forma parte del repo (proyecto de terceros, solo
+> local): **todos los servicios del repo exportan las 3 señales**.
 >
 > **billing-ms instrumentado el 2026-08-01** aplicando el patrón de abajo (sustituido el par
 > micrometer-tracing por el starter). Verificado en vivo: una compra real produjo una **traza
@@ -288,5 +279,5 @@ open "http://localhost:3000/a/grafana-exploretraces-app"
 
 Métricas tardan hasta 1 min (ciclo del registry OTLP); trazas ~5 s; logs ~1 s. Para ver
 logs con traceId sin tocar código: subir un logger a DEBUG en caliente por el endpoint
-`loggers` del actuator ([conventions.md](conventions.md#logging-unificado-en-los-7-servicios))
+`loggers` del actuator ([conventions.md](conventions.md#logging-unificado-en-los-6-servicios))
 y lanzar una petición.

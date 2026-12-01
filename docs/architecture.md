@@ -5,8 +5,9 @@ diseñado-pero-no-cableado se marca explícitamente como tal: un agente no debe 
 infraestructura que no existe.
 
 > **catalog-ms y arqui-web-vue no están en este repo** (ver [README](../README.md#estructura)).
-> catalog-ms aparece más abajo por su papel de **diseño** (masterdata: réplicas locales en
-> product-ms y order-ms, nunca en camino crítico), no como código que se pueda arrancar aquí.
+> La masterdata de la tienda (categorías, tipos de IVA, marcas) la publicará un **servicio de
+> masterdata en una fase futura**; hoy product-ms y order-ms usan réplicas locales sembradas por
+> migración, y la masterdata nunca está en camino crítico.
 
 ## Topología
 
@@ -132,24 +133,24 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
   tecnologías — el razonamiento completo en
   [sse-multipod-fanout.md](../arqui-notification-ms/docs/sse-multipod-fanout.md). La ingesta por
   Kafka del canal web (§4 de ese doc) sigue siendo futura.
-- catalog-ms sigue sin producer/consumer hasta que se implemente su masterdata (categorías,
-  IVA, marcas) — hoy product-ms y order-ms mantienen sus réplicas de masterdata sembradas
+- El servicio de masterdata (categorías, IVA, marcas) es de una fase futura y aún no existe —
+  hoy product-ms y order-ms mantienen sus réplicas de masterdata sembradas
   por Liquibase (contexto `local`), no por evento.
 
 ## Persistencia
 
-- **Database-per-service, sagrado**: `userdb`, `catalogdb`, `notificationdb`, `productdb`,
-  `orderdb`, `billingdb`. En local son 6 BDs lógicas en un único Postgres
+- **Database-per-service, sagrado**: `userdb`, `notificationdb`, `productdb`,
+  `orderdb`, `billingdb`. En local son 5 BDs lógicas en un único Postgres
   ([docker/postgres/init](../docker/postgres/init)); en despliegue real serían instancias
   separadas. Ningún micro toca la BD de otro.
 - Migraciones de BD → convención común en [conventions.md](conventions.md).
-- Redis tiene **tres usos distintos**, deliberadamente separados: caché de catalog-ms; **store
+- Redis tiene **dos usos distintos**, deliberadamente separados: **store
   del carrito** de order-ms (agregado de sesión, TTL deslizante ~7 días — nunca en la misma
   transacción que Postgres, ver
   [arqui-order-ms/docs/design.md](../arqui-order-ms/docs/design.md#6-redis-para-el-carrito)); y
   **Pub/Sub de fanout SSE** en notification-ms (fase 5) — canal efímero, sin durabilidad: si no
   hay nadie escuchando, el mensaje se pierde y el replay lo cubre Postgres.
-- **Persistencia deliberadamente heterogénea**: los dos micros legacy usan JPA; los cuatro
+- **Persistencia deliberadamente heterogénea**: user-ms (legacy) usa JPA; los cuatro
   nuevos usan **Spring Data JDBC** — decisión 2026-07-06, ver
   [conventions.md](conventions.md#otras-convenciones-transversales).
 
@@ -158,7 +159,6 @@ contra su réplica/datos locales, nunca contra product-ms en caliente (design-dr
 | Micro | BD | Mecanismo principal | SQL a mano |
 |---|---|---|---|
 | **user-ms** | `userdb` | **JPA / Hibernate** — `JpaRepository` + `Specification` | — |
-| **catalog-ms** | `catalogdb` (+ Redis caché) | **JPA / Hibernate** | — |
 | **product-ms** | `productdb` | **Spring Data JDBC** — `CrudRepository` | **`JdbcClient`** |
 | **order-ms** | `orderdb` (+ Redis carrito) | **Spring Data JDBC** — `CrudRepository`, `@MappedCollection` | **`JdbcClient`**; `NamedParameterJdbcTemplate` solo en los 2 adapters con `batchUpdate` (`stock_movement`, upsert de `stock_reservation`) |
 | **billing-ms** | `billingdb` | **Spring Data JDBC** — `CrudRepository` | **`JdbcClient`** |
@@ -190,7 +190,6 @@ criterio en [conventions.md](conventions.md#otras-convenciones-transversales)).
 | **billing-ms** | **Ninguna, a propósito**: el agregado es insert-only (I-3), un `@Version` haría que `save()` intentara UPDATE | — | `invoice_series` `FOR UPDATE` (numeración sin huecos, I-1) | — |
 | **notification-ms** | Ninguna. `Persistable`/`isNew` solo distingue INSERT de UPDATE con id asignado — **no es control de concurrencia** | — | — | — |
 | **user-ms** | `@Version` (cierra D-2, 2026-08-11) | `User` | — | `409 CONFLICT` |
-| **catalog-ms** | **Ninguna** ⚠️ | — | — | last-write-wins silencioso; fuera de alcance por ahora (micro externo, §0) |
 
 Dos reglas que valen para cualquier adapter nuevo:
 
@@ -214,46 +213,42 @@ queda fuera de alcance a propósito, no es un olvido.
 - user-ms **emite** JWT firmados con **RS256** (clave privada solo en user-ms) y publica la
   clave pública en `GET /.well-known/jwks.json`. Roles en claim `roles`; detalle en
   [arqui-user-ms/docs/security_design.md](../arqui-user-ms/docs/security_design.md).
-- catalog-ms, notification-ms, product-ms, order-ms y billing-ms son **resource servers**:
+- notification-ms, product-ms, order-ms y billing-ms son **resource servers**:
   validan los tokens contra ese JWKS (`spring.security.oauth2.resourceserver.jwt.jwk-set-uri`,
   fetch lazy + caché — arrancan aunque user-ms esté caído). Todos sus endpoints exigen token
   salvo actuator, swagger y las rutas públicas explícitas: `GET /api/products/published/**`
   (catálogo web sin login) y `POST /api/payments/bank-callback` (sistema externo, autenticado
   aparte por **HMAC-SHA256** sobre el body, no por JWT — el banco mock no tiene token).
-  **Desde la fase 6** cuatro de ellos — notification-ms, order-ms, product-ms y billing-ms —
-  lo hacen vía `arqui-security-starter` (converter de roles único + `CurrentUser`): la identidad
+  **Desde la fase 6** los cuatro lo hacen vía `arqui-security-starter` (converter de roles único + `CurrentUser`): la identidad
   sale SIEMPRE del `sub` del JWT validado y `x-user-id` queda como traza, no como entrada
   ([conventions.md](conventions.md#plataforma-compartida-arqui-platform--bom--security-starter-fase-6)).
-  **catalog-ms es la deuda abierta de la fase 6**: conserva su `SecurityConfig` propia hasta que
-  se suba de Boot 4.0.6.
 - Ningún micro salvo user-ms puede emitir tokens: es la razón de RS256 frente a un
   secreto HMAC compartido.
 
 ## Trazabilidad (estado real)
 
-- **Trazas W3C activas en los 7 servicios** (Micrometer Tracing + bridge OTel). El gateway
+- **Trazas W3C activas en los 6 servicios** (Micrometer Tracing + bridge OTel). El gateway
   continúa el `traceparent` entrante o inicia traza nueva, y la propaga a los micros — la
   inyección de la cabecera la hace el propio tracer (Spring Cloud Gateway), no código manual.
   El mismo traceId aparece en los logs de todos los saltos y vuelve al cliente en `X-Trace-Id`
   ([TraceIdResponseFilter](../arqui-gateway/src/main/java/com/empresa/gateway/filter/TraceIdResponseFilter.java),
   que lee el span del tracer).
-- **Gotcha Boot 4 — ya solo aplica a catalog-ms**: el módulo
+- **Gotcha Boot 4 — hoy no afecta a ningún micro del repo**: el módulo
   `spring-boot-micrometer-tracing-opentelemetry` trae la autoconfiguración pero **no** el bridge
   `io.micrometer:micrometer-tracing-bridge-otel` — sin las dos dependencias el tracer no se
   activa (falla en silencio). Los servicios ya migrados a `spring-boot-starter-opentelemetry`
   (gateway, product, order, notification) no lo sufren: el starter incluye el bridge. En Boot 3
   (user-ms) basta el bridge. En el gateway (WebFlux) hace falta además
   `spring.reactor.context-propagation: auto` para que traceId/spanId lleguen al MDC.
-- **Logs unificados**: los 7 servicios comparten `logback-spring.xml` y patrón
+- **Logs unificados**: los 6 servicios comparten `logback-spring.xml` y patrón
   `[app,traceId,spanId,x-external-request-id,userId:...]`; el userId lo extrae el gateway
   del JWT validado y viaja como cabecera `x-user-id` que Micrometer Baggage vuelca al MDC
   de cada micro (sin filtros) — convención completa en
-  [conventions.md](conventions.md#logging-unificado-en-los-7-servicios).
+  [conventions.md](conventions.md#logging-unificado-en-los-6-servicios).
 - **Backend LGTM en el compose**: hay collector escuchando — el contenedor
-  `grafana/otel-lgtm` (Grafana+Loki+Tempo+Prometheus, OTLP :4318). **6 de los 7 servicios
+  `grafana/otel-lgtm` (Grafana+Loki+Tempo+Prometheus, OTLP :4318). **Los 6 servicios
   exportan las 3 señales** (gateway, user-ms, product-ms, order-ms, notification-ms y
-  billing-ms desde 2026-08-01); **solo falta catalog-ms** (Boot 4.0/SDK 1.55: se instrumentará
-  al subirlo a 4.1). Los Boot 4 usan el starter oficial `spring-boot-starter-opentelemetry`
+  billing-ms desde 2026-08-01). Los Boot 4 usan el starter oficial `spring-boot-starter-opentelemetry`
   (incluye el bridge) y user-ms, sin starter en Boot 3.5, las piezas sueltas (exporter OTLP +
   registry OTLP + appender). **La asimetría prevista para user-ms no existe: también manda
   logs a Loki** — Boot 3.5 ya trae `OtlpLoggingAutoConfiguration`.
@@ -271,8 +266,8 @@ queda fuera de alcance a propósito, no es un olvido.
 > **Estado a 2026-08-07**: gateway, product-ms, order-ms (con cupones y backoffice),
 > notification-ms (email + push web SSE), billing-ms y la plataforma `arqui-platform` están
 > **implementados, verificados E2E y mergeados a main** (fases 0-6, ver tabla al final). Lo
-> único que sigue sin cablear del diseño original es la **masterdata de catalog-ms**
-> (`CategoryChanged`/`TaxRateChanged`), marcado explícitamente abajo, más las piezas de fase 4
+> único que sigue sin cablear del diseño original es la **masterdata** (un servicio de
+> masterdata de una fase futura: `CategoryChanged`/`TaxRateChanged`), marcado explícitamente abajo, más las piezas de fase 4
 > que nunca se abordaron (transportista, reviews, wishlist). Las premisas que justifican el
 > diseño completo (escala de campaña, equipos por dominio) están en
 > [design-drivers.md](design-drivers.md) — toda decisión de esta sección se evalúa contra ellas.
@@ -285,7 +280,7 @@ flowchart TB
     USER["user-ms :8081 ✅<br/>JWT + JWKS"]
     PROD["product-ms :8085 ✅<br/>fichas · precios"]
     ORDER["order-ms :8084 ✅<br/>carrito · pedidos · stock<br/>cupones · backoffice<br/>módulo interno payment"]
-    CAT["catalog-ms :8083<br/>MASTERDATA ⏳ no implementada"]
+    CAT["servicio de masterdata<br/>⏳ fase futura"]
     NOTIF["notification-ms :8082 ✅<br/>email · entrega digital · push web SSE"]
     BILL["billing-ms :8086 ✅<br/>facturas · PDF"]
     BANK["banco mock<br/>callback asíncrono HMAC ✅"]
@@ -310,7 +305,7 @@ flowchart TB
 | gateway :8080 | **✅ Operativo.** Punto único de entrada: **Spring Cloud Gateway clásico (reactivo/WebFlux)** — decisión por familiaridad: es el que opera en la empresa del autor. Única pieza del repo con WebFlux (no contamina: la convención imperativa aplica dentro de cada micro, no entre procesos). Routing, CORS centralizado, JWT en el edge, traza W3C + `X-Trace-Id`, `x-user-id` como traza. **Cero lógica de negocio.** | hecho; **cutover de arqui-web completado** (fase 1) |
 | product-ms :8085 | **Nuevo.** Fuente de verdad de ficha de producto y precio. Publica `ProductPublished/Updated`, `PriceChanged`, `ProductDiscontinued` — el evento de creación se emite al **publicar**, no al crear el borrador (ver `arqui-product-ms/docs/design.md`). BD `productdb`. | **implementado** (fase 1) |
 | order-ms :8084 | **Nuevo.** Carrito (Redis, TTL), pedidos, **stock y reservas** (transacción local en `orderdb`), réplica local de producto/precio (primer consumer del monorepo), **módulo interno `payment`** con banco mock + callback HMAC — ver abajo —, **subdominio de promociones/cupones** y **backoffice admin** (`/api/admin/orders/**` ship/deliver + entrada de stock). Publica `OrderPaid` v2, `OrderExpired`, `OrderShipped`, `OrderDelivered`. | **implementado** (fases 2 y 4): compra completa por API y por navegador |
-| catalog-ms | **Se redefine como masterdata**: taxonomía de categorías, tipos de IVA, marcas. Publica eventos de referencia; **nunca en camino crítico** (se consume por eventos/caché). | existente; **masterdata ⏳ no implementada**, y deuda de fase 6 (sin security-starter) y de observabilidad |
+| servicio de masterdata | Taxonomía de categorías, tipos de IVA, marcas. Publicará eventos de referencia; **nunca en camino crítico** (se consume por eventos/caché). | **⏳ fase futura**: no existe todavía; product-ms y order-ms usan réplicas sembradas por migración |
 | user-ms | Suma direcciones de envío (el pedido copia la dirección como snapshot inmutable). | existente |
 | notification-ms | Consume `OrderPaid`/`OrderShipped`/`OrderDelivered` → email de confirmación, entrega de productos digitales y **push web SSE en tiempo real** (registro local de emitters + heartbeat, catch-up de no leídas, fanout Redis Pub/Sub multi-pod). | **implementado** (fases 3 y 5) |
 | billing-ms :8086 | **Nuevo (fase 4).** Factura simplificada inmutable desde `OrderPaid` (numeración sin huecos por serie anual, `billingdb`), consulta dueño/gestor y **PDF bajo demanda** (OpenPDF). No publica eventos. Gateway: `/api/invoices/**`. | **implementado**; flujo pago→factura→PDF verificado E2E por API (2026-08-01) |
@@ -331,8 +326,7 @@ order-ms tiene dominio rico de verdad (máquina de estados de pedido).
 ### Principios de comunicación de la tienda
 
 1. **Cero llamadas síncronas entre micros en el checkout.** La reserva de stock es una
-   transacción local de order-ms; el precio se valida contra su réplica local. El gRPC de
-   catalog-ms deja de estar en ningún flujo de compra.
+   transacción local de order-ms; el precio se valida contra su réplica local.
 2. **Publicación con Outbox** (tabla outbox en la BD del productor + relay a Kafka).
 3. **Consumidores idempotentes** (tabla de eventos procesados) y DLQ por consumidor.
 4. El precio de una línea de pedido es **snapshot**: se copia al confirmar, jamás referencia
