@@ -34,8 +34,9 @@ el que más se poda.
 
 ### Nivel 2 — enrutado, ≤ 40 líneas por salto
 
-- **`AGENTS.md`** (raíz) — mapa de los 4 proyectos del monorepo con su stack y un enlace a su
-  contexto interno, más las "reglas de oro" que aplican a todos (database-per-service, API-first).
+- **`AGENTS.md`** (raíz) — mapa de los proyectos del monorepo (6 microservicios + gateway, el
+  frontend React y la plataforma compartida) con su stack y un enlace a su contexto interno,
+  más las "reglas de oro" que aplican a todos (database-per-service, API-first).
 - **`docs/index.md`** — router en formato "¿qué buscas? → dónde está": arranque local, migraciones,
   pruebas de API, arquitectura cross-service, convenciones, contexto de un micro concreto.
 
@@ -44,11 +45,10 @@ Estos ficheros no explican nada por sí mismos: son índices. Su función es que
 
 ### Nivel 3 — nivel producto, se lee solo el documento que la tarea pide
 
-Documentación transversal a los 4 proyectos, cada fichero con un tope de ≤ 120 líneas:
+Documentación transversal a todos los proyectos, cada fichero con un tope de ≤ 120 líneas:
 
-- **`docs/architecture.md`** — topología real del sistema: qué habla con qué (REST/gRPC),
-  qué está diseñado pero no implementado (Kafka, hoy comentado en el `docker-compose.yml`),
-  y qué es un gap de seguridad conocido (catalog-ms y notification-ms no validan JWT).
+- **`docs/architecture.md`** — topología real del sistema: qué habla con qué (REST/gRPC/Kafka),
+  qué está implementado por fases y qué sigue solo diseñado (hoy, la masterdata de catalog-ms).
 - **`docs/conventions.md`** — lo común a todos los proyectos: por qué hay heterogeneidad de
   stack (Java 21/Boot 3.5 en user-ms vs Java 25/Boot 4 en catalog y notification), naming
   Ports & Adapters, patrón multi-módulo, Virtual Threads.
@@ -59,9 +59,10 @@ Una tarea que toca a un solo micro no necesita cargar nada de este nivel. Una ta
 
 ### Nivel 4 — nivel repo, solo el proyecto afectado
 
-Cada uno de los 4 proyectos (`arqui-user-ms`, `arqui-catalog-ms`, `arqui-notification-ms`,
-`arqui-web`) tiene su propio `AGENTS.md` que enruta a un conjunto de fichas temáticas en su
-`docs/`, con el mismo tope de 120 líneas cada una:
+Cada proyecto (`arqui-user-ms`, `arqui-catalog-ms`, `arqui-notification-ms`, `arqui-product-ms`,
+`arqui-order-ms`, `arqui-billing-ms`, `arqui-gateway` y `arqui-web`) tiene su propio `AGENTS.md`
+que enruta a un conjunto de fichas temáticas en su `docs/`, con el mismo tope de 120 líneas cada
+una:
 
 `overview` · `architecture` · `decisions` · `dependencies` · `testing` · `api-contracts` ·
 `domain-model` · `observability`
@@ -71,7 +72,9 @@ ejemplo, no tiene `domain-model.md` porque no expone dominio, y su `dependencies
 **inverso**: documenta qué consume, no qué expone). La ficha con más impacto en el criterio del
 agente es `decisions.md`: captura las decisiones **no inferibles del código** — el claim JWT se
 llama `roles`, las authorities llevan prefijo `ROLE_`, notification-ms usa Lombok mientras que
-user-ms no, el SSE de notification-ms es single-pod a propósito. Sin este fichero, un agente
+user-ms no, el SSE de notification-ms reparte los avisos entre pods con Redis Pub/Sub
+(`notification.web.fanout=redis`, conmutable a `local`) y al reconectar reenvía las no leídas
+desde Postgres, no desde Redis. Sin este fichero, un agente
 puede proponer con total lógica algo que el equipo ya descartó explícitamente.
 
 Los subagentes especializados (`arch21`, `dev-java`, `dev-backend-boot4`, `react-expert`, `qa`, etc.)
@@ -123,12 +126,14 @@ El sistema solo cumple sus dos objetivos si se mantiene disciplinado. Tres regla
 Un principio transversal en todo el sistema: documentar lo que **es**, no lo que se planeó.
 Ejemplos concretos ya aplicados:
 
-- Kafka aparece en `architecture.md` marcado explícitamente como "diseñado, no implementado"
-  (está comentado en `docker/docker-compose.yml`, sin producer/consumer en ningún micro).
+- Kafka dejó de estar "diseñado, no implementado": hoy hay Outbox + relay en `product-ms` y
+  `order-ms`, y consumidores en `notification-ms` y `billing-ms`. `architecture.md` refleja el
+  estado real por fases, no la intención original.
 - El frontend documentado es el React actual (`arqui-web`), no el Vue con el que arrancó el
   proyecto (`arqui-web-vue`, marcado como legado en retirada).
-- La ausencia de JWT en catalog-ms y notification-ms se documenta como gap conocido, no como
-  decisión de diseño.
+- El gap de JWT en catalog-ms y notification-ms se cerró en la fase 6: ambos validan token
+  —notification-ms vía `arqui-security-starter`, catalog-ms con su propio `SecurityConfig`—.
+  Lo que sigue abierto es que catalog-ms no ha adoptado el starter, que es deuda distinta.
 
 Si un agente confía en esta documentación, no debe encontrarse con una sorpresa al leer el
 código real. Eso es lo que separa a este sistema de un `README.md` bonito que nadie actualiza.
