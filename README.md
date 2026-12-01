@@ -37,67 +37,9 @@ tráfico de arqui-web pasa por el gateway** (cutover cerrado en fase 1). El deta
 [docs/architecture.md](docs/architecture.md) y las premisas que justifican el diseño en
 [docs/design-drivers.md](docs/design-drivers.md).
 
-```mermaid
-flowchart TB
-    subgraph FRONT["🖥️ arqui-web · React 19"]
-        direction LR
-        WEB["🛍️ <b>web</b> · tienda :5174"]
-        CMS["🛠️ <b>cms</b> · gestión :5175"]
-    end
+![Arquitectura de arqui: arqui-web entra por el gateway, que enruta a los cinco micros; product-ms y order-ms publican en Kafka con outbox, y order-ms, notification-ms y billing-ms consumen; order-ms usa Redis y el banco mock; cada micro tiene su BD en PostgreSQL](docs/assets/arquitectura.svg)
 
-    GW{{"🚪 <b>gateway</b> :8080 · /api/** · JWT en el edge · trazas"}}
-
-    subgraph MICROS["⚙️ Microservicios"]
-        direction LR
-        USER["🔐 <b>user-ms</b> :8081<br/>login · JWT · JWKS"]
-        PROD["📦 <b>product-ms</b> :8085<br/>fichas y precios"]
-        ORDER["🛒 <b>order-ms</b> :8084<br/>carrito · pedidos · stock<br/>cupones · pagos"]
-        NOTIF["🔔 <b>notification-ms</b> :8082<br/>email · push web SSE"]
-        BILL["🧾 <b>billing-ms</b> :8086<br/>facturas · PDF"]
-    end
-
-    subgraph INFRA["🧱 Infraestructura"]
-        direction LR
-        KAFKA[["📨 <b>Kafka</b><br/>Product* · Order* · outbox"]]
-        REDIS[("⚡ <b>Redis</b><br/>carrito · Pub/Sub")]
-        BANK(["🏦 <b>banco mock</b><br/>callback HMAC"])
-    end
-
-    WEB & CMS ==>|REST + JWT| GW
-    GW --> USER & PROD & ORDER & NOTIF & BILL
-    PROD -->|publica| KAFKA
-    ORDER -->|publica| KAFKA
-    ORDER -.-|consume| KAFKA
-    NOTIF -.-|consume| KAFKA
-    BILL -.-|consume| KAFKA
-    ORDER --- REDIS
-    NOTIF ---|fanout SSE| REDIS
-    ORDER -->|cobro| BANK
-
-    classDef front fill:#0ea5e9,stroke:#0369a1,color:#ffffff
-    classDef gateway fill:#475569,stroke:#1e293b,color:#ffffff
-    classDef micro fill:#2563eb,stroke:#1e3a8a,color:#ffffff
-    classDef kafka fill:#f97316,stroke:#c2410c,color:#ffffff
-    classDef redis fill:#dc2626,stroke:#991b1b,color:#ffffff
-    classDef bank fill:#16a34a,stroke:#166534,color:#ffffff
-    class WEB,CMS front
-    class GW gateway
-    class USER,PROD,ORDER,NOTIF,BILL micro
-    class KAFKA kafka
-    class REDIS redis
-    class BANK bank
-    style FRONT fill:none,stroke:#0ea5e9,stroke-width:2px
-    style MICROS fill:none,stroke:#2563eb,stroke-width:2px
-    style INFRA fill:none,stroke:#94a3b8,stroke-width:2px,stroke-dasharray:4 4
-
-    linkStyle 0,1 stroke:#0ea5e9,stroke-width:3px
-    linkStyle 2,3,4,5,6 stroke:#94a3b8,stroke-width:2px
-    linkStyle 7,8,9,10,11 stroke:#f97316,stroke-width:3px
-    linkStyle 12,13 stroke:#dc2626,stroke-width:2px
-    linkStyle 14 stroke:#16a34a,stroke-width:2px
-```
-
-<sub>🔵 REST síncrono por el gateway · 🟠 Kafka: flecha continua = publica (outbox), línea discontinua = consume (idempotente) · 🔴 Redis · 🟢 pago con el banco mock. Rutas `/api/**` de cada micro y detalle de eventos en [docs/architecture.md](docs/architecture.md).</sub>
+<sub>Diagrama generado por [`scripts/gen-arquitectura-svg.py`](scripts/gen-arquitectura-svg.py): si cambia la arquitectura, edita el script y regenera el SVG. Detalle de rutas y eventos en [docs/architecture.md](docs/architecture.md).</sub>
 
 Reglas clave: solo user-ms emite tokens (RS256; los demás validan contra su JWKS — el gateway
 valida en el edge pero cada micro re-valida), cero llamadas síncronas entre micros en el
