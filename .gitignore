@@ -63,6 +63,9 @@ HELP.md
 ### Contenido de terceros (artículos externos: copyright, no se redistribuye) ###
 /docs/articulos-externos/
 
+### Frontend Vue legado: solo local, no se publica (sustituido por arqui-web) ###
+/arqui-web-vue/
+
 ### Claude Code: ajustes personales (settings.json sí es del proyecto) ###
 .claude/settings.local.json
 
