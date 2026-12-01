@@ -3,13 +3,13 @@
 #
 # ── QUÉ PASA AL EJECUTARLO ──────────────────────────────────────
 # `docker compose up -d` SIN profiles arranca SOLO la infraestructura:
-#   - postgres  → PostgreSQL 16 con 6 BDs lógicas (database-per-service):
-#                 userdb (la crea POSTGRES_DB) + notificationdb, catalogdb,
+#   - postgres  → PostgreSQL 16 con 5 BDs lógicas (database-per-service):
+#                 userdb (la crea POSTGRES_DB) + notificationdb,
 #                 productdb, orderdb y billingdb, que crea el script de
 #                 ./postgres/init SOLO en el primer arranque del volumen
 #   - pgadmin   → http://localhost:5050  (admin@admin.com / admin)
-#   - redis     → localhost:6379 (caché de catalog, carrito de order y
-#                 Pub/Sub del push web SSE de notification)
+#   - redis     → localhost:6379 (carrito de order y Pub/Sub del
+#                 push web SSE de notification)
 #   - redisinsight → http://localhost:5540 (UI de Redis, conexión ya cargada)
 #   - mailpit   → SMTP localhost:1025 · UI http://localhost:8025
 #                 (captura los emails que envía notification)
@@ -141,9 +141,9 @@ services:
       - arqui-network
 
   # UI de Redis: lo que kafka-ui es a Kafka. Sirve para inspeccionar las
-  # claves cart:{cartId} de order-ms (con su TTL deslizante) y las de caché
-  # de catalog, y para ver EN VIVO el canal Pub/Sub 'web-notifications' del
-  # push web SSE (panel Pub/Sub → SUBSCRIBE).
+  # claves cart:{cartId} de order-ms (con su TTL deslizante) y para ver EN VIVO
+  # el canal Pub/Sub 'web-notifications' del push web SSE (panel Pub/Sub →
+  # SUBSCRIBE).
   #
   # OJO con la analogía: Pub/Sub NO persiste. A diferencia de kafka-ui, aquí
   # no hay histórico que consultar — solo se ve lo que pasa mientras la
@@ -474,7 +474,7 @@ networks:
 # ── CÓMO USAR RedisInsight ────────────────────────────────────
 # 1. Abrir http://localhost:5540 → la BD 'arqui-local' ya aparece cargada
 #    (si hiciera falta añadirla a mano: Host redis · Port 6379, sin auth)
-# 2. Browser  → claves cart:* (carrito de order-ms, con TTL), caché de catalog
+# 2. Browser  → claves cart:* (carrito de order-ms, con TTL)
 # 3. Pub/Sub  → suscribirse a 'web-notifications' y lanzar una compra:
 #               ahí se ve el JSON {userId, eventId, payload} que reparte el
 #               fanout multi-pod del SSE. Solo tráfico en vivo: si no estás

@@ -6,11 +6,6 @@ CREATE DATABASE notificationdb
     WITH OWNER = arqui_owner
     ENCODING = 'UTF8';
 
--- Base de datos del servicio de catálogo
-CREATE DATABASE catalogdb
-    WITH OWNER = arqui_owner
-    ENCODING = 'UTF8';
-
 -- Base de datos del servicio de producto (database-per-service: solo product-ms la toca)
 -- OJO: este script solo corre en el PRIMER arranque del volumen; si ya tienes el volumen
 -- creado, ejecuta a mano:  docker exec arqui_postgres psql -U arqui_owner -d postgres \

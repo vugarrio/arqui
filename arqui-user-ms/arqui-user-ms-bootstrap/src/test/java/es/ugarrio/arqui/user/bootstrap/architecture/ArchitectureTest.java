@@ -22,9 +22,8 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
  * de tecnología que sí llevan product-ms/order-ms/billing-ms/notification-ms
  * ({@code outputAdaptersAreNamedWithTechnologyFirst}, {@code outputPortsHaveNoPortSuffixOrTechnologyName},
  * {@code springDataRepositoriesAreInternalAndPrefixed}): incluirlas tal cual dejaría el test
- * en rojo permanente contra una decisión ya tomada, no contra un bug. Mismo criterio que usa
- * catalog-ms en su propio {@code HexagonalArchitectureTest} (reglas ajustadas a la realidad
- * del micro, no una copia ciega).
+ * en rojo permanente contra una decisión ya tomada, no contra un bug: reglas ajustadas a la
+ * realidad del micro, no una copia ciega.
  *
  * Lo que SÍ se cumple hoy, y por tanto SÍ se protege: dominio Java puro (con
  * separación real domain/JPA — las `@Entity` viven en `infrastructure-jpa`, nunca junto al

@@ -42,7 +42,7 @@ rect { stroke-width: 1.5; }
 
 <text x="10" y="296" class="ts label" font-size="12">4 · nivel repo — solo el proyecto afectado</text>
 <g class="c-teal"><rect x="10" y="304" width="160" height="46" rx="4"/><text x="90" y="323" class="t" font-size="12" text-anchor="middle" style="font-family: monospace">arqui-user-ms</text><text x="90" y="339" class="ts" font-size="11" text-anchor="middle">AGENTS.md + 7 fichas</text></g>
-<g class="c-teal"><rect x="180" y="304" width="160" height="46" rx="4"/><text x="260" y="323" class="t" font-size="12" text-anchor="middle" style="font-family: monospace">arqui-catalog-ms</text><text x="260" y="339" class="ts" font-size="11" text-anchor="middle">AGENTS.md + 8 fichas</text></g>
+<g class="c-teal"><rect x="180" y="304" width="160" height="46" rx="4"/><text x="260" y="323" class="t" font-size="11" text-anchor="middle" style="font-family: monospace">product/order/billing</text><text x="260" y="339" class="ts" font-size="11" text-anchor="middle">+ gateway · mismo patrón</text></g>
 <g class="c-teal"><rect x="350" y="304" width="160" height="46" rx="4"/><text x="430" y="323" class="t" font-size="11.5" text-anchor="middle" style="font-family: monospace">arqui-notification-ms</text><text x="430" y="339" class="ts" font-size="11" text-anchor="middle">AGENTS.md + 7 fichas</text></g>
 <g class="c-teal"><rect x="520" y="304" width="160" height="46" rx="4"/><text x="600" y="323" class="t" font-size="12" text-anchor="middle" style="font-family: monospace">arqui-web</text><text x="600" y="339" class="ts" font-size="11" text-anchor="middle">AGENTS.md + 4 fichas</text></g>
 

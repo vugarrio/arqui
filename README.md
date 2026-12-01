@@ -178,17 +178,17 @@ docker compose down -v
 > (con límites de cpu/memoria como en un pod).
 
 La infraestructura levanta **un solo PostgreSQL** con una base de datos lógica
-por micro (`userdb`, `notificationdb`, `catalogdb`, `productdb`, `orderdb`,
+por micro (`userdb`, `notificationdb`, `productdb`, `orderdb`,
 `billingdb`) — *database per service* se mantiene a nivel lógico en local.
 
 ### Credenciales (entorno local)
 
-Usuario único de BD para las seis bases lógicas — credenciales de desarrollo,
+Usuario único de BD para las cinco bases lógicas — credenciales de desarrollo,
 no usar en cloud/producción:
 
 | Recurso | Usuario | Password |
 |---|---|---|
-| PostgreSQL (`userdb`, `catalogdb`, `notificationdb`, `productdb`, `orderdb`, `billingdb`) | `arqui_owner` | `arqui_password` |
+| PostgreSQL (`userdb`, `notificationdb`, `productdb`, `orderdb`, `billingdb`) | `arqui_owner` | `arqui_password` |
 | pgAdmin (http://localhost:5050) | `admin@admin.com` | `admin` |
 
 Para conectar pgAdmin a PostgreSQL: nuevo servidor → Host `postgres` (o
