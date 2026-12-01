@@ -2,6 +2,8 @@ import axios from 'axios';
 
 type AuthHandlers = {
   tryRefresh: () => Promise<boolean>;
+  /** Se invoca cuando el 401 ya no es recuperable (refresh agotado o fallido). */
+  onSessionExpired?: () => void;
 };
 
 let authHandlers: AuthHandlers | null = null;
@@ -24,12 +26,25 @@ api.interceptors.request.use((config) => {
 // Una sola llamada a /auth/refresh aunque fallen varias peticiones simultáneas
 let refreshPromise: Promise<boolean> | null = null;
 
+// Los endpoints de auth NO pasan por el ciclo de refresh: un 401 de /auth/refresh
+// significa que la sesión murió, no que haya que refrescar otra vez (si no, la
+// propia petición de refresh se queda esperando a la promesa que la contiene).
+const AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh'];
+function isAuthRequest(url?: string): boolean {
+  return !!url && AUTH_PATHS.some((path) => url.includes(path));
+}
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const original = error.config;
 
-    if (error.response?.status === 401 && !original._retry) {
+    if (
+      error.response?.status === 401 &&
+      original &&
+      !original._retry &&
+      !isAuthRequest(original.url)
+    ) {
       original._retry = true;
 
       try {
@@ -51,6 +66,7 @@ api.interceptors.response.use(
       }
 
       sessionStorage.setItem('redirectAfterLogin', window.location.pathname);
+      authHandlers?.onSessionExpired?.();
     }
 
     return Promise.reject(error);

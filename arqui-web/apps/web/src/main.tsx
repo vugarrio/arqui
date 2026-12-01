@@ -5,9 +5,22 @@ import { createRoot } from 'react-dom/client';
 import { routeTree } from './routeTree.gen';
 import './styles/index.css';
 
+const router = createRouter({ routeTree });
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router;
+  }
+}
+
 // Conecta el interceptor de Axios con el store de auth sin crear dependencia circular
 setAuthHandlers({
   tryRefresh: () => useAuthStore.getState().tryRefresh(),
+  // La web pública no tiene ruta /login (el login es modal): al expirar la
+  // sesión se vuelve a la home, igual que hace el guard de _authenticated.
+  onSessionExpired: () => {
+    router.navigate({ to: '/' });
+  },
 });
 
 // Si hay token en localStorage (recarga de página), restaurar la sesión
@@ -15,14 +28,6 @@ const { token, fetchMe, startExpirationWatch } = useAuthStore.getState();
 if (token) {
   fetchMe();
   startExpirationWatch();
-}
-
-const router = createRouter({ routeTree });
-
-declare module '@tanstack/react-router' {
-  interface Register {
-    router: typeof router;
-  }
 }
 
 const rootElement = document.getElementById('root');
