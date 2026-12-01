@@ -1,6 +1,11 @@
 # Arqui — Monorepo de microservicios
 
-Workspace de referencia con arquitectura hexagonal multi-módulo (Java 21/25 + Spring Boot 3/4) y frontend React 19.
+Tienda online con **5 microservicios y un API gateway**, arquitectura hexagonal en cada
+servicio y comunicación por eventos con Kafka. Está diseñada para picos tipo Black Friday
+(miles de pedidos por hora) bajo la premisa de un equipo por dominio, y la compra funciona
+de principio a fin: checkout, pago, `OrderPaid`, email, aviso en tiempo real y factura en PDF.
+
+**Stack:** Java 21/25 · Spring Boot 3/4 · Kafka · PostgreSQL · Redis · React 19.
 
 ## Estructura
 
