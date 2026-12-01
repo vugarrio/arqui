@@ -11,46 +11,9 @@ infraestructura que no existe.
 
 ## Topología
 
-```mermaid
-flowchart TB
-    subgraph FRONT["Frontends"]
-        WEB["arqui-web · React 19<br/>web :5174 · cms :5175"]
-    end
+![Topología real: arqui-web entra por el gateway, que enruta a los cinco micros; notification, product, order y billing usan arqui-platform; product-ms y order-ms publican en Kafka con outbox y order, notification y billing consumen; order-ms usa Redis y el banco mock, notification-ms Redis Pub/Sub y mailpit; todos exportan a otel-lgtm](assets/architecture-topologia.svg)
 
-    GW["gateway :8080 · /api/** (SCG reactivo)<br/>CORS · JWT edge · X-Trace-Id · traza W3C"]
-
-    subgraph MICROS["Microservicios"]
-        USER["user-ms · REST :8081<br/>emite JWT RS256 · publica JWKS"]
-        NOTIF["notification-ms · REST + SSE :8082<br/>email · SMS · push web"]
-        PROD["product-ms · REST :8085<br/>fichas y precios"]
-        ORDER["order-ms · REST :8084<br/>carrito · pedidos · stock<br/>payment · cupones"]
-        BILL["billing-ms · REST :8086<br/>facturas · PDF"]
-    end
-
-    PLAT["arqui-platform (fase 6)<br/>BOM + arqui-security-starter<br/>librería, no proceso"]
-
-    subgraph INFRA["Infraestructura"]
-        KAFKA{{"Kafka :9092"}}
-        REDIS{{"Redis :6379"}}
-        SMTP{{"SMTP mailpit :1025"}}
-        LGTM{{"otel-lgtm · OTLP :4318<br/>Grafana :3000"}}
-    end
-
-    WEB --> GW
-    GW --> USER & NOTIF & PROD & ORDER & BILL
-    WEB -.->|SSE vía gateway| NOTIF
-
-    PLAT -.->|dependencia| NOTIF & PROD & ORDER & BILL
-
-    ORDER -->|carrito| REDIS
-    NOTIF -->|Pub/Sub fanout SSE| REDIS
-    PROD -->|outbox| KAFKA
-    ORDER -->|outbox + consumer| KAFKA
-    KAFKA -->|"OrderPaid · OrderShipped<br/>OrderDelivered"| NOTIF
-    KAFKA -->|OrderPaid| BILL
-    NOTIF --> SMTP
-    GW & USER & NOTIF & PROD & ORDER & BILL -.->|OTLP| LGTM
-```
+<sub>Los tres diagramas de este documento los genera [`scripts/gen-architecture-svgs.py`](../scripts/gen-architecture-svgs.py): si cambia la arquitectura, edita el script y regenera.</sub>
 
 El gateway rutea `/api/auth|users|roles → user-ms`,
 `/api/notifications → notification-ms`, `/api/products → product-ms`,
@@ -272,31 +235,7 @@ queda fuera de alcance a propósito, no es un olvido.
 > diseño completo (escala de campaña, equipos por dominio) están en
 > [design-drivers.md](design-drivers.md) — toda decisión de esta sección se evalúa contra ellas.
 
-```mermaid
-flowchart TB
-    FRONT["web :5174 · cms :5175<br/>REST + JWT + SSE"]
-    GW["gateway :8080 ✅<br/>routing · CORS · JWT edge · traza W3C"]
-
-    USER["user-ms :8081 ✅<br/>JWT + JWKS"]
-    PROD["product-ms :8085 ✅<br/>fichas · precios"]
-    ORDER["order-ms :8084 ✅<br/>carrito · pedidos · stock<br/>cupones · backoffice<br/>módulo interno payment"]
-    CAT["servicio de masterdata<br/>⏳ fase futura"]
-    NOTIF["notification-ms :8082 ✅<br/>email · entrega digital · push web SSE"]
-    BILL["billing-ms :8086 ✅<br/>facturas · PDF"]
-    BANK["banco mock<br/>callback asíncrono HMAC ✅"]
-
-    FRONT --> GW
-    GW --> USER & PROD & ORDER & CAT & NOTIF & BILL
-    ORDER -->|ACL| BANK
-
-    KAFKA{{"Kafka :9092 · arqui.product.events · arqui.order.events"}}
-    PROD -->|"Product* · PriceChanged ✅"| KAFKA
-    ORDER -->|"OrderPaid v2 · OrderExpired<br/>OrderShipped · OrderDelivered ✅"| KAFKA
-    CAT -.->|"CategoryChanged · TaxRateChanged ⏳"| KAFKA
-    KAFKA -->|"Product* ✅"| ORDER
-    KAFKA -->|"Paid · Shipped · Delivered ✅"| NOTIF
-    KAFKA -->|"OrderPaid ✅"| BILL
-```
+![Arquitectura objetivo: los servicios implementados (✅) y un servicio de masterdata de una fase futura (⏳) que publicará CategoryChanged y TaxRateChanged; product-ms y order-ms publican sus eventos y order, notification y billing los consumen; order-ms cobra al banco mock a través de un ACL](assets/architecture-objetivo.svg)
 
 ### Reparto de responsabilidades
 
@@ -336,18 +275,7 @@ order-ms tiene dominio rico de verdad (máquina de estados de pedido).
 
 ### Ciclo de vida del pedido
 
-```mermaid
-stateDiagram-v2
-    [*] --> PENDING_PAYMENT: checkout (CREATED es efímero,<br/>dentro de la transacción)
-    PENDING_PAYMENT --> PAID: cobro OK
-    PENDING_PAYMENT --> PAYMENT_FAILED: cobro KO
-    PENDING_PAYMENT --> EXPIRED: TTL ~15 min
-    PAID --> SHIPPED: backoffice (fase 4)
-    PAID --> DELIVERED: 100 % digital, directo
-    SHIPPED --> DELIVERED: backoffice (fase 4)
-    PAID --> CANCELLED: refund — estado del dominio,<br/>SIN caso de uso implementado
-    DELIVERED --> [*]
-```
+![Máquina de estados del pedido: checkout → PENDING_PAYMENT → PAID → SHIPPED → DELIVERED, con atajo directo de PAID a DELIVERED para pedidos 100 % digitales; desde PENDING_PAYMENT, PAYMENT_FAILED (cobro KO) o EXPIRED (TTL ~15 min); CANCELLED existe en el dominio sin caso de uso](assets/architecture-pedido.svg)
 
 La reserva de stock nace con el pedido (`PENDING_PAYMENT`, TTL ~15 min) y se confirma o libera
 según el resultado del pago — todo local a order-ms; solo la notificación viaja por eventos.

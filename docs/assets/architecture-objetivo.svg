@@ -1,0 +1,113 @@
+<svg viewBox="0 0 1260 620" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ttl dsc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="ttl">Arquitectura objetivo de la tienda</title>
+<desc id="dsc">web y cms entran por el gateway, que enruta a user-ms, product-ms, order-ms, notification-ms, billing-ms y a un servicio de masterdata que se implementará en una fase futura. product-ms publica Product* y PriceChanged; order-ms publica OrderPaid v2, OrderExpired, OrderShipped y OrderDelivered; el servicio de masterdata publicará CategoryChanged y TaxRateChanged. order-ms consume Product*, notification-ms los eventos de pedido y billing-ms OrderPaid. order-ms cobra a través de un ACL con el banco mock, con callback asíncrono HMAC.</desc>
+<defs>
+<marker id="a-gw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6B7280"/></marker>
+<marker id="a-user" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7C5CD6"/></marker>
+<marker id="a-product" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2F6FD6"/></marker>
+<marker id="a-order" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#E8603C"/></marker>
+<marker id="a-notif" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0F9D8F"/></marker>
+<marker id="a-billing" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#C98A1B"/></marker>
+<marker id="a-kafka" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9CA3AF"/></marker>
+<marker id="a-infra" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6B7280"/></marker>
+<marker id="a-front" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#374151"/></marker>
+<marker id="a-future" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9CA3AF"/></marker>
+<marker id="a-plat" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7C5CD6"/></marker>
+<marker id="a-fail" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#B91C1C"/></marker>
+</defs>
+<rect x="1" y="1" width="1258" height="618" rx="14" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5"/>
+<line x1="170" y1="70" x2="1235" y2="70" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
+<line x1="170" y1="168" x2="1235" y2="168" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
+<line x1="170" y1="310" x2="1235" y2="310" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
+<line x1="170" y1="450" x2="1235" y2="450" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
+<line x1="170" y1="545" x2="1235" y2="545" stroke="#D1D5DB" stroke-width="1.2" stroke-dasharray="3 4"/>
+<rect x="74.1" y="58" width="75.9" height="24" rx="5" fill="#F3F4F6"/>
+<text x="112.1" y="74.5" font-size="12.5" font-weight="500" text-anchor="middle" fill="#374151">Frontend</text>
+<rect x="102.1" y="156" width="47.9" height="24" rx="5" fill="#F3F4F6"/>
+<text x="126.0" y="172.5" font-size="12.5" font-weight="500" text-anchor="middle" fill="#374151">Edge</text>
+<rect x="67.2" y="298" width="82.8" height="24" rx="5" fill="#F3F4F6"/>
+<text x="108.6" y="314.5" font-size="12.5" font-weight="500" text-anchor="middle" fill="#374151">Servicios</text>
+<rect x="53.2" y="438" width="96.8" height="24" rx="5" fill="#F3F4F6"/>
+<text x="101.6" y="454.5" font-size="12.5" font-weight="500" text-anchor="middle" fill="#374151">Kafka :9092</text>
+<rect x="74.1" y="533" width="75.9" height="24" rx="5" fill="#F3F4F6"/>
+<text x="112.1" y="549.5" font-size="12.5" font-weight="500" text-anchor="middle" fill="#374151">Externos</text>
+<path d="M680 193.0 L680 222" fill="none" stroke="#6B7280" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M680 222 L269 222 Q255 222 255 236 L255 268.0" fill="none" stroke="#6B7280" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-gw)"/>
+<path d="M680 222 L439 222 Q425 222 425 236 L425 268.0" fill="none" stroke="#6B7280" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-gw)"/>
+<path d="M680 222 L609 222 Q595 222 595 236 L595 268.0" fill="none" stroke="#6B7280" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-gw)"/>
+<path d="M680 222 L751 222 Q765 222 765 236 L765 268.0" fill="none" stroke="#6B7280" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-gw)"/>
+<path d="M680 222 L921 222 Q935 222 935 236 L935 268.0" fill="none" stroke="#6B7280" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-gw)"/>
+<path d="M680 222 L1091 222 Q1105 222 1105 236 L1105 268.0" fill="none" stroke="#6B7280" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-gw)"/>
+<path d="M680 90 L680 141.0" fill="none" stroke="#374151" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-front)"/>
+<rect x="550.0" y="50.0" width="260" height="40" rx="10" fill="#FFFFFF" stroke="#374151" stroke-width="2"/>
+<text x="680" y="74" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2937">web :5174 · cms :5175</text>
+<rect x="696.1" y="112.8" width="111.7" height="18.5" rx="9.2" fill="#FFFFFF" stroke="#374151" stroke-width="1"/>
+<text x="752.0" y="125.8" font-size="10.5" text-anchor="middle" fill="#374151">REST + JWT + SSE</text>
+<line x1="330" y1="450" x2="1215" y2="450" stroke="#9CA3AF" stroke-width="10" stroke-linecap="round"/>
+<text x="1215" y="476" font-size="10.5" text-anchor="end" fill="#6B7280">arqui.product.events · arqui.order.events</text>
+<path d="M425 352.0 L425 441" fill="none" stroke="#2F6FD6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-product)"/>
+<path d="M595 352.0 L595 441" fill="none" stroke="#E8603C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-order)"/>
+<path d="M765 352.0 L765 441" fill="none" stroke="#9CA3AF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#a-future)"/>
+<path d="M559 441 L559 352.0" fill="none" stroke="#2F6FD6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-product)"/>
+<path d="M935 441 L935 352.0" fill="none" stroke="#E8603C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-order)"/>
+<path d="M1105 441 L1105 352.0" fill="none" stroke="#E8603C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-order)"/>
+<circle cx="425" cy="450" r="7" fill="#2F6FD6" stroke="#2F6FD6" stroke-width="3"/>
+<circle cx="559" cy="450" r="7" fill="#FFFFFF" stroke="#2F6FD6" stroke-width="3"/>
+<circle cx="595" cy="450" r="7" fill="#E8603C" stroke="#E8603C" stroke-width="3"/>
+<circle cx="765" cy="450" r="7" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="3"/>
+<circle cx="935" cy="450" r="7" fill="#FFFFFF" stroke="#E8603C" stroke-width="3"/>
+<circle cx="1105" cy="450" r="7" fill="#FFFFFF" stroke="#E8603C" stroke-width="3"/>
+<path d="M513.0 336 L524.0 336 Q510.0 336 510.0 350 L510.0 520" fill="none" stroke="#E8603C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#a-order)"/>
+<rect x="471.8" y="485.8" width="32.3" height="18.5" rx="9.2" fill="#FFFFFF" stroke="#E8603C" stroke-width="1"/>
+<text x="488.0" y="498.8" font-size="10.5" text-anchor="middle" fill="#E8603C">ACL</text>
+<rect x="405.0" y="522.0" width="210" height="46" rx="10" fill="#F6F6F4" stroke="#6B7280" stroke-width="2"/>
+<text x="510.0" y="541" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2937">banco (mock) ✅</text>
+<text x="510.0" y="557" font-size="11.5" text-anchor="middle" fill="#6B7280">callback asíncrono HMAC</text>
+<rect x="248.3" y="416.8" width="166.7" height="18.5" rx="9.2" fill="#FFFFFF" stroke="#2F6FD6" stroke-width="1"/>
+<text x="331.6" y="429.8" font-size="10.5" text-anchor="middle" fill="#2F6FD6">Product* · PriceChanged ✅</text>
+<rect x="499.4" y="370.8" width="191.2" height="18.5" rx="9.2" fill="#FFFFFF" stroke="#E8603C" stroke-width="1"/>
+<text x="595.0" y="383.8" font-size="10.5" text-anchor="middle" fill="#E8603C">OrderPaid v2 · OrderExpired ✅</text>
+<rect x="493.3" y="394.8" width="203.4" height="18.5" rx="9.2" fill="#FFFFFF" stroke="#E8603C" stroke-width="1"/>
+<text x="595.0" y="407.8" font-size="10.5" text-anchor="middle" fill="#E8603C">OrderShipped · OrderDelivered ✅</text>
+<rect x="654.1" y="418.8" width="221.7" height="18.5" rx="9.2" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="765.0" y="431.8" font-size="10.5" text-anchor="middle" fill="#9CA3AF">CategoryChanged · TaxRateChanged ⏳</text>
+<rect x="842.5" y="370.8" width="185.1" height="18.5" rx="9.2" fill="#FFFFFF" stroke="#E8603C" stroke-width="1"/>
+<text x="935.0" y="383.8" font-size="10.5" text-anchor="middle" fill="#E8603C">Paid · Shipped · Delivered ✅</text>
+<rect x="1064.4" y="394.8" width="81.2" height="18.5" rx="9.2" fill="#FFFFFF" stroke="#E8603C" stroke-width="1"/>
+<text x="1105.0" y="407.8" font-size="10.5" text-anchor="middle" fill="#E8603C">OrderPaid ✅</text>
+<rect x="480.0" y="143.0" width="400" height="50" rx="10" fill="#F3F4F6" stroke="#6B7280" stroke-width="2"/>
+<text x="680" y="164" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2937">gateway :8080 ✅</text>
+<text x="680" y="180" font-size="11.5" text-anchor="middle" fill="#6B7280">routing · CORS · JWT en el edge · traza W3C</text>
+<rect x="173.0" y="270.0" width="164" height="80" rx="10" fill="#F1EDFC" stroke="#7C5CD6" stroke-width="2"/>
+<text x="255" y="306" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2937">user-ms :8081 ✅</text>
+<text x="255" y="322" font-size="11.5" text-anchor="middle" fill="#6B7280">JWT + JWKS</text>
+<rect x="343.0" y="270.0" width="164" height="80" rx="10" fill="#E8F0FC" stroke="#2F6FD6" stroke-width="2"/>
+<text x="425" y="306" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2937">product-ms :8085 ✅</text>
+<text x="425" y="322" font-size="11.5" text-anchor="middle" fill="#6B7280">fichas · precios</text>
+<rect x="513.0" y="270.0" width="164" height="80" rx="10" fill="#FDEDE8" stroke="#E8603C" stroke-width="2"/>
+<text x="595" y="290" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2937">order-ms :8084 ✅</text>
+<text x="595" y="306" font-size="11.5" text-anchor="middle" fill="#6B7280">carrito · pedidos · stock</text>
+<text x="595" y="322" font-size="11.5" text-anchor="middle" fill="#6B7280">cupones · backoffice</text>
+<text x="595" y="338" font-size="11.5" text-anchor="middle" fill="#6B7280">módulo payment</text>
+<rect x="683.0" y="270.0" width="164" height="80" rx="10" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="765" y="298" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2937">masterdata</text>
+<text x="765" y="314" font-size="11.5" text-anchor="middle" fill="#6B7280">categorías · IVA · marcas</text>
+<text x="765" y="330" font-size="11.5" text-anchor="middle" fill="#6B7280">⏳ fase futura</text>
+<rect x="853.0" y="270.0" width="164" height="80" rx="10" fill="#E3F5F3" stroke="#0F9D8F" stroke-width="2"/>
+<text x="935" y="298" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2937">notification-ms ✅</text>
+<text x="935" y="314" font-size="11.5" text-anchor="middle" fill="#6B7280">:8082 · email</text>
+<text x="935" y="330" font-size="11.5" text-anchor="middle" fill="#6B7280">entrega digital · SSE</text>
+<rect x="1023.0" y="270.0" width="164" height="80" rx="10" fill="#FBF3E2" stroke="#C98A1B" stroke-width="2"/>
+<text x="1105" y="306" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2937">billing-ms :8086 ✅</text>
+<text x="1105" y="322" font-size="11.5" text-anchor="middle" fill="#6B7280">facturas · PDF</text>
+<line x1="40" y1="596" x2="70" y2="596" stroke="#6B7280" stroke-width="4" stroke-linecap="round"/>
+<text x="78" y="600" font-size="11" text-anchor="start" fill="#6B7280">REST vía gateway</text>
+<circle cx="214.4" cy="596" r="6" fill="#E8603C" stroke="#E8603C" stroke-width="3"/>
+<text x="226.4" y="600" font-size="11" text-anchor="start" fill="#6B7280">publica</text>
+<circle cx="305.2" cy="596" r="6" fill="#FFFFFF" stroke="#E8603C" stroke-width="3"/>
+<text x="317.2" y="600" font-size="11" text-anchor="start" fill="#6B7280">consume (color = quien publica)</text>
+<line x1="543.6" y1="596" x2="573.6" y2="596" stroke="#9CA3AF" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 5"/>
+<text x="581.6" y="600" font-size="11" text-anchor="start" fill="#6B7280">⏳ diseñado, aún no implementado</text>
+<line x1="808.0" y1="596" x2="838.0" y2="596" stroke="#E8603C" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 5"/>
+<text x="846.0" y="600" font-size="11" text-anchor="start" fill="#6B7280">integración externa</text>
+</svg>
