@@ -155,8 +155,14 @@ paths:
       description: |
         Endpoint SSE que entrega notificaciones Web en tiempo real al usuario
         autenticado: la identidad sale del `sub` del JWT validado (fase 6), no
-        de cabeceras. La conexion se mantiene abierta hasta que el cliente la
-        cierra o se produce un timeout.
+        de cabeceras. Sin timeout de servidor: la conexion se mantiene abierta
+        hasta que el cliente la cierra; un comentario `:ping` periodico
+        (heartbeat, `notification.web.heartbeat-ms`, 25 s por defecto) la
+        mantiene viva y detecta las conexiones muertas. Al abrirse, entrega
+        primero las notificaciones Web no leidas (catch-up) y despues las nuevas
+        en vivo, como eventos `notification` cuyo `id` es el de la notificacion
+        (para deduplicar en cliente). Requiere `Authorization: Bearer`, por lo
+        que el cliente no puede ser un EventSource nativo.
       responses:
         '200':
           description: Stream de eventos SSE

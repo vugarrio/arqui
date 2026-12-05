@@ -137,7 +137,7 @@ flowchart TB
     REDIS -->|"6 · broadcast"| L1
     REDIS -->|"6 · broadcast"| L2
 
-    ANA["🌐 Web Vue (Ana)"]
+    ANA["🌐 Web React (Ana)"]
     R1 -->|"7 · emitter.send() vía SSE"| ANA
 
     classDef infra fill:#2d3748,stroke:#63b3ed,color:#fff
@@ -159,7 +159,7 @@ entregara en vivo*. Cuando Ana reabre la web, el `stream` hace catch-up:
 
 ```mermaid
 flowchart LR
-    ANA["🌐 Web Vue (Ana)<br/>reconecta"] -->|"GET /notifications/stream"| CTRL["NotificationRestController<br/>.streamNotifications()"]
+    ANA["🌐 Web React (Ana)<br/>reconecta"] -->|"GET /notifications/stream"| CTRL["NotificationRestController<br/>.streamNotifications()"]
     CTRL -->|"a · register"| REG["LocalSseConnectionRegistry<br/>(este pod)"]
     CTRL -->|"b · consulta NO LEÍDAS"| PG[("Postgres")]
     PG -->|"c · notificaciones pendientes"| CTRL
@@ -328,12 +328,22 @@ siendo `Web`. Los cambios son detalle de infraestructura.
 | Catch-up de no leídas | `infra-input-rest` (`streamNotifications`) | Al abrir el SSE, consulta Postgres y empuja pendientes (§6) |
 | `KafkaNotificationConsumer` (adapter in) | `infra-input-kafka` (módulo nuevo) | *Opcional*: segunda ingesta → `SendNotificationUseCase` (§4) |
 
-## 8. Robustez adicional pendiente (ortogonal al fanout)
+## 8. Robustez de la conexión (ortogonal al fanout) — implementada
 
-Independientemente del broker, el `registerEmitter` debería añadir
-**heartbeat / keep-alive** (un comentario SSE `:ping` cada ~15-30 s). Los load
-balancers e ingress de K8s cortan conexiones HTTP ociosas a los ~60 s; sin
-heartbeat, las conexiones SSE se caen en producción aunque el fanout funcione.
+- **Heartbeat / keep-alive (servidor).** `LocalSseConnectionRegistry.heartbeat()`
+  envía un comentario SSE `:ping` a cada conexión cada
+  `notification.web.heartbeat-ms` (25 s por defecto). Los load balancers e ingress
+  de K8s cortan conexiones HTTP ociosas a los ~60 s; sin heartbeat, las conexiones
+  SSE se caerían en producción aunque el fanout funcionara. Además, un `send`
+  fallido delata la conexión muerta y la retira del registro. Por eso el stream no
+  tiene timeout de servidor (`SSE_TIMEOUT_MS = 0`).
+- **Reconexión (cliente).** `arqui-web` no usa `EventSource` nativo (no permite
+  cabeceras y el stream exige `Authorization: Bearer`), sino
+  `fetchEventSource` de `@microsoft/fetch-event-source`
+  ([`useNotificationStream`](../../arqui-web/apps/web/src/features/notifications/hooks/useNotificationStream.ts)).
+  Se desactiva su reintento interno, que reutilizaría el token ya caducado, y tras
+  un error se reabre el stream a los 3 s releyendo el token vigente. El catch-up
+  (§6) repone lo perdido y el `id` de cada evento deduplica los toasts.
 
 ## 9. Alternativa descartada: push nativo (FCM/APNs) — y cuándo reconsiderarla
 
@@ -342,11 +352,11 @@ al contexto actual.
 
 ### Por qué no, hoy
 
-El cliente actual es la **web Vue (`arqui-web`)** y la notificación es **in-app en
+El cliente actual es la **web React (`arqui-web`)** y la notificación es **in-app en
 tiempo real**. Los tres argumentos clásicos contra SSE en móvil **no aplican a un
 navegador abierto**:
 
-| Argumento contra SSE (válido en móvil) | ¿Aplica a la web Vue? |
+| Argumento contra SSE (válido en móvil) | ¿Aplica a la web React? |
 |---|---|
 | Doze mode / el SO mata la conexión en background | ✗ No hay background del SO en una pestaña abierta |
 | Consumo de batería por socket persistente | ✗ Irrelevante en escritorio/navegador |

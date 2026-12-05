@@ -9,10 +9,11 @@ const RECONNECT_DELAY_MS = 3000;
 
 /**
  * Abre el stream SSE de notificaciones (vía gateway: /api/notifications/stream)
- * mientras haya sesión. El gateway valida el JWT e inyecta x-user-id: aquí solo
- * viaja Authorization — EventSource nativo no envía cabeceras, por eso el
- * cliente es fetch-based. Cada evento `notification` → toast + invalidación de
- * la lista de la campanita.
+ * mientras haya sesión. Solo viaja Authorization: el gateway valida el JWT en el
+ * edge y notification-ms lo re-valida y saca la identidad del `sub` (la cabecera
+ * x-user-id que añade el gateway es solo traza para los logs, nunca entrada).
+ * EventSource nativo no envía cabeceras, por eso el cliente es fetch-based.
+ * Cada evento `notification` → toast + invalidación de la lista de la campanita.
  *
  * Reconexión: NO se usa el retry interno de fetchEventSource porque reutiliza
  * el header Authorization ya evaluado — con el token refrescado por axios, el

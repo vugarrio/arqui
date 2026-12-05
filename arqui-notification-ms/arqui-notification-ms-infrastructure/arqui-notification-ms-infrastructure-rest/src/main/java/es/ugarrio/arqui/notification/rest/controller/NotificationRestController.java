@@ -43,8 +43,10 @@ import java.util.UUID;
  * notificaciones WEB no leidas (status SENT) por la conexion recien abierta via
  * SseConnectionRegistry.catchUp — entrega LOCAL directa, nunca a traves del fanout entre pods
  * (sse-multipod-fanout §6). El stream no tiene timeout de servidor (SSE_TIMEOUT_MS = 0):
- * las conexiones muertas las retira el heartbeat del registro y el cliente
- * EventSource reconecta solo (fase 5, sse-multipod-fanout §8).
+ * las conexiones muertas las retira el heartbeat del registro (sse-multipod-fanout §8).
+ * La reconexion es cosa del cliente: arqui-web no usa EventSource nativo (no envia
+ * cabeceras y aqui hace falta Authorization) sino fetchEventSource, y reabre el
+ * stream por su cuenta tras un error releyendo el token vigente (useNotificationStream).
  */
 @Slf4j
 @RestController
