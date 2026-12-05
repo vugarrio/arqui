@@ -74,7 +74,7 @@ add(f'<svg viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg" '
     f'font-family="-apple-system, BlinkMacSystemFont, \'Segoe UI\', Helvetica, Arial, sans-serif">')
 add('<title>Observabilidad en arqui: trazas, métricas y logs con OpenTelemetry y LGTM</title>')
 add('<defs>')
-for col in markers:
+for col in sorted(markers):
     add(f'<marker id="m-{col[1:]}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
         f'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="{col}"/></marker>')
 add('</defs>')

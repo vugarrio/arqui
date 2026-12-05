@@ -1,0 +1,133 @@
+<svg viewBox="0 0 1400 960" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Seguridad en arqui: JWT RS256 emitido por user-ms, validado en el gateway y en cada micro contra el JWKS, y callback del banco firmado con HMAC-SHA256</title>
+<defs>
+<marker id="m-0F9D8F" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0F9D8F"/></marker>
+<marker id="m-1F2937" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1F2937"/></marker>
+<marker id="m-2F6FD6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2F6FD6"/></marker>
+<marker id="m-374151" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#374151"/></marker>
+<marker id="m-4B5563" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4B5563"/></marker>
+<marker id="m-6B7280" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6B7280"/></marker>
+<marker id="m-7C5CD6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7C5CD6"/></marker>
+<marker id="m-9CA3AF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9CA3AF"/></marker>
+<marker id="m-C98A1B" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#C98A1B"/></marker>
+<marker id="m-E8603C" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#E8603C"/></marker>
+</defs>
+<rect width="1400" height="960" fill="#FFFFFF"/>
+<text x="40" y="42" font-size="21" text-anchor="start" fill="#1F2937" font-weight="600">Seguridad en arqui — JWT RS256 + JWKS + HMAC-SHA256</text>
+<text x="40" y="66" font-size="13" text-anchor="start" fill="#4B5563">Defensa en profundidad: el gateway valida en el edge y cada micro vuelve a validar el mismo token. La identidad sale siempre del claim sub.</text>
+<rect x="40" y="110" width="180" height="150" rx="10" fill="#FFFFFF" stroke="#374151" stroke-width="2"/>
+<text x="130.0" y="146.5" font-size="14" text-anchor="middle" fill="#1F2937" font-weight="600">Navegador</text>
+<text x="130.0" y="165.5" font-size="11.5" text-anchor="middle" fill="#4B5563">arqui-web (React)</text>
+<text x="130.0" y="181.5" font-size="11.5" text-anchor="middle" fill="#4B5563">guarda access + refresh</text>
+<text x="130.0" y="197.5" font-size="11.5" text-anchor="middle" fill="#4B5563">SSE con fetchEventSource</text>
+<text x="130.0" y="213.5" font-size="11.5" text-anchor="middle" fill="#4B5563">(EventSource no manda</text>
+<text x="130.0" y="229.5" font-size="11.5" text-anchor="middle" fill="#4B5563">cabeceras)</text>
+<rect x="360" y="100" width="470" height="215" rx="10" fill="#F3F4F6" stroke="#6B7280" stroke-width="2"/>
+<text x="595.0" y="160.5" font-size="14" text-anchor="middle" fill="#1F2937" font-weight="600">arqui-gateway (Spring Cloud Gateway)</text>
+<text x="595.0" y="179.5" font-size="11.5" text-anchor="middle" fill="#4B5563">Valida firma RS256 + exp contra el JWKS de user-ms</text>
+<text x="595.0" y="195.5" font-size="11.5" text-anchor="middle" fill="#4B5563">Roles del claim roles (ya traen el prefijo ROLE_)</text>
+<text x="595.0" y="211.5" font-size="11.5" text-anchor="middle" fill="#4B5563">Públicas: POST /api/auth/** · GET /api/products/published/**</text>
+<text x="595.0" y="227.5" font-size="11.5" text-anchor="middle" fill="#4B5563">POST /api/payments/bank-callback · /actuator/**</text>
+<text x="595.0" y="243.5" font-size="11.5" text-anchor="middle" fill="#4B5563">Añade x-user-id = sub: solo traza, nunca identidad</text>
+<text x="595.0" y="259.5" font-size="11.5" text-anchor="middle" fill="#4B5563">CORS solo aquí: los micros lo desactivan</text>
+<rect x="940" y="100" width="420" height="235" rx="10" fill="#F1EDFC" stroke="#7C5CD6" stroke-width="2"/>
+<text x="1150.0" y="170.5" font-size="14" text-anchor="middle" fill="#1F2937" font-weight="600">arqui-user-ms (Boot 3.5) · único emisor</text>
+<text x="1150.0" y="189.5" font-size="11.5" text-anchor="middle" fill="#4B5563">Firma RS256 con su clave privada (kid en el token)</text>
+<text x="1150.0" y="205.5" font-size="11.5" text-anchor="middle" fill="#4B5563">POST /auth/login → access 15 min + refresh 1 día</text>
+<text x="1150.0" y="221.5" font-size="11.5" text-anchor="middle" fill="#4B5563">POST /auth/refresh · POST /auth/register</text>
+<text x="1150.0" y="237.5" font-size="11.5" text-anchor="middle" fill="#4B5563">GET /.well-known/jwks.json: clave pública, sin auth</text>
+<text x="1150.0" y="253.5" font-size="11.5" text-anchor="middle" fill="#4B5563">Sus endpoints los valida con su clave local</text>
+<text x="1150.0" y="269.5" font-size="11.5" text-anchor="middle" fill="#4B5563">(JwtAuthenticationFilter, sin el starter)</text>
+<path d="M220,140 H354" fill="none" stroke="#374151" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m-374151)"/>
+<rect x="234.8" y="117" width="104.4" height="21" rx="4" fill="#FFFFFF" opacity="0.94"/>
+<text x="287" y="131" font-size="11" text-anchor="middle" fill="#4B5563">login sin token</text>
+<path d="M356,185 H226" fill="none" stroke="#6B7280" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m-6B7280)"/>
+<rect x="234.7" y="191" width="110.6" height="21" rx="4" fill="#FFFFFF" opacity="0.94"/>
+<text x="290" y="205" font-size="11" text-anchor="middle" fill="#4B5563">access + refresh</text>
+<path d="M220,240 H354" fill="none" stroke="#374151" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m-374151)"/>
+<rect x="234.8" y="217" width="104.4" height="21" rx="4" fill="#FFFFFF" opacity="0.94"/>
+<text x="287" y="231" font-size="11" text-anchor="middle" fill="#4B5563">Bearer &lt;access&gt;</text>
+<text x="287" y="262" font-size="11" text-anchor="middle" fill="#4B5563">en cada petición</text>
+<path d="M830,150 H934" fill="none" stroke="#6B7280" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m-6B7280)"/>
+<rect x="839.0" y="158" width="92.1" height="51" rx="4" fill="#FFFFFF" opacity="0.94"/>
+<text x="885" y="172" font-size="11" text-anchor="middle" fill="#4B5563">/api/auth/**</text>
+<text x="885" y="187" font-size="11" text-anchor="middle" fill="#4B5563">/api/users/**</text>
+<text x="885" y="202" font-size="11" text-anchor="middle" fill="#4B5563">/api/roles/**</text>
+<path d="M830,290 H934" fill="none" stroke="#7C5CD6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 4" marker-end="url(#m-7C5CD6)"/>
+<rect x="842.0" y="266" width="85.9" height="21" rx="4" fill="#FFFFFF" opacity="0.94"/>
+<text x="885" y="280" font-size="11" text-anchor="middle" fill="#7C5CD6">JWKS (caché)</text>
+<rect x="40" y="480" width="280" height="170" rx="10" fill="#E8F0FC" stroke="#2F6FD6" stroke-width="2"/>
+<text x="180.0" y="508" font-size="14.5" text-anchor="middle" fill="#1F2937" font-weight="600">arqui-product-ms</text>
+<text x="180.0" y="532" font-size="11" text-anchor="middle" fill="#4B5563">/api/products/** → ROLE_ADMIN (CMS)</text>
+<text x="180.0" y="549" font-size="11" text-anchor="middle" fill="#4B5563">GET /published/** público también aquí</text>
+<text x="180.0" y="566" font-size="11" text-anchor="middle" fill="#4B5563">actorId de auditoría = sub</text>
+<rect x="54" y="610" width="252" height="28" rx="14" fill="#FFFFFF" stroke="#2F6FD6" stroke-width="1.5"/>
+<text x="180.0" y="628.5" font-size="11" text-anchor="middle" fill="#2F6FD6" font-weight="600">arqui-security-starter · identidad = sub</text>
+<rect x="346" y="480" width="280" height="170" rx="10" fill="#FDEDE8" stroke="#E8603C" stroke-width="2"/>
+<text x="486.0" y="508" font-size="14.5" text-anchor="middle" fill="#1F2937" font-weight="600">arqui-order-ms</text>
+<text x="486.0" y="532" font-size="11" text-anchor="middle" fill="#4B5563">cart, orders → ROLE_USER</text>
+<text x="486.0" y="549" font-size="11" text-anchor="middle" fill="#4B5563">admin, stock, cupones → ROLE_ADMIN</text>
+<text x="486.0" y="566" font-size="11" text-anchor="middle" fill="#4B5563">bank-callback: sin JWT, exige HMAC</text>
+<rect x="360" y="610" width="252" height="28" rx="14" fill="#FFFFFF" stroke="#E8603C" stroke-width="1.5"/>
+<text x="486.0" y="628.5" font-size="11" text-anchor="middle" fill="#E8603C" font-weight="600">arqui-security-starter · identidad = sub</text>
+<rect x="652" y="480" width="280" height="170" rx="10" fill="#FBF3E2" stroke="#C98A1B" stroke-width="2"/>
+<text x="792.0" y="508" font-size="14.5" text-anchor="middle" fill="#1F2937" font-weight="600">arqui-billing-ms</text>
+<text x="792.0" y="532" font-size="11" text-anchor="middle" fill="#4B5563">GET /api/invoices (listado) → ROLE_ADMIN</text>
+<text x="792.0" y="549" font-size="11" text-anchor="middle" fill="#4B5563">factura ajena → 404, no 403</text>
+<text x="792.0" y="566" font-size="11" text-anchor="middle" fill="#4B5563">(no revela que existe)</text>
+<rect x="666" y="610" width="252" height="28" rx="14" fill="#FFFFFF" stroke="#C98A1B" stroke-width="1.5"/>
+<text x="792.0" y="628.5" font-size="11" text-anchor="middle" fill="#C98A1B" font-weight="600">arqui-security-starter · identidad = sub</text>
+<rect x="958" y="480" width="280" height="170" rx="10" fill="#E3F5F3" stroke="#0F9D8F" stroke-width="2"/>
+<text x="1098.0" y="508" font-size="14.5" text-anchor="middle" fill="#1F2937" font-weight="600">arqui-notification-ms</text>
+<text x="1098.0" y="532" font-size="11" text-anchor="middle" fill="#4B5563">endpoints admin → @PreAuthorize ADMIN</text>
+<text x="1098.0" y="549" font-size="11" text-anchor="middle" fill="#4B5563">stream SSE con Bearer, como todo</text>
+<text x="1098.0" y="566" font-size="11" text-anchor="middle" fill="#4B5563">llama a user-ms con cuenta de servicio</text>
+<rect x="972" y="610" width="252" height="28" rx="14" fill="#FFFFFF" stroke="#0F9D8F" stroke-width="1.5"/>
+<text x="1098.0" y="628.5" font-size="11" text-anchor="middle" fill="#0F9D8F" font-weight="600">arqui-security-starter · identidad = sub</text>
+<path d="M595.0,315 V385" fill="none" stroke="#6B7280" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M180.0,385 H1098.0" fill="none" stroke="#6B7280" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M180.0,385 V474" fill="none" stroke="#6B7280" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m-6B7280)"/>
+<path d="M486.0,385 V474" fill="none" stroke="#6B7280" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m-6B7280)"/>
+<path d="M792.0,385 V474" fill="none" stroke="#6B7280" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m-6B7280)"/>
+<path d="M1098.0,385 V474" fill="none" stroke="#6B7280" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m-6B7280)"/>
+<rect x="601.0" y="338" width="239.9" height="21" rx="4" fill="#FFFFFF" opacity="0.94"/>
+<text x="607.0" y="352" font-size="11" text-anchor="start" fill="#4B5563">Bearer reenviado tal cual + x-user-id</text>
+<path d="M280,480 V445" fill="none" stroke="#7C5CD6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 4"/>
+<path d="M586,480 V445" fill="none" stroke="#7C5CD6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 4"/>
+<path d="M892,480 V445" fill="none" stroke="#7C5CD6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 4"/>
+<path d="M1198,480 V445" fill="none" stroke="#7C5CD6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 4"/>
+<path d="M280,445 H1300 V341" fill="none" stroke="#7C5CD6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 4" marker-end="url(#m-7C5CD6)"/>
+<rect x="1146.5" y="398" width="147.5" height="36" rx="4" fill="#FFFFFF" opacity="0.94"/>
+<text x="1288" y="412" font-size="11" text-anchor="end" fill="#7C5CD6">JWKS directo a :8081,</text>
+<text x="1288" y="427" font-size="11" text-anchor="end" fill="#7C5CD6">no vía gateway (caché)</text>
+<path d="M1010,480 V341" fill="none" stroke="#0F9D8F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m-0F9D8F)"/>
+<rect x="1014.0" y="340" width="153.7" height="36" rx="4" fill="#FFFFFF" opacity="0.94"/>
+<text x="1020" y="354" font-size="11" text-anchor="start" fill="#0F9D8F">svc-notification:</text>
+<text x="1020" y="369" font-size="11" text-anchor="start" fill="#0F9D8F">login + GET /users/{id}</text>
+<rect x="346" y="760" width="280" height="120" rx="10" fill="#FDEDE8" stroke="#E8603C" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="486.0" y="798.5" font-size="14" text-anchor="middle" fill="#1F2937" font-weight="600">Banco (mock)</text>
+<text x="486.0" y="817.5" font-size="11.5" text-anchor="middle" fill="#4B5563">MockBankPaymentGateway (ACL)</text>
+<text x="486.0" y="833.5" font-size="11.5" text-anchor="middle" fill="#4B5563">vive DENTRO de order-ms</text>
+<text x="486.0" y="849.5" font-size="11.5" text-anchor="middle" fill="#4B5563">simula un PSP: callback asíncrono</text>
+<path d="M486.0,760 V656" fill="none" stroke="#E8603C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m-E8603C)"/>
+<rect x="494.0" y="686" width="381.6" height="51" rx="4" fill="#FFFFFF" opacity="0.94"/>
+<text x="500.0" y="700" font-size="11" text-anchor="start" fill="#E8603C">POST :8084/api/payments/bank-callback, directo (sin gateway)</text>
+<text x="500.0" y="715" font-size="11" text-anchor="start" fill="#E8603C">X-Signature = HMAC-SHA256(body crudo, secreto) en hex</text>
+<text x="500.0" y="730" font-size="11" text-anchor="start" fill="#E8603C">se verifica ANTES de procesar · firma mala → 401</text>
+<rect x="40" y="760" width="280" height="120" rx="10" fill="#FAFAF9" stroke="#9CA3AF" stroke-width="2"/>
+<text x="180.0" y="798.5" font-size="14" text-anchor="middle" fill="#1F2937" font-weight="600">¿Por qué RS256 y no HS256?</text>
+<text x="180.0" y="817.5" font-size="11.5" text-anchor="middle" fill="#4B5563">Los micros solo tienen la clave</text>
+<text x="180.0" y="833.5" font-size="11.5" text-anchor="middle" fill="#4B5563">pública: validan, pero ninguno</text>
+<text x="180.0" y="849.5" font-size="11.5" text-anchor="middle" fill="#4B5563">puede emitir un token.</text>
+<rect x="700" y="760" width="660" height="120" rx="10" fill="#FAFAF9" stroke="#9CA3AF" stroke-width="2"/>
+<text x="1030.0" y="798.5" font-size="14" text-anchor="middle" fill="#1F2937" font-weight="600">Límites conocidos (decisiones, no olvidos)</text>
+<text x="1030.0" y="817.5" font-size="11.5" text-anchor="middle" fill="#4B5563">Una sola clave en el JWKS: sin rotación · en dev se autogenera al arrancar</text>
+<text x="1030.0" y="833.5" font-size="11.5" text-anchor="middle" fill="#4B5563">Refresh sin estado: no hay revocación antes de que caduque</text>
+<text x="1030.0" y="849.5" font-size="11.5" text-anchor="middle" fill="#4B5563">Servicio a servicio con cuenta de usuario, no OAuth2 client-credentials (fase Keycloak)</text>
+<path d="M40,925 H80" fill="none" stroke="#6B7280" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m-6B7280)"/>
+<text x="88" y="929" font-size="11.5" text-anchor="start" fill="#4B5563">petición con JWT (color de quien la emite)</text>
+<path d="M380,925 H420" fill="none" stroke="#7C5CD6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 4" marker-end="url(#m-7C5CD6)"/>
+<text x="428" y="929" font-size="11.5" text-anchor="start" fill="#4B5563">descarga del JWKS (clave pública)</text>
+<path d="M680,925 H720" fill="none" stroke="#E8603C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#m-E8603C)"/>
+<text x="728" y="929" font-size="11.5" text-anchor="start" fill="#4B5563">callback firmado con HMAC (sin JWT)</text>
+</svg>

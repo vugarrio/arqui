@@ -13,11 +13,17 @@
 user-ms juega dos papeles a la vez: **proveedor de identidad** (contraseñas bcrypt en
 `userdb`, login, emisión de tokens) y **servicio de perfil** (datos del usuario, direcciones).
 
-1. La SPA manda email+contraseña a `POST /auth/login` de user-ms.
+![Seguridad actual de arqui: el navegador hace login por el gateway y user-ms le devuelve access y refresh token firmados RS256; el navegador manda el Bearer en cada petición, el gateway lo valida contra el JWKS y lo reenvía a product, order, billing y notification, que lo vuelven a validar con arqui-security-starter descargando el JWKS directamente de user-ms y sacan la identidad del sub; notification-ms llama a user-ms con la cuenta de servicio svc-notification; el banco mock, un adapter dentro de order-ms, llama al callback directo y sin JWT, firmado con HMAC-SHA256](assets/seguridad.svg)
+
+*Generado por `scripts/gen-seguridad-svg.py`: si cambia la seguridad, edita el script y regenera.*
+
+1. La SPA manda email+contraseña a `POST /api/auth/login` del gateway (ruta pública), que la
+   enruta a `POST /auth/login` de user-ms.
 2. user-ms valida el hash bcrypt y emite dos JWT firmados **RS256 con su clave privada**:
    access token (15 min; claims `sub`, `email`, `roles`) y refresh token (1 día, claim
    `type: refresh`).
-3. La SPA envía el access token en `Authorization: Bearer` a cualquier micro.
+3. La SPA envía el access token en `Authorization: Bearer` al gateway, que lo valida y lo
+   reenvía tal cual al micro.
 4. Cada micro valida la **firma** contra el JWKS público de user-ms
    (`GET /.well-known/jwks.json`) — descarga la clave una vez y la cachea; no llama a
    user-ms por petición.
