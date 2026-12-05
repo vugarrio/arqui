@@ -226,7 +226,8 @@ paths:
         UC-04. Registra un nuevo precio de venta (PVP con IVA incluido) con motivo
         obligatorio. El historial no admite huecos ni solapes por construcción: la vigencia
         anterior se cierra en el mismo instante en que se abre la nueva (I-7). El autor
-        del cambio viaja en la cabecera `x-user-id`. En `PUBLISHED` emite el evento
+        del cambio es el `sub` del JWT validado (la cabecera `x-user-id` del gateway es
+        solo traza y se ignora). En `PUBLISHED` emite el evento
         `PriceChanged`. Requiere rol `ROLE_ADMIN`.
       operationId: changePrice
       x-required-roles:
@@ -508,7 +509,7 @@ components:
 
     CreateProductRequest:
       type: object
-      description: Alta de producto en borrador (UC-01). Alineado campo a campo con CreateProductCommand (el actorId viaja en la cabecera x-user-id).
+      description: Alta de producto en borrador (UC-01). Alineado campo a campo con CreateProductCommand (el actorId es el sub del JWT validado, no la cabecera x-user-id).
       required:
         - sku
         - name
@@ -606,7 +607,7 @@ components:
 
     ChangePriceRequest:
       type: object
-      description: Nuevo precio vigente con motivo (UC-04). Alineado con ChangePriceCommand (el actorId viaja en la cabecera x-user-id).
+      description: Nuevo precio vigente con motivo (UC-04). Alineado con ChangePriceCommand (el actorId es el sub del JWT validado, no la cabecera x-user-id).
       required:
         - amount
         - currency
@@ -798,8 +799,8 @@ components:
           example: Precio inicial
         changedBy:
           type: string
-          description: Autor del cambio (propagado desde la cabecera x-user-id)
-          example: admin@arqui.com
+          description: Autor del cambio, el sub (id de usuario) del JWT validado
+          example: 0192f5e2-7c1a-7b3e-9a41-5d2c8e6f1a03
 
     ProductPageResponse:
       type: object

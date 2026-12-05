@@ -59,7 +59,7 @@ public class RestExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", exception.getReason());
     }
 
-    /** Cabecera obligatoria ausente (x-user-id la inyecta el gateway; en directo debe enviarse). */
+    /** Cabecera obligatoria ausente. Hoy el contrato no declara ninguna: la identidad sale del JWT, no de x-user-id. */
     @ExceptionHandler(MissingRequestHeaderException.class)
     public ResponseEntity<Object> handleMissingHeader(MissingRequestHeaderException exception) {
         return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR",
