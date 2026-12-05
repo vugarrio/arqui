@@ -18,6 +18,12 @@
 > `user-ms` (`http get /users/{id}`) —, sus logs en Loki con `trace_id`/`span_id`, y en
 > Prometheus tanto `http_server_requests_*` como `spring_kafka_listener_*`.
 
+![Observabilidad en el flujo de una compra: el navegador entra por el gateway y el banco llama directo al módulo de pagos de order-ms, donde empieza la traza A; el outbox parte la traza en dos y el relay abre la traza B, enlazada a la A por un Span Link; el traceparent viaja en las cabeceras de Kafka hasta notification-ms y billing-ms, y notification-ms llama a user-ms; todos exportan trazas, logs y métricas por OTLP al contenedor otel-lgtm](assets/observabilidad.svg)
+
+*Flujo de una compra. product-ms no aparece, pero sigue el mismo patrón con su propio
+outbox (`ProductOutboxRelay`). Generado por `scripts/gen-observabilidad-svg.py`: si cambia la
+instrumentación, edita el script y regenera.*
+
 ## Qué hay desplegado
 
 UN contenedor en el compose del monorepo (`docker/docker-compose.yml`, servicio `lgtm`):
